@@ -795,6 +795,114 @@
         .autocomplete-list li:hover { background: #f0f9ff; }
         .autocomplete-list li strong { font-size: 14.5px; font-weight: 800; color: var(--primary); }
         .autocomplete-list li small { font-size: 11.5px; color: var(--text-muted); font-weight: 600; }
+            #page-penjualan .table-responsive td[data-label="Pelanggan"] {
+                padding-right: 55px !important;
+                margin-bottom: 10px !important;
+            }
+            #page-penjualan .table-responsive td { gap: 4px !important; }
+            #page-penjualan .table-responsive td {
+                display: flex; justify-content: space-between; align-items: center;
+                border-bottom: 1px dashed #e2e8f0; padding: 8px 0; text-align: right;
+            }
+            #page-penjualan .table-responsive td::before { content: attr(data-label); font-weight: 800; font-size: 11px; text-transform: uppercase; text-align: left; }
+            /* --- UPGRADE LAYOUT PENJUALAN (ANTI-TERPOTONG) --- */
+        @media (max-width: 768px) {
+            #page-penjualan .table-responsive tbody tr {
+                position: relative !important;
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 10px !important;
+                padding: 18px 15px !important;
+                border: 2px solid var(--border) !important;
+                border-radius: 14px !important;
+                margin-bottom: 15px !important;
+                background: #ffffff !important;
+                box-shadow: 4px 4px 0 var(--border) !important;
+            }
+            #page-penjualan .table-responsive td {
+                display: flex !important;
+                flex-direction: column !important;
+                align-items: flex-start !important;
+                padding: 0 !important;
+                border: none !important;
+                width: 100% !important;
+                min-height: auto !important;
+            }
+            #page-penjualan .table-responsive td::before {
+                margin-bottom: 6px !important;
+                font-size: 11px !important;
+                color: var(--text-muted) !important;
+            }
+            #page-penjualan .table-responsive td[data-label="Tgl & Cabang"] {
+                padding-right: 55px !important;
+                margin-bottom: 5px !important;
+            }
+            #page-penjualan .table-responsive td[data-label="Aksi"] {
+                position: absolute !important;
+                top: 15px !important;
+                right: 15px !important;
+                width: auto !important;
+            }
+            #page-penjualan .table-responsive td[data-label="Aksi"]::before { display: none !important; }
+            #page-penjualan .table-responsive td select,
+            #page-penjualan .table-responsive td input { width: 100% !important; max-width: 100% !important; }
+            #page-penjualan .table-responsive td .input-group { width: 100% !important; max-width: 100% !important; margin: 0 !important; }
+        }
+        /* --- ACCURATE LITE GRID STYLE BARU --- */
+        .accurate-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            margin-bottom: 30px;
+            width: 100%;
+        }
+        @media (max-width: 600px) {
+            .accurate-grid {
+                grid-template-columns: repeat(3, 1fr); /* 3 Kotak per baris di HP */
+                gap: 12px;
+            }
+        }
+        .accurate-menu-btn {
+            background: #ffffff;
+            border: 2px solid var(--border);
+            border-radius: 18px;
+            padding: 16px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            cursor: pointer;
+            transition: transform 0.1s ease, box-shadow 0.1s ease;
+            box-shadow: 4px 4px 0px var(--border);
+            text-align: center;
+            min-height: 105px;
+        }
+        .accurate-menu-btn:active {
+            transform: translate(3px, 3px) !important;
+            box-shadow: 0px 0px 0px transparent !important;
+        }
+        .accurate-menu-btn .icon-wrapper {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            border: 2px solid var(--primary);
+            box-shadow: 2px 2px 0 var(--primary);
+        }
+        .accurate-menu-btn span {
+            font-size: 11.5px;
+            font-weight: 800;
+            color: var(--primary);
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
     </style>
 </head>
 <body>
@@ -875,9 +983,10 @@
         
         <div class="nav-menu" id="nav-menu-container">
             <button class="hamburger-btn hide-desktop" style="position: absolute; top: 15px; right: 15px; width: 40px; height: 40px;" onclick="toggleMobileMenu()"><i class="fas fa-times"></i></button>
-
-            <button class="nav-item active" onclick="bukaPage('page-pesanan', this); toggleMobileMenu()"><i class="fas fa-clipboard-list"></i> <span>Pesanan</span></button>
+            <button class="nav-item active" onclick="bukaPage('page-home', this); toggleMobileMenu()"><i class="fas fa-home"></i> <span>Beranda</span></button>
+            <button class="nav-item" onclick="bukaPage('page-pesanan', this); toggleMobileMenu()"><i class="fas fa-clipboard-list"></i> <span>Pesanan</span></button>
             <button class="nav-item" onclick="bukaPage('page-checklist', this); toggleMobileMenu()"><i class="fas fa-clipboard-check"></i> <span>Checklist Bahan</span></button>
+            <button class="nav-item" onclick="bukaPage('page-penjualan', this); toggleMobileMenu()"><i class="fas fa-cash-register"></i> <span>Penjualan</span></button>
             
             <div class="owner-menu" id="owner-menu">
                 <span class="hide-desktop" style="font-size: 11px; font-weight: 800; color: var(--text-muted); letter-spacing: 1px; width: 100%; border-top: 2px dashed var(--border); margin-top: 5px; padding-top: 15px;">MENU OWNER</span>
@@ -1212,7 +1321,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • V21.1
+                    Sistem Bolu Sakinah • v22.0
                 </span>
             </div>
 
@@ -1461,8 +1570,25 @@
             </div>
         </div>
     </div>
+    <div id="page-home" class="page-container active">
+        <div style="background: linear-gradient(135deg, #191A23 0%, #292A32 100%); color: white; padding: 25px 20px; border-radius: var(--radius-lg); margin-bottom: 25px; border: 2px solid var(--primary); box-shadow: 4px 4px 0 var(--primary); position: relative; overflow: hidden;">
+            <div style="position: relative; z-index: 2;">
+                <span style="background: var(--secondary); color: var(--primary); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid var(--primary); display: inline-flex; align-items: center; gap: 5px; margin-bottom: 12px;">
+                    <i class="fas fa-store"></i> <span id="home-cabang-text">Memuat Cabang...</span>
+                </span>
+                <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">Halo, <span id="home-user-text" style="color: var(--secondary);">User</span>!</h1>
+                <p style="margin-top: 8px;font-size: 13px;color: rgba(255,255,255,0.72);font-weight: 400;letter-spacing: 0.3px;">Dashboard Manajemen Bolu Sakinah.</p>
+            </div>
+            <i class="fas fa-cookie-bite" style="position: absolute; right: -15px; bottom: -15px; font-size: 130px; color: rgba(255,255,255,0.03); transform: rotate(-15deg);"></i>
+        </div>
 
-    <div id="page-pesanan" class="page-container active">
+        <div style="font-weight: 800; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--primary); margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-th-large" style="color: var(--primary); background: var(--secondary); padding: 6px; border-radius: 6px; font-size: 12px; border: 1px solid var(--primary);"></i> Menu Fitur Aplikasi
+        </div>
+
+        <div class="accurate-grid" id="home-grid-menu"></div>
+    </div>
+    <div id="page-pesanan" class="page-container">
         <div class="card">
             <div class="card-header" style="border-bottom: 2px dashed var(--border); padding-bottom: 15px; margin-bottom: 15px;">
                 <div style="width: 100%; display: flex; flex-direction: column; gap: 15px;">
@@ -1503,8 +1629,62 @@
         </div> <button class="fab-tambah-pesanan" onclick="tambahPesanan()" title="Tambah Pesanan Baru">
             <i class="fas fa-plus"></i>
         </button>
-    </div>
 
+    </div>
+    <div id="page-penjualan" class="page-container">
+        <div class="card">
+            <div class="card-header" style="border-bottom: 2px dashed var(--border); padding-bottom: 15px; margin-bottom: 15px;">
+                <div style="width: 100%; display: flex; flex-direction: column; gap: 15px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                        <h2 style="margin: 0;"><i class="fas fa-cash-register"></i> Kasir Penjualan</h2>
+                        <button class="btn btn-success" style="height: 40px; font-size: 13px; box-shadow: 2px 2px 0 var(--primary);" onclick="syncPenjualanToKas()">
+                            <i class="fas fa-exchange-alt"></i> Pindahkan Omset
+                        </button>
+                    </div>
+                    
+                    <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+                        <div class="input-group" style="width: 100%; margin: 0; max-width: 100%;">
+                            <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-alt"></i></span>
+                            <input type="date" id="filter-date-penjualan" onchange="renderPenjualan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid var(--border); border-radius: 10px; background: #ffffff; color: var(--primary); height: 50px;">
+                        </div>
+                        <div class="input-group" style="width: 100%; margin: 0; max-width: 100%;">
+                            <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-store"></i></span>
+                            <select id="filter-cabang-penjualan" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid var(--border); border-radius: 10px; background-color: #ffffff; color: var(--primary); height: 50px; appearance: none; background-image: url('data:image/svg+xml;charset=UTF-8,%3csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23191A23\' stroke-width=\'3\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3e%3cpolyline points=\'6 9 12 15 18 9\'%3e%3c/polyline%3e%3c/svg%3e'); background-repeat: no-repeat; background-position: right 15px center;">
+                                </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: var(--primary); color: white; padding: 20px; border-radius: 14px; margin-bottom: 20px; border: 2px solid var(--primary); box-shadow: 4px 4px 0px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #a1a1aa; font-weight: 700;">Total Omset Terfilter</span>
+                    <h1 id="total-omset-penjualan" style="margin: 5px 0 0 0; font-size: 26px; color: var(--secondary); font-weight: 800;">Rp 0</h1>
+                </div>
+                <i class="fas fa-wallet" style="font-size: 30px; color: rgba(255,255,255,0.2);"></i>
+            </div>
+
+            <div class="table-responsive">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Nama Pelanggan</th>
+                            <th>Pilih Varian Bolu</th>
+                            <th>Tingkat Harga</th>
+                            <th class="text-right" style="width: 150px;">Harga Satuan</th>
+                            <th class="text-right" style="width: 120px;">Jumlah (Pak)</th>
+                            <th class="text-right" style="width: 160px;">Total Harga</th>
+                            <th class="text-center" style="width: 80px;">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabel-penjualan-body"></tbody>
+                </table>
+            </div>
+        </div>
+        <button class="fab-tambah-pesanan" onclick="tambahPenjualan()" title="Tambah Transaksi Baru" style="background: var(--secondary); color: var(--primary);">
+            <i class="fas fa-plus"></i>
+        </button>
+    </div>
     <div id="page-dashboard" class="page-container">
         
         <div class="card owner-card" style="border-top: 4px solid var(--secondary); margin-bottom: 25px;">
@@ -1814,7 +1994,8 @@
         { id: "p4", nama: "Bolu Ubi", loyang: 0, rAdonan: 25, rPcs: 12 }, 
         { id: "p5", nama: "Bolu Gula Merah", loyang: 35, rAdonan: 21, rPcs: 12 }
     ];
-
+    let penjualan = [];
+    let lastPenjualanHash = {};
     let bahanBaku = [
         { id: "b1", nama: "Terigu", harga: 7160, sedia: 16.2, isKg: true, manualButuh: null, resep: { p1: 1225, p2: 1000, p3: 2000, p4: 1800, p5: 2200 } },
         { id: "b2", nama: "Gula Putih", harga: 17700, sedia: 0, isKg: true, manualButuh: null, resep: { p1: 2520, p2: 1075, p3: 1900, p4: 1800, p5: 940 } },
@@ -1914,6 +2095,23 @@
                 alamat: Schema.str(c.alamat)
             }));
         }
+        if (basicClean.penjualan) {
+            basicClean.penjualan = basicClean.penjualan.map(j => ({
+                id: Schema.str(j.id, "pen_" + Date.now()),
+                n: Schema.str(j.n, "Tanpa Nama"),
+                tgl: Schema.str(j.tgl),
+                cabang: Schema.str(j.cabang, daftarCabang[0] || "Pusat"),
+                unitJual: Schema.str(j.unitJual, "Pak"),
+                unitRetur: Schema.str(j.unitRetur, "Pcs"), 
+                prodNama: Schema.str(j.prodNama),
+                tier: Schema.str(j.tier, "Konsumen"),
+                harga: Schema.num(j.harga, 0),
+                qtyJual: Schema.num(j.qtyJual, 1),
+                qtyRetur: Schema.num(j.qtyRetur, 0),
+                total: Schema.num(j.total, 0),
+                timestamp: Schema.num(j.timestamp, Date.now())
+            }));
+        }
         return basicClean;
     }
     function renderPelangganList() {
@@ -1974,7 +2172,7 @@
     function saveToLocal() { 
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ 
             produkBolu, bahanBaku, pesanan, kas, ownerBeban, laporanPenggunaan, checklistHistory,
-            daftarUser, daftarCabang, daftarToken, pelanggan
+            daftarUser, daftarCabang, daftarToken, pelanggan, penjualan
         })); 
     }
 
@@ -2027,6 +2225,14 @@
                     lastKasHash[k.id] = currentString; 
                 }
             });
+            let cleanedPenjualan = cleanData({ penjualan: penjualan }).penjualan;
+            cleanedPenjualan.forEach(j => {
+                let currentString = JSON.stringify(j);
+                if(lastPenjualanHash[j.id] !== currentString) {
+                    db.collection('penjualan').doc(j.id).set(j, { merge: true });
+                    lastPenjualanHash[j.id] = currentString;
+                }
+            });
 
             console.log("Semua Data Berhasil Tersinkron ke Struktur Baru");
         }, 2000); 
@@ -2041,7 +2247,7 @@
             db.collection('bolu_sakinah').doc('kas').get(),
             db.collection('bolu_sakinah').doc('laba').get(),
             db.collection('bolu_sakinah').doc('auth_data').get(),
-          
+            db.collection('penjualan').get(),
             db.collection('pesanan').get(),
             db.collection('kas').get()
         ]).then(([prodDoc, oldKasDoc, labDoc, authDoc, pesananSnap, kasSnap]) => {
@@ -2094,6 +2300,14 @@
                 });
                 if(kas.length > 0) hasData = true;
             }
+            penjualan = [];
+            if(penjualanSnap && !penjualanSnap.empty) {
+                penjualanSnap.forEach(doc => {
+                    let jData = doc.data();
+                    penjualan.push(jData);
+                    lastPenjualanHash[jData.id] = JSON.stringify(jData);
+                });
+            }
 
             if(!hasData) saveData();
             
@@ -2124,6 +2338,7 @@
                 if(parsed.daftarCabang) daftarCabang = parsed.daftarCabang;
                 if(parsed.daftarToken) daftarToken = parsed.daftarToken;
                 if(parsed.pelanggan) pelanggan = parsed.pelanggan;
+                if(parsed.penjualan) penjualan = parsed.penjualan;
             } catch(e) { console.error("Data load error", e); }
         } else {
             let todayStr = new Date().toISOString().slice(0,10);
@@ -2149,6 +2364,8 @@
             try { renderKas(); } catch(e) {}
             try { renderChecklistHistory(); } catch(e) {}
             try { renderPelangganList(); } catch(e) {}
+            try { renderPenjualan(); } catch(e) {}
+            try { renderHomeMenu(); } catch(e) {}
             
         } catch (error) {
             console.error("Terjadi bentrokan data lama:", error);
@@ -2430,7 +2647,7 @@
 
 
     
-        // --- FUNGSI BARU: BUKA/TUTUP FILTER CHECKLIST ---
+       
     function toggleFilterChecklist() {
         const area = document.getElementById('area-filter-checklist');
         const areaHistory = document.getElementById('area-history-checklist');
@@ -2439,7 +2656,7 @@
         
         if (area.style.display === 'none' || area.style.display === '') {
             area.style.display = 'block';
-            areaHistory.style.display = 'block'; // Otomatis buka tabel juga
+            areaHistory.style.display = 'block'; 
             icon.style.transform = 'rotate(180deg)';
             btn.innerHTML = '<i class="fas fa-times"></i> <span class="hide-mobile">Tutup Filter</span>';
             btn.classList.add('btn-danger');
@@ -2453,7 +2670,7 @@
         }
     }
 
-    // --- FUNGSI RENDER HISTORY CHECKLIST (Sudah Terhubung Filter Tgl) ---
+    
     function renderChecklistHistory() {
         let tbody = document.getElementById('tabel-checklist-history');
         if(!tbody) return;
@@ -3536,6 +3753,27 @@
                 try { hitungOwner(true); } catch(e) {}
             }
         });
+        db.collection('penjualan').onSnapshot((snapshot) => {
+            let adaPerubahan = false;
+            snapshot.docChanges().forEach((change) => {
+                let data = change.doc.data();
+                if (change.type === "added" || change.type === "modified") {
+                    let index = penjualan.findIndex(j => j.id === data.id);
+                    if (index !== -1) { penjualan[index] = data; } else { penjualan.push(data); }
+                    lastPenjualanHash[data.id] = JSON.stringify(data);
+                    adaPerubahan = true;
+                }
+                if (change.type === "removed") {
+                    penjualan = penjualan.filter(j => j.id !== data.id);
+                    delete lastPenjualanHash[data.id];
+                    adaPerubahan = true;
+                }
+            });
+            if (adaPerubahan) {
+                saveToLocal();
+                if (document.getElementById('page-penjualan').classList.contains('active')) { renderPenjualan(); }
+            }
+        });
         
         console.log("Radar Realtime Sinkronisasi Aktif!");
     }
@@ -3779,17 +4017,50 @@
         if (userObj.role === "owner") {
             document.body.classList.remove('pegawai-mode');
             ownerMenu.style.display = 'flex';
-            if(bottomNav) bottomNav.style.display = 'none';
-            
-            bukaPage('page-dashboard', document.querySelectorAll('.nav-item[onclick*="page-dashboard"]')[0]);
+            if(bottomNav) bottomNav.style.display = 'flex';
         } else {
             document.body.classList.add('pegawai-mode');
             ownerMenu.style.display = 'none';
             if(bottomNav) bottomNav.style.display = 'flex';
-            bukaPage('page-pesanan', document.querySelectorAll('.bottom-nav-item')[0]);
         }
+        bukaPage('page-home', document.querySelectorAll('.bottom-nav-item, .nav-item')[0]);
+        renderHomeMenu();
+        
         updateAutoNoAdonan();
         resetActivityTimer(); 
+    }
+
+    function renderHomeMenu() {
+        if (!sesiAktif) return;
+        
+        if(document.getElementById('home-user-text')) document.getElementById('home-user-text').innerText = sesiAktif.username;
+        if(document.getElementById('home-cabang-text')) document.getElementById('home-cabang-text').innerText = sesiAktif.cabang;
+
+        let gridEl = document.getElementById('home-grid-menu');
+        if (!gridEl) return;
+        gridEl.innerHTML = '';
+        let daftarMenuStruktur = [
+            { id: 'page-penjualan', name: 'Kasir Penjualan', icon: 'fa-cash-register', bg: '#b9ff66' },
+            { id: 'page-pesanan', name: 'Rekap Pesanan', icon: 'fa-clipboard-list', bg: '#e0f2fe' },
+            { id: 'page-checklist', name: 'Checklist Bahan', icon: 'fa-clipboard-check', bg: '#f3e8ff' },
+            { id: 'page-hpp', name: 'Stok & Produksi', icon: 'fa-calculator', bg: '#ffedd5', ownerOnly: true },
+            { id: 'page-dashboard', name: 'Dashboard Laba', icon: 'fa-chart-pie', bg: '#ccfbf1', ownerOnly: true },
+            { id: 'page-kas', name: 'Buku Kas', icon: 'fa-wallet', bg: '#fee2e2', ownerOnly: true },
+            { id: 'page-pengaturan', name: 'Database Master', icon: 'fa-tools', bg: '#f1f5f9', ownerOnly: true }
+        ];
+
+        daftarMenuStruktur.forEach(m => {
+            if (m.ownerOnly && sesiAktif.role !== 'owner') return;
+
+            gridEl.innerHTML += `
+                <div class="accurate-menu-btn" onclick="bukaPage('${m.id}', null)">
+                    <div class="icon-wrapper" style="background: ${m.bg}; color: var(--primary);">
+                        <i class="fas ${m.icon}"></i>
+                    </div>
+                    <span>${m.name}</span>
+                </div>
+            `;
+        });
     }
 
     function cekSesiLogin() {
@@ -4379,16 +4650,240 @@
         
         saveData();
     }
+
+    function recalcPenjualan(idx) {
+        let j = penjualan[idx];
+        let pObj = produkBolu.find(x => x.nama === j.prodNama);
+        let rPcs = pObj ? pObj.rPcs : 12;
+
+        let getMult = (u) => {
+            if (u === 'Lyg') return 2;
+            if (u === 'Ksk') return 5;
+            if (u === 'Pcs') return (2 / rPcs); 
+            return 1;
+        };
+
+        let multJual = getMult(j.unitJual);
+        let multRetur = getMult(j.unitRetur);
+        
+        j.total = (j.harga * j.qtyJual * multJual) - (j.harga * j.qtyRetur * multRetur);
+        
+        saveData();
+        renderPenjualan();
+    }
+
+    function renderPenjualan() {
+        let filterDate = document.getElementById('filter-date-penjualan') ? document.getElementById('filter-date-penjualan').value : "";
+        if(!filterDate) {
+            filterDate = getTanggalLokal().slice(0,10);
+            if(document.getElementById('filter-date-penjualan')) document.getElementById('filter-date-penjualan').value = filterDate;
+        }
+
+        let selectCabang = document.getElementById('filter-cabang-penjualan');
+        if(selectCabang && selectCabang.options.length === 0) {
+            daftarCabang.forEach(c => selectCabang.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+        }
+
+        let filtered = penjualan.filter(j => j.tgl === filterDate);
+        filtered.sort((a,b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+        let tbody = document.getElementById('tabel-penjualan-body');
+        let totalOmsetEl = document.getElementById('total-omset-penjualan');
+        if(!tbody) return;
+
+        tbody.innerHTML = '';
+        let grandTotalOmset = 0;
+
+        if(filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-cash-register"></i><br>Belum ada transaksi di tanggal ini.</td></tr>`;
+            if(totalOmsetEl) totalOmsetEl.innerText = rp(0);
+            return;
+        }
+
+        filtered.forEach(j => {
+            let realIdx = penjualan.findIndex(orig => orig.id === j.id);
+            grandTotalOmset += (j.total || 0);
+
+            let prodOptions = `<option value="">-- Pilih Bolu --</option>`;
+            produkBolu.forEach(prod => { prodOptions += `<option value="${escapeHTML(prod.nama)}" ${j.prodNama === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)}</option>`; });
+
+            tbody.innerHTML += `
+                <tr>
+                    <td data-label="Pelanggan">
+                        <div class="autocomplete-wrapper" style="margin:0; width:100%;">
+                            <input type="text" class="wide" value="${escapeHTML(j.n)}" placeholder="Nama Pelanggan / Toko..." onchange="penjualan[${realIdx}].n=this.value; saveData();" style="font-weight:800; border: 1px solid var(--border); width: 100%;">
+                        </div>
+                    </td>
+                    <td data-label="Varian Bolu & Tingkat Harga">
+                        <div style="display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%;">
+                            <select onchange="handleProductChangePenjualan(${realIdx}, this.value)" style="width: 100%; font-weight:800; background:#fff;">
+                                ${prodOptions}
+                            </select>
+                            <select onchange="handleTierChangePenjualan(${realIdx}, this.value)" style="width: 100%; font-weight:800; background: var(--accent); color: var(--primary);">
+                                <option value="Konsumen" ${j.tier === 'Konsumen' ? 'selected' : ''}>Harga Konsumen</option>
+                                <option value="Toko" ${j.tier === 'Toko' ? 'selected' : ''}>Harga Toko</option>
+                                <option value="Agen" ${j.tier === 'Agen' ? 'selected' : ''}>Harga Agen Besar</option>
+                            </select>
+                        </div>
+                    </td>
+                    <td data-label="Harga Dasar (Per Pak)">
+                        <div class="input-group" style="width: 100%; margin: 0;">
+                            <span class="input-prefix">Rp</span>
+                            <input type="number" class="text-right has-prefix" value="${j.harga}" onchange="penjualan[${realIdx}].harga=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 100%; font-weight:800;">
+                        </div>
+                    </td>
+                    <td data-label="Rincian Transaksi">
+                        <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
+                            
+                            <div style="display: flex; gap: 8px; align-items: center; background: #f0fdf4; padding: 10px; border-radius: 8px; border: 1px solid #bbf7d0;">
+                                <div style="font-size: 11px; color: var(--primary); font-weight: 800; width: 60px;">TERJUAL</div>
+                                <input type="number" value="${j.qtyJual}" onchange="penjualan[${realIdx}].qtyJual=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="flex: 1; text-align:center; font-weight:900; font-size:16px; color: var(--primary); border: 2px solid #86efac; background: #ffffff; margin: 0;">
+                                <select onchange="penjualan[${realIdx}].unitJual=this.value; recalcPenjualan(${realIdx});" style="flex: 1; padding-left: 8px; font-size: 13px; font-weight:800; background-color:#ffffff; border: 2px solid #86efac; margin: 0; min-height: 48px;">
+                                    <option value="Pak" ${j.unitJual === 'Pak' ? 'selected' : ''}>Pak</option>
+                                    <option value="Lyg" ${j.unitJual === 'Lyg' ? 'selected' : ''}>Lyg</option>
+                                    <option value="Ksk" ${j.unitJual === 'Ksk' ? 'selected' : ''}>Ksk</option>
+                                    <option value="Pcs" ${j.unitJual === 'Pcs' ? 'selected' : ''}>Pcs</option>
+                                </select>
+                            </div>
+
+                            <div style="display: flex; gap: 8px; align-items: center; background: #fef2f2; padding: 10px; border-radius: 8px; border: 1px solid #fecaca;">
+                                <div style="font-size: 11px; color: var(--danger); font-weight: 800; width: 60px;">RETUR</div>
+                                <input type="number" value="${j.qtyRetur}" onchange="penjualan[${realIdx}].qtyRetur=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="flex: 1; text-align:center; font-weight:900; font-size:16px; color: var(--danger); border: 2px solid #fca5a5; background: #ffffff; margin: 0;">
+                                <select onchange="penjualan[${realIdx}].unitRetur=this.value; recalcPenjualan(${realIdx});" style="flex: 1; padding-left: 8px; font-size: 13px; font-weight:800; background-color:#ffffff; border: 2px solid #fca5a5; color: var(--danger); margin: 0; min-height: 48px;">
+                                    <option value="Pak" ${j.unitRetur === 'Pak' ? 'selected' : ''}>Pak</option>
+                                    <option value="Lyg" ${j.unitRetur === 'Lyg' ? 'selected' : ''}>Lyg</option>
+                                    <option value="Ksk" ${j.unitRetur === 'Ksk' ? 'selected' : ''}>Ksk</option>
+                                    <option value="Pcs" ${j.unitRetur === 'Pcs' ? 'selected' : ''}>Pcs</option>
+                                </select>
+                            </div>
+
+                        </div>
+                    </td>
+                    <td data-label="Total Omset Baris" class="text-right">
+                        <span style="font-size:22px; font-weight:900; ${j.total < 0 ? 'color:var(--danger);' : 'color:var(--primary);'}">${rp(j.total || 0)}</span>
+                    </td>
+                    <td data-label="Aksi" class="text-center">
+                        <button class="btn-danger" style="padding:12px; border-radius:10px; width: 44px; height: 44px; display:flex; align-items:center; justify-content:center;" onclick="hapusPenjualan(${realIdx})">
+                            <i class="fas fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>`;
+        });
+
+        if(totalOmsetEl) totalOmsetEl.innerText = rp(grandTotalOmset);
+        
+        if(document.getElementById('own-penjualan') && filterDate === getTanggalLokal().slice(0,10)) {
+            document.getElementById('own-penjualan').value = grandTotalOmset;
+            ownerBeban.jual = grandTotalOmset;
+            hitungOwner(true); 
+        }
+    }
+
+    function tambahPenjualan() {
+        let filterDate = document.getElementById('filter-date-penjualan').value || getTanggalLokal().slice(0,10);
+        let filterCabang = document.getElementById('filter-cabang-penjualan').value || "Pusat";
+        let newSale = {
+            id: "pen_" + Date.now(),
+            n: "",
+            tgl: filterDate,
+            cabang: filterCabang,
+            unitJual: "Pak",
+            unitRetur: "Pcs",
+            prodNama: "",
+            tier: "Konsumen",
+            harga: 0,
+            qtyJual: 1, 
+            qtyRetur: 0, 
+            total: 0,
+            timestamp: Date.now()
+        };
+        penjualan.unshift(newSale);
+        renderPenjualan();
+        showToast("Transaksi baru ditambahkan!", "success");
+    }
+
+    function handleProductChangePenjualan(idx, prodNama) {
+        penjualan[idx].prodNama = prodNama;
+        let pObj = produkBolu.find(x => x.nama === prodNama);
+        if(pObj) {
+            let t = penjualan[idx].tier;
+            penjualan[idx].harga = t === 'Agen' ? pObj.hAgen : (t === 'Toko' ? pObj.hToko : pObj.hKonsumen);
+        }
+        recalcPenjualan(idx);
+    }
+
+    function handleTierChangePenjualan(idx, tierName) {
+        penjualan[idx].tier = tierName;
+        let pObj = produkBolu.find(x => x.nama === penjualan[idx].prodNama);
+        if(pObj) {
+            penjualan[idx].harga = tierName === 'Agen' ? pObj.hAgen : (tierName === 'Toko' ? pObj.hToko : pObj.hKonsumen);
+        }
+        recalcPenjualan(idx);
+    }
+
+    function hapusPenjualan(idx) {
+        confirmDelete("Hapus transaksi penjualan ini?", () => {
+            let deletedId = penjualan[idx].id;
+            penjualan.splice(idx, 1);
+            renderPenjualan();
+            saveData();
+            if(isFirebaseReady) {
+                db.collection('penjualan').doc(deletedId).delete();
+                delete lastPenjualanHash[deletedId];
+            }
+        });
+    }
+
+    function syncPenjualanToKas() {
+        let targetDate = document.getElementById('filter-date-penjualan').value || getTanggalLokal().slice(0,10);
+        let filtered = penjualan.filter(j => j.tgl === targetDate);
+        
+        if(filtered.length === 0) return showToast("Tidak ada data omset untuk dipindahkan pada tanggal ini!", "error");
+        
+        let totalOmset = filtered.reduce((sum, j) => sum + (j.total || 0), 0);
+        let namaTransaksiKunci = "Omset Penjualan Kasir (" + targetDate.split('-').reverse().join('/') + ")";
+        let indexKasAda = kas.findIndex(k => k.t === targetDate && k.k === namaTransaksiKunci);
+
+        if(indexKasAda !== -1) {
+            kas[indexKasAda].bol = totalOmset;
+            showToast("Nilai omset di Buku Kas berhasil diperbarui!", "success");
+        } else {
+            kas.push({
+                id: "kas_" + Date.now(),
+                t: targetDate,
+                k: namaTransaksiKunci,
+                kas: 0,
+                bnk: 0,
+                bol: totalOmset,
+                sis: 0,
+                sel: 0,
+                timestamp: Date.now()
+            });
+            showToast("Sukses menyuntikkan omset penjualan ke Buku Kas!", "success");
+        }
+        
+        saveData();
+        if (document.getElementById('page-kas').classList.contains('active')) { renderKas(); }
+        logActivity("INTEGRATION", `Sinkronisasi omset harian kasir senilai ${rp(totalOmset)} ke Buku Kas`);
+    }
 </script>
 <nav id="bottom-nav-pegawai" class="bottom-nav">
-        <button class="bottom-nav-item active" onclick="bukaPage('page-pesanan', this)">
-            <i class="fas fa-clipboard-list"></i>
-            <span>Pesanan</span>
-        </button>
-        <button class="bottom-nav-item" onclick="bukaPage('page-checklist', this)">
-            <i class="fas fa-clipboard-check"></i>
-            <span>Checklist</span>
-        </button>
-    </nav>
+     <button class="bottom-nav-item active" onclick="bukaPage('page-home', this)">
+         <i class="fas fa-home"></i>
+         <span>Beranda</span>
+     </button>
+     <button class="bottom-nav-item" onclick="bukaPage('page-pesanan', this)">
+         <i class="fas fa-clipboard-list"></i>
+         <span>Pesanan</span>
+     </button>
+     <button class="bottom-nav-item" onclick="bukaPage('page-penjualan', this)">
+         <i class="fas fa-cash-register"></i>
+         <span>Penjualan</span>
+     </button>
+     <button class="bottom-nav-item" onclick="bukaPage('page-checklist', this)">
+         <i class="fas fa-clipboard-check"></i>
+         <span>Checklist</span>
+     </button>
+ </nav>
 </body>
 </html>
