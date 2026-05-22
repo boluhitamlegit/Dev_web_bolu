@@ -936,6 +936,21 @@
                 bottom: 90px; 
             }
         }
+    
+        select option {
+            font-size: 14px;
+            padding: 10px;
+        }
+        #tabel-penjualan-body select {
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+        #tabel-penjualan-body input[type="number"]::-webkit-inner-spin-button,
+        #tabel-penjualan-body input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
     </style>
 </head>
 <body>
@@ -1237,6 +1252,10 @@
                 <div class="form-group" style="grid-column: 1 / -1;"><label>Nama Bolu Baru</label><input type="text" id="new-p-nama" placeholder="Cth: Bolu Pandan"></div>
                 <div class="form-group"><label>1 Adonan = ? Loyang</label><div class="input-group full-width"><input type="number" id="new-p-loyang" value="20" min="1" class="has-unit text-right"><span class="input-unit">loyang</span></div></div>
                 <div class="form-group"><label>1 Loyang = ? Pcs (Isi)</label><div class="input-group full-width"><input type="number" id="new-p-pcs" value="12" min="1" class="has-unit text-right"><span class="input-unit">pcs</span></div></div>
+                
+                <div class="form-group"><label>Harga Konsumen</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="new-p-hkons" value="0" class="text-right has-prefix"></div></div>
+                <div class="form-group"><label>Harga Mitra Toko</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="new-p-htoko" value="0" class="text-right has-prefix"></div></div>
+                <div class="form-group"><label>Harga Agen Besar</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="new-p-hagen" value="0" class="text-right has-prefix"></div></div>
             </div>
             <div class="resep-container" style="background: var(--accent); padding: 20px; border-radius: var(--radius-md); margin-top: 20px; margin-bottom: 25px; border: 1px solid var(--border);">
                 <label style="font-weight:800; font-size:13px; color:var(--primary); display:block; margin-bottom:15px; text-transform: uppercase;">Kebutuhan Bahan per 1 Adonan (kg / adonan):</label>
@@ -1259,20 +1278,12 @@
 
             <div id="area-edit-resep" style="display: none;">
                 <div class="form-grid" style="margin-bottom: 20px; background: #fafff0; padding: 15px; border-radius: var(--radius-md); border: 1px solid var(--secondary);">
-                    <div class="form-group">
-                        <label>1 Adonan = ? Loyang</label>
-                        <div class="input-group full-width">
-                            <input type="number" id="edit-r-loyang" min="1" class="has-unit text-right">
-                            <span class="input-unit">loyang</span>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label>1 Loyang = ? Pcs (Isi)</label>
-                        <div class="input-group full-width">
-                            <input type="number" id="edit-r-pcs" min="1" class="has-unit text-right">
-                            <span class="input-unit">pcs</span>
-                        </div>
-                    </div>
+                    <div class="form-group"><label>1 Adonan = ? Loyang</label><div class="input-group full-width"><input type="number" id="edit-r-loyang" min="1" class="has-unit text-right"><span class="input-unit">loyang</span></div></div>
+                    <div class="form-group"><label>1 Loyang = ? Pcs (Isi)</label><div class="input-group full-width"><input type="number" id="edit-r-pcs" min="1" class="has-unit text-right"><span class="input-unit">pcs</span></div></div>
+                    
+                    <div class="form-group"><label>Harga Konsumen</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="edit-r-hkons" class="text-right has-prefix"></div></div>
+                    <div class="form-group"><label>Harga Mitra Toko</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="edit-r-htoko" class="text-right has-prefix"></div></div>
+                    <div class="form-group"><label>Harga Agen Besar</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="edit-r-hagen" class="text-right has-prefix"></div></div>
                 </div>
 
                 <div class="resep-container" style="background: var(--accent); padding: 20px; border-radius: var(--radius-md); border: 1px solid var(--border);">
@@ -1354,7 +1365,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v22.0
+                    Sistem Bolu Sakinah • v22.5
                 </span>
             </div>
 
@@ -1665,56 +1676,44 @@
 
     </div>
     <div id="page-penjualan" class="page-container">
-        <div class="card">
-            <div class="card-header" style="border-bottom: 2px dashed var(--border); padding-bottom: 15px; margin-bottom: 15px;">
+        
+        <div class="card" style="margin-bottom: 20px; padding: 25px 20px;">
+            <div class="card-header" style="border-bottom: none; padding-bottom: 0; margin-bottom: 15px;">
                 <div style="width: 100%; display: flex; flex-direction: column; gap: 15px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-                        <h2 style="margin: 0;"><i class="fas fa-cash-register"></i> Kasir Penjualan</h2>
-                        <button class="btn btn-success" style="height: 40px; font-size: 13px; box-shadow: 2px 2px 0 var(--primary);" onclick="syncPenjualanToKas()">
+                        <h2 style="margin: 0; font-size: 22px;"><i class="fas fa-cash-register"></i> Kasir Penjualan</h2>
+                        <button class="btn btn-success" style="height: 42px; font-size: 13.5px; box-shadow: 2px 2px 0 var(--primary);" onclick="syncPenjualanToKas()">
                             <i class="fas fa-exchange-alt"></i> Pindahkan Omset
                         </button>
                     </div>
                     
-                    <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
+                    <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 5px;">
                         <div class="input-group" style="width: 100%; margin: 0; max-width: 100%;">
                             <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-alt"></i></span>
-                            <input type="date" id="filter-date-penjualan" onchange="renderPenjualan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid var(--border); border-radius: 10px; background: #ffffff; color: var(--primary); height: 50px;">
+                            <input type="date" id="filter-date-penjualan" onchange="renderPenjualan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: var(--primary); height: 52px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
                         </div>
                         <div class="input-group" style="width: 100%; margin: 0; max-width: 100%;">
                             <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-store"></i></span>
-                            <select id="filter-cabang-penjualan" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid var(--border); border-radius: 10px; background-color: #ffffff; color: var(--primary); height: 50px; appearance: none; background-image: url('data:image/svg+xml;charset=UTF-8,%3csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23191A23\' stroke-width=\'3\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3e%3cpolyline points=\'6 9 12 15 18 9\'%3e%3c/polyline%3e%3c/svg%3e'); background-repeat: no-repeat; background-position: right 15px center;">
-                                </select>
+                            <select id="filter-cabang-penjualan" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #f8fafc; color: var(--primary); height: 52px; appearance: none; background-image: url('data:image/svg+xml;charset=UTF-8,%3csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23191A23\' stroke-width=\'3\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3e%3cpolyline points=\'6 9 12 15 18 9\'%3e%3c/polyline%3e%3c/svg%3e'); background-repeat: no-repeat; background-position: right 15px center; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                            </select>
                         </div>
                     </div>
                 </div>
             </div>
-
-            <div style="background: var(--primary); color: white; padding: 20px; border-radius: 14px; margin-bottom: 20px; border: 2px solid var(--primary); box-shadow: 4px 4px 0px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                    <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #a1a1aa; font-weight: 700;">Total Omset Terfilter</span>
-                    <h1 id="total-omset-penjualan" style="margin: 5px 0 0 0; font-size: 26px; color: var(--secondary); font-weight: 800;">Rp 0</h1>
-                </div>
-                <i class="fas fa-wallet" style="font-size: 30px; color: rgba(255,255,255,0.2);"></i>
-            </div>
-
-            <div class="table-responsive">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Nama Pelanggan</th>
-                            <th>Pilih Varian Bolu</th>
-                            <th>Tingkat Harga</th>
-                            <th class="text-right" style="width: 150px;">Harga Satuan</th>
-                            <th class="text-right" style="width: 120px;">Jumlah (Pak)</th>
-                            <th class="text-right" style="width: 160px;">Total Harga</th>
-                            <th class="text-center" style="width: 80px;">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabel-penjualan-body"></tbody>
-                </table>
-            </div>
         </div>
-        <button class="fab-tambah-pesanan" onclick="tambahPenjualan()" title="Tambah Transaksi Baru" style="background: var(--secondary); color: var(--primary);">
+
+        <div style="background: linear-gradient(135deg, #191A23 0%, #292A32 100%); color: white; padding: 25px 20px; border-radius: 18px; margin-bottom: 25px; border: 2px solid var(--primary); box-shadow: 4px 4px 0px var(--secondary); display: flex; justify-content: space-between; align-items: center; position: relative; overflow: hidden;">
+            <div style="position: relative; z-index: 2;">
+                <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #a1a1aa; font-weight: 800;">Total Omset Terfilter</span>
+                <h1 id="total-omset-penjualan" style="margin: 5px 0 0 0; font-size: 28px; color: var(--secondary); font-weight: 900; letter-spacing: -0.5px;">Rp 0</h1>
+            </div>
+            <i class="fas fa-wallet" style="font-size: 65px; color: rgba(255,255,255,0.04); position: absolute; right: -5px; bottom: -15px; z-index: 1; transform: rotate(-10deg);"></i>
+        </div>
+
+        <div id="tabel-penjualan-body" style="display: flex; flex-direction: column; gap: 20px;">
+            </div>
+
+        <button class="fab-tambah-pesanan" onclick="tambahPenjualan()" title="Buat Transaksi Baru">
             <i class="fas fa-plus"></i>
         </button>
     </div>
@@ -1844,11 +1843,17 @@
         </div>
     </div>
     <div id="page-pengaturan" class="page-container">
-    <div class="card owner-card" style="border-top: 4px solid var(--primary);">
-        <div class="card-header">
-            <h2><i class="fas fa-tools"></i> Pengaturan Master Data</h2>
-            <p style="font-size: 12px; color: var(--text-muted); font-weight: 600;">Kelola data produk, bahan baku, dan akses pegawai.</p>
+        
+      
+        <div style="background: linear-gradient(135deg, #191A23 0%, #292A32 100%); color: white; padding: 25px 20px; border-radius: var(--radius-lg); margin-bottom: 25px; border: 2px solid var(--primary); box-shadow: 4px 4px 0 var(--primary); position: relative; overflow: hidden;">
+            <div style="position: relative; z-index: 2;">
+                <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">Database Master</h1>
+                <p style="margin-top: 8px;font-size: 13px;color: rgba(255,255,255,0.72);font-weight: 400;letter-spacing: 0.3px;">Pusat kendali produk, harga, pelanggan, dan akses tim.</p>
+            </div>
+            <i class="fas fa-database" style="position: absolute; right: -15px; bottom: -15px; font-size: 110px; color: rgba(255,255,255,0.04); transform: rotate(-15deg);"></i>
         </div>
+
+      
         <div id="pwa-install-container" style="display: none; background: #fafff0; padding: 25px; border-radius: var(--radius-md); border: 2px dashed var(--secondary); margin-bottom: 25px; text-align: center; box-shadow: inset 0 0 10px rgba(185,255,102,0.2);">
             <div style="background: var(--primary); width: 60px; height: 60px; border-radius: 15px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 15px;">
                 <i class="fas fa-mobile-alt" style="font-size: 30px; color: var(--secondary);"></i>
@@ -1860,31 +1865,48 @@
             </button>
         </div>
         
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
-            <button class="btn btn-success" onclick="bukaModalProduk()" style="height: 60px;">
-                <i class="fas fa-plus-circle"></i> Tambah Bolu Baru
-            </button>
-            <button class="btn btn-gold" onclick="bukaModalBahan()" style="height: 60px;">
-                <i class="fas fa-box-open"></i> Tambah Bahan Baku
-            </button>
-            <button class="btn btn-primary" onclick="bukaModalManajemenResep()" style="height: 60px;">
-                <i class="fas fa-clipboard-list"></i> Manajemen Resep & Bolu
-            </button>
-            <button class="btn btn-gold" onclick="bukaModalManajemenBahan()" style="height: 60px;">
-                <i class="fas fa-warehouse"></i> Manajemen Stok & Harga
-            </button>
-            <button class="btn" style="background: var(--surface); color: var(--primary); height: 60px;" onclick="bukaModalAdminAuth()">
-                <i class="fas fa-users-cog"></i> Manajemen Pegawai
-            </button>
-            <button class="btn" style="background: var(--accent); color: var(--primary); height: 60px;" onclick="bukaActivityLog()">
-                <i class="fas fa-history"></i> Log Aktivitas Cloud
-            </button>
-            <button class="btn btn-primary" onclick="bukaModalManajemenPelanggan()" style="height: 60px; background: #0ea5e9; border-color: #0369a1;">
-                <i class="fas fa-address-book"></i> Manajemen Pelanggan
-            </button>
+        <div style="font-weight: 800; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--primary); margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
+            <i class="fas fa-box-open" style="color: var(--primary); background: var(--secondary); padding: 6px; border-radius: 6px; font-size: 12px; border: 1px solid var(--primary);"></i> Kelola Produk & Bahan
         </div>
+
+        <div class="accurate-grid">
+            <div class="accurate-menu-btn" onclick="bukaModalProduk()">
+                <div class="icon-wrapper" style="background: #b9ff66; color: var(--primary);"><i class="fas fa-plus-circle"></i></div>
+                <span>Bolu Baru</span>
+            </div>
+            <div class="accurate-menu-btn" onclick="bukaModalBahan()">
+                <div class="icon-wrapper" style="background: #ffedd5; color: var(--primary);"><i class="fas fa-box"></i></div>
+                <span>Bahan Baru</span>
+            </div>
+            <div class="accurate-menu-btn" onclick="bukaModalManajemenResep()">
+                <div class="icon-wrapper" style="background: #e0f2fe; color: var(--primary);"><i class="fas fa-clipboard-list"></i></div>
+                <span>Resep Bolu</span>
+            </div>
+            <div class="accurate-menu-btn" onclick="bukaModalManajemenBahan()">
+                <div class="icon-wrapper" style="background: #fef3c7; color: var(--primary);"><i class="fas fa-warehouse"></i></div>
+                <span>Stok Harga</span>
+            </div>
+        </div>
+        <div style="font-weight: 800; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--primary); margin-bottom: 15px; display: flex; align-items: center; gap: 8px; margin-top: 15px;">
+            <i class="fas fa-users-cog" style="color: var(--primary); background: var(--secondary); padding: 6px; border-radius: 6px; font-size: 12px; border: 1px solid var(--primary);"></i> Pengaturan & Relasi
+        </div>
+
+        <div class="accurate-grid">
+            <div class="accurate-menu-btn" onclick="bukaModalManajemenPelanggan()">
+                <div class="icon-wrapper" style="background: #ccfbf1; color: var(--primary);"><i class="fas fa-address-book"></i></div>
+                <span>Pelanggan</span>
+            </div>
+            <div class="accurate-menu-btn" onclick="bukaModalAdminAuth()">
+                <div class="icon-wrapper" style="background: #f3e8ff; color: var(--primary);"><i class="fas fa-user-shield"></i></div>
+                <span>Pegawai</span>
+            </div>
+            <div class="accurate-menu-btn" onclick="bukaActivityLog()">
+                <div class="icon-wrapper" style="background: #f1f5f9; color: var(--primary);"><i class="fas fa-history"></i></div>
+                <span>Aktivitas</span>
+            </div>
+        </div>
+
     </div>
-</div>
     
 
 <script>
@@ -2129,21 +2151,38 @@
             }));
         }
         if (basicClean.penjualan) {
-            basicClean.penjualan = basicClean.penjualan.map(j => ({
-                id: Schema.str(j.id, "pen_" + Date.now()),
-                n: Schema.str(j.n, "Tanpa Nama"),
-                tgl: Schema.str(j.tgl),
-                cabang: Schema.str(j.cabang, daftarCabang[0] || "Pusat"),
-                unitJual: Schema.str(j.unitJual, "Pak"),
-                unitRetur: Schema.str(j.unitRetur, "Pcs"), 
-                prodNama: Schema.str(j.prodNama),
-                tier: Schema.str(j.tier, "Konsumen"),
-                harga: Schema.num(j.harga, 0),
-                qtyJual: Schema.num(j.qtyJual, 1),
-                qtyRetur: Schema.num(j.qtyRetur, 0),
-                total: Schema.num(j.total, 0),
-                timestamp: Schema.num(j.timestamp, Date.now())
-            }));
+            basicClean.penjualan = basicClean.penjualan.map(j => {
+                
+                let itemsArr = Schema.arr(j.items);
+                if (itemsArr.length === 0 && j.prodNama) {
+                    itemsArr.push({
+                        prodNama: Schema.str(j.prodNama), tier: Schema.str(j.tier, "Konsumen"), harga: Schema.num(j.harga, 0),
+                        qtyJual: Schema.num(j.qtyJual || j.qty, 1), unitJual: Schema.str(j.unitJual || j.unit, "Pak"),
+                        qtyRetur: Schema.num(j.qtyRetur, 0), unitRetur: Schema.str(j.unitRetur, "Pcs"), totalItem: Schema.num(j.total, 0)
+                    });
+                }
+                
+                return {
+                    id: Schema.str(j.id, "pen_" + Date.now()),
+                    n: Schema.str(j.n, "Tanpa Nama"),
+                    tgl: Schema.str(j.tgl),
+                    tglJatuhTempo: Schema.str(j.tglJatuhTempo, j.tgl), 
+                    cabang: Schema.str(j.cabang, daftarCabang[0] || "Pusat"),
+                    isPpn: typeof j.isPpn === 'boolean' ? j.isPpn : false, 
+                    diskon: Schema.num(j.diskon, 0), 
+                    ppn: Schema.num(j.ppn, 0),
+                    subTotal: Schema.num(j.subTotal, 0), 
+                    total: Schema.num(j.total, 0), 
+                    dibayar: Schema.num(j.dibayar, 0), 
+                    sisaBayar: Schema.num(j.sisaBayar, 0), 
+                    timestamp: Schema.num(j.timestamp, Date.now()),
+                    items: itemsArr.map(item => ({
+                        prodNama: Schema.str(item.prodNama), tier: Schema.str(item.tier, "Konsumen"), harga: Schema.num(item.harga, 0),
+                        qtyJual: Schema.num(item.qtyJual, 1), unitJual: Schema.str(item.unitJual, "Pak"),
+                        qtyRetur: Schema.num(item.qtyRetur, 0), unitRetur: Schema.str(item.unitRetur, "Pcs"), totalItem: Schema.num(item.totalItem, 0)
+                    }))
+                };
+            });
         }
         return basicClean;
     }
@@ -2280,19 +2319,21 @@
             db.collection('bolu_sakinah').doc('kas').get(),
             db.collection('bolu_sakinah').doc('laba').get(),
             db.collection('bolu_sakinah').doc('auth_data').get(),
-            db.collection('penjualan').get(),
             db.collection('pesanan').get(),
-            db.collection('kas').get()
-        ]).then(([prodDoc, oldKasDoc, labDoc, authDoc, pesananSnap, kasSnap]) => {
+            db.collection('kas').get(),
+            db.collection('penjualan').get() 
+        ]).then(([prodDoc, oldKasDoc, labDoc, authDoc, pesananSnap, kasSnap, penjualanSnap]) => {
+           
             let hasData = false;
+            
             if(prodDoc.exists) { 
                 let d = prodDoc.data(); 
-                if(d.produkBolu) produkBolu=d.produkBolu; if(d.bahanBaku) bahanBaku=d.bahanBaku; 
-               
-                if(d.laporanPenggunaan) laporanPenggunaan=d.laporanPenggunaan; 
-                if(d.checklistHistory) checklistHistory=d.checklistHistory; 
-                if(d.pelanggan) pelanggan=d.pelanggan;
-                hasData=true; 
+                if(d.produkBolu) produkBolu = d.produkBolu; 
+                if(d.bahanBaku) bahanBaku = d.bahanBaku; 
+                if(d.laporanPenggunaan) laporanPenggunaan = d.laporanPenggunaan; 
+                if(d.checklistHistory) checklistHistory = d.checklistHistory; 
+                if(d.pelanggan) pelanggan = d.pelanggan;
+                hasData = true; 
             }
             if(labDoc.exists) { let d = labDoc.data(); if(d.ownerBeban) ownerBeban = d.ownerBeban; hasData=true; }
             if(authDoc.exists) {
@@ -2302,43 +2343,33 @@
                 if(d.daftarToken) daftarToken = d.daftarToken;
             }
 
-        
             let oldPesanan = prodDoc.exists ? prodDoc.data().pesanan : null;
             if (pesananSnap.empty && oldPesanan && oldPesanan.length > 0) {
-                pesanan = oldPesanan; 
-                hasData = true;
-                setTimeout(saveData, 3000); 
+                pesanan = oldPesanan; hasData = true; setTimeout(saveData, 3000); 
             } else {
                 pesanan = [];
                 pesananSnap.forEach(doc => {
-                    let pData = doc.data();
-                    pesanan.push(pData);
-                    lastPesananHash[pData.id] = JSON.stringify(pData); 
+                    let pData = doc.data(); pesanan.push(pData); lastPesananHash[pData.id] = JSON.stringify(pData); 
                 });
                 if(pesanan.length > 0) hasData = true;
             }
 
- 
             let oldKas = oldKasDoc.exists ? oldKasDoc.data().kas : null;
             if (kasSnap.empty && oldKas && oldKas.length > 0) {
-                kas = oldKas; 
-                hasData = true;
-                setTimeout(saveData, 3000); 
+                kas = oldKas; hasData = true; setTimeout(saveData, 3000); 
             } else {
                 kas = [];
                 kasSnap.forEach(doc => {
-                    let kData = doc.data();
-                    kas.push(kData);
-                    lastKasHash[kData.id] = JSON.stringify(kData); 
+                    let kData = doc.data(); kas.push(kData); lastKasHash[kData.id] = JSON.stringify(kData); 
                 });
                 if(kas.length > 0) hasData = true;
             }
+
+        
             penjualan = [];
             if(penjualanSnap && !penjualanSnap.empty) {
                 penjualanSnap.forEach(doc => {
-                    let jData = doc.data();
-                    penjualan.push(jData);
-                    lastPenjualanHash[jData.id] = JSON.stringify(jData);
+                    let jData = doc.data(); penjualan.push(jData); lastPenjualanHash[jData.id] = JSON.stringify(jData);
                 });
             }
 
@@ -2350,8 +2381,10 @@
             mulaiSinkronisasiRealtime();
             
         }).catch(e => {
-            console.warn("Gagal fetch cloud, load local", e);
-            fallbackLoadLocal(); hideLoading(); showToast("Mode Offline Aktif", "error");
+            console.error("Gagal sinkronisasi data dari Cloud:", e); 
+            fallbackLoadLocal(); 
+            hideLoading(); 
+            showToast("Gagal koneksi ke server. Mode Offline Aktif.", "error");
         });
     }
 
@@ -3224,7 +3257,9 @@
         if(!p) return;
         document.getElementById('edit-r-loyang').value = p.rAdonan;
         document.getElementById('edit-r-pcs').value = p.rPcs;
-
+        document.getElementById('edit-r-hkons').value = p.hKonsumen || 0;
+        document.getElementById('edit-r-htoko').value = p.hToko || 0;
+        document.getElementById('edit-r-hagen').value = p.hAgen || 0;
         const container = document.getElementById('form-edit-resep-dinamis');
         container.innerHTML = '';
         bahanBaku.forEach(b => {
@@ -3256,6 +3291,9 @@
         let pcsBaru = parseFloat(document.getElementById('edit-r-pcs').value) || 1;
         produkBolu[pIndex].rAdonan = loyangBaru;
         produkBolu[pIndex].rPcs = pcsBaru;
+        produkBolu[pIndex].hKonsumen = parseFloat(document.getElementById('edit-r-hkons').value) || 0;
+        produkBolu[pIndex].hToko = parseFloat(document.getElementById('edit-r-htoko').value) || 0;
+        produkBolu[pIndex].hAgen = parseFloat(document.getElementById('edit-r-hagen').value) || 0;
         bahanBaku.forEach(b => {
             if(!b.isMikaS) {
                 let val = parseFloat(document.getElementById(`edit-bahan-${b.id}`).value) || 0;
@@ -3827,7 +3865,16 @@
         if(!nama) return showToast("Nama Bolu kosong!", "error"); 
         
         let newId = "p" + Date.now(); 
-        produkBolu.push({ id: newId, nama: nama, loyang: 0, rAdonan: parseFloat(document.getElementById('new-p-loyang').value) || 1, rPcs: parseFloat(document.getElementById('new-p-pcs').value) || 1 }); 
+        let hk = parseFloat(document.getElementById('new-p-hkons').value) || 0;
+        let ht = parseFloat(document.getElementById('new-p-htoko').value) || 0;
+        let ha = parseFloat(document.getElementById('new-p-hagen').value) || 0;
+
+        produkBolu.push({ 
+            id: newId, nama: nama, loyang: 0, 
+            rAdonan: parseFloat(document.getElementById('new-p-loyang').value) || 1, 
+            rPcs: parseFloat(document.getElementById('new-p-pcs').value) || 1,
+            hKonsumen: hk, hToko: ht, hAgen: ha
+        });
         
         bahanBaku.forEach(b => { 
             if(!b.isMikaS) { b.resep[newId] = parseFloat(document.getElementById(`new-res-${b.id}`).value) || 0; } 
@@ -4684,26 +4731,159 @@
         
         saveData();
     }
-
+    
     function recalcPenjualan(idx) {
         let j = penjualan[idx];
-        let pObj = produkBolu.find(x => x.nama === j.prodNama);
-        let rPcs = pObj ? pObj.rPcs : 12;
+        let hitungSubTotal = 0;
 
-        let getMult = (u) => {
-            if (u === 'Lyg') return 2;
-            if (u === 'Ksk') return 5;
-            if (u === 'Pcs') return (2 / rPcs); 
-            return 1;
-        };
+        if(!j.items) j.items = [];
 
-        let multJual = getMult(j.unitJual);
-        let multRetur = getMult(j.unitRetur);
+        j.items.forEach(item => {
+            let pObj = produkBolu.find(x => x.nama === item.prodNama);
+            let rPcs = pObj ? pObj.rPcs : 12;
+
+            let getMult = (u) => {
+                if (u === 'Lyg') return 2;
+                if (u === 'Ksk') return 5;
+                if (u === 'Pcs') return (2 / rPcs); 
+                return 1;
+            };
+
+            let multJual = getMult(item.unitJual);
+            let multRetur = getMult(item.unitRetur);
+            
+            item.totalItem = (item.harga * item.qtyJual * multJual) - (item.harga * item.qtyRetur * multRetur);
+            hitungSubTotal += item.totalItem;
+        });
+
+        j.subTotal = hitungSubTotal;
         
-        j.total = (j.harga * j.qtyJual * multJual) - (j.harga * j.qtyRetur * multRetur);
+        let basisPajak = j.subTotal - j.diskon;
+        if (basisPajak < 0) basisPajak = 0;
         
+        j.ppn = j.isPpn ? Math.round(basisPajak * 0.11) : 0;
+        j.total = j.subTotal - j.diskon + j.ppn;
+        j.sisaBayar = j.total - j.dibayar;
+
         saveData();
         renderPenjualan();
+    }
+
+    function tambahPenjualan() {
+        let filterDate = document.getElementById('filter-date-penjualan').value || getTanggalLokal().slice(0,10);
+        let filterCabang = document.getElementById('filter-cabang-penjualan').value || "Pusat";
+        let newSale = {
+            id: "pen_" + Date.now(), n: "", tgl: filterDate, tglJatuhTempo: filterDate, cabang: filterCabang,
+            isPpn: false, diskon: 0, ppn: 0, subTotal: 0, total: 0, dibayar: 0, sisaBayar: 0, timestamp: Date.now(),
+            items: [{ prodNama: "", tier: "Konsumen", harga: 0, qtyJual: 1, unitJual: "Pak", qtyRetur: 0, unitRetur: "Pcs", totalItem: 0 }]
+        };
+        penjualan.unshift(newSale);
+        recalcPenjualan(0);
+        showToast("Faktur penjualan berhasil dibuat!", "success");
+    }
+
+    function tambahItemPenjualan(invIdx) {
+        penjualan[invIdx].items.push({ prodNama: "", tier: "Konsumen", harga: 0, qtyJual: 1, unitJual: "Pak", qtyRetur: 0, unitRetur: "Pcs", totalItem: 0 });
+        recalcPenjualan(invIdx);
+        showToast("Baris produk ditambahkan!");
+    }
+
+    function hapusItemPenjualan(invIdx, itemIdx) {
+        if(penjualan[invIdx].items.length > 1) {
+            penjualan[invIdx].items.splice(itemIdx, 1);
+            recalcPenjualan(invIdx);
+        } else { showToast("Faktur harus memiliki minimal 1 produk.", "error"); }
+    }
+    async function cetakStrukPenjualan(idx) {
+        let j = penjualan[idx];
+        let ready = await initPdfModules();
+        if (!ready) return;
+
+        showLoading('Menyiapkan Struk Kasir...');
+        setTimeout(() => {
+            const { jsPDF } = window.jspdf;
+            let baseHeight = 100; 
+            let itemHeight = j.items.length * 20; 
+            let totalHeight = baseHeight + itemHeight;
+            if(totalHeight < 120) totalHeight = 120;
+
+            const doc = new jsPDF('p', 'mm', [58, totalHeight]);
+ 
+            doc.setFontSize(12); doc.setFont("helvetica", "bold");
+            doc.text("BOLU SAKINAH", 29, 10, {align: 'center'});
+            doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
+            doc.text("Pusat Bolu & Kue Basah", 29, 14, {align: 'center'});
+            
+            doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1], 0);
+            doc.line(3, 18, 55, 18);
+            doc.setFontSize(8.5);
+            doc.text(`Tgl : ${j.tgl}`, 3, 23);
+            doc.text(`Plg : ${j.n || 'Umum / Walk-in'}`, 3, 27);
+            doc.text(`Ksr : ${sesiAktif ? sesiAktif.username : 'Kasir'}`, 3, 31);
+            
+            doc.line(3, 34, 55, 34);
+            let currentY = 39;
+            j.items.forEach(item => {
+                doc.setFont("helvetica", "bold");
+                let namaBolu = item.prodNama || "Bolu";
+                if(namaBolu.length > 20) namaBolu = namaBolu.substring(0,20)+'...';
+                doc.text(namaBolu, 3, currentY);
+                currentY += 4.5;
+                
+                doc.setFont("helvetica", "normal");
+   
+                doc.text(`${item.qtyJual} ${item.unitJual} x ${rp(item.harga)}`, 3, currentY);
+                doc.text(`${rp(item.totalItem)}`, 55, currentY, {align: 'right'});
+                currentY += 4.5;
+                if(item.qtyRetur > 0) {
+                    doc.setFontSize(8);
+                    doc.text(`(- Retur: ${item.qtyRetur} ${item.unitRetur})`, 3, currentY);
+                    currentY += 4.5;
+                    doc.setFontSize(8.5); 
+                }
+                currentY += 2;
+            });
+            
+            doc.line(3, currentY, 55, currentY);
+            currentY += 5;
+            doc.text("Subtotal", 3, currentY); doc.text(rp(j.subTotal), 55, currentY, {align: 'right'}); currentY += 5;
+            if(j.diskon > 0) { doc.text("Diskon", 3, currentY); doc.text("-" + rp(j.diskon), 55, currentY, {align: 'right'}); currentY += 5; }
+            if(j.ppn > 0) { doc.text("PPN 11%", 3, currentY); doc.text(rp(j.ppn), 55, currentY, {align: 'right'}); currentY += 5; }
+            
+            doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
+            doc.text("Total Bayar", 3, currentY); doc.text(rp(j.total), 55, currentY, {align: 'right'}); currentY += 6;
+            
+            doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+            doc.text("Tunai", 3, currentY); doc.text(rp(j.dibayar), 55, currentY, {align: 'right'}); currentY += 5;
+            
+            let kembali = j.dibayar - j.total;
+            if (kembali >= 0) {
+                doc.text("Kembali", 3, currentY); doc.text(rp(kembali), 55, currentY, {align: 'right'});
+            } else {
+                doc.setFont("helvetica", "bold");
+                doc.text("Sisa / Piutang", 3, currentY); doc.text(rp(Math.abs(kembali)), 55, currentY, {align: 'right'});
+            }
+            currentY += 8;
+            
+            doc.setFont("helvetica", "italic"); doc.setFontSize(8);
+            doc.text("Terima kasih telah berbelanja", 29, currentY, {align: 'center'});
+            doc.text("di Bolu Sakinah!", 29, currentY + 4, {align: 'center'});
+            
+            doc.save(`Struk_${j.tgl}_${j.n || 'Umum'}.pdf`);
+            hideLoading(); showToast('Struk Kasir Berhasil Dicetak!', 'success');
+        }, 800);
+    }
+    function terimaPembayaranPenjualan(idx) {
+        let j = penjualan[idx];
+        let inputBayar = prompt(`RINCIAN FAKTUR:\nTotal Tagihan : ${rp(j.total)}\nSudah Dibayar : ${rp(j.dibayar)}\nSisa Piutang  : ${rp(j.sisaBayar)}\n\nMasukkan jumlah setoran bayar (Rp):`, j.sisaBayar);
+        
+        if (inputBayar === null) return; 
+        let nominalBayar = parseFloat(inputBayar) || 0;
+        if (nominalBayar <= 0) return showToast("Nominal tidak valid!", "error");
+
+        j.dibayar += nominalBayar;
+        recalcPenjualan(idx);
+        showToast(`Pembayaran senilai ${rp(nominalBayar)} diterima!`, "success");
     }
 
     function renderPenjualan() {
@@ -4729,7 +4909,7 @@
         let grandTotalOmset = 0;
 
         if(filtered.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-cash-register"></i><br>Belum ada transaksi di tanggal ini.</td></tr>`;
+            tbody.innerHTML = `<div class="empty-state" style="background: #fff; border-radius: 16px;"><i class="fas fa-receipt"></i><br>Belum ada faktur transaksi.</div>`;
             if(totalOmsetEl) totalOmsetEl.innerText = rp(0);
             return;
         }
@@ -4738,70 +4918,191 @@
             let realIdx = penjualan.findIndex(orig => orig.id === j.id);
             grandTotalOmset += (j.total || 0);
 
-            let prodOptions = `<option value="">-- Pilih Bolu --</option>`;
-            produkBolu.forEach(prod => { prodOptions += `<option value="${escapeHTML(prod.nama)}" ${j.prodNama === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)}</option>`; });
+            let isLunas = j.sisaBayar <= 0 && j.total > 0;
+            let statusText = "BELUM LUNAS"; 
+            let statusColor = "#ef4444"; 
+            let watermarkColor = "rgba(239, 68, 68, 0.06)"; 
+
+            if (isLunas) {
+                statusText = "LUNAS (SELESAI)"; 
+                statusColor = "#10b981"; 
+                watermarkColor = "rgba(16, 185, 129, 0.08)"; 
+            } else if (j.dibayar > 0) {
+                statusText = "DIBAYAR SEBAGIAN (CICIL)"; 
+                statusColor = "#f59e0b"; 
+                watermarkColor = "rgba(245, 158, 11, 0.08)"; 
+            }
+
+            let statusWatermark = `<div style="position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-25deg); font-size: 55px; font-weight: 900; color: ${watermarkColor}; pointer-events: none; z-index: 0; white-space: nowrap; border: 8px solid ${watermarkColor}; padding: 15px 30px; border-radius: 20px; letter-spacing: 6px; text-transform: uppercase;">${statusText.split(' ')[0]}</div>`;
+
+            let actionButton = '';
+            if (isLunas) {
+                actionButton = `
+                <button class="btn btn-primary" style="width: 100%; margin-top: 15px; height: 50px; font-size: 15px; border-radius: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3); background: #0ea5e9; border: none; color: white; letter-spacing: 0.5px;" onclick="cetakStrukPenjualan(${realIdx})">
+                    <i class="fas fa-print"></i> Cetak Struk Kasir
+                </button>`;
+            } else {
+                actionButton = `
+                <button class="btn btn-success" style="width: 100%; margin-top: 15px; height: 50px; font-size: 15px; border-radius: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(185, 255, 102, 0.3); border: none; letter-spacing: 0.5px;" onclick="terimaPembayaranPenjualan(${realIdx})">
+                    <i class="fas fa-hand-holding-usd"></i> Terima Pembayaran
+                </button>`;
+            }
+            let innerItemsHtml = '';
+            j.items.forEach((item, itemIdx) => {
+                let prodOptions = `<option value="">-- Pilih Varian Bolu --</option>`;
+                produkBolu.forEach(prod => { prodOptions += `<option value="${escapeHTML(prod.nama)}" ${item.prodNama === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)}</option>`; });
+
+                innerItemsHtml += `
+                <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 15px; margin-bottom: 12px; position: relative; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 10px;">
+                        <span style="font-size: 11px; font-weight: 800; color: var(--primary); background: #f1f5f9; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.5px;">PRODUK #${itemIdx + 1}</span>
+                        <button onclick="hapusItemPenjualan(${realIdx}, ${itemIdx})" style="background: #fee2e2; border: 1px solid #fca5a5; color: var(--danger); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;"><i class="fas fa-times"></i></button>
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        <select onchange="penjualan[${realIdx}].items[${itemIdx}].prodNama=this.value; let pObj=produkBolu.find(x=>x.nama===this.value); if(pObj){ let t=penjualan[${realIdx}].items[${itemIdx}].tier; penjualan[${realIdx}].items[${itemIdx}].harga = t==='Agen'?(pObj.hAgen||0):(t==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0)); } recalcPenjualan(${realIdx});" style="width: 100%; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px; height: 44px; border-radius: 8px; margin-bottom: 10px;">
+                            ${prodOptions}
+                        </select>
+                        
+                        <div style="display: flex; gap: 8px; align-items: center;">
+                            <select onchange="penjualan[${realIdx}].items[${itemIdx}].tier=this.value; let pObj=produkBolu.find(x=>x.nama===penjualan[${realIdx}].items[${itemIdx}].prodNama); if(pObj){ penjualan[${realIdx}].items[${itemIdx}].harga = this.value==='Agen'?(pObj.hAgen||0):(this.value==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0)); } recalcPenjualan(${realIdx});" style="flex: 1.2; border: 1px solid #cbd5e1; background: var(--accent); color: var(--primary); font-weight: 800; font-size: 13.5px; height: 42px; border-radius: 8px;">
+                                <option value="Konsumen" ${item.tier === 'Konsumen' ? 'selected' : ''}>[Konsumen]</option>
+                                <option value="Toko" ${item.tier === 'Toko' ? 'selected' : ''}>[Mitra Toko]</option>
+                                <option value="Agen" ${item.tier === 'Agen' ? 'selected' : ''}>[Agen Besar]</option>
+                            </select>
+                            
+                            <div style="flex: 1; background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 8px; height: 42px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--text-muted); font-size: 12.5px;">
+                                ${rp(item.harga || 0)} / Pak
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+                        
+                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
+                            <span style="font-size: 10px; font-weight: 800; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">Barang Terjual</span>
+                            <div style="display: flex; gap: 4px;">
+                                <input type="number" value="${item.qtyJual}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyJual=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #86efac; font-weight: 800; font-size: 16px; padding: 0;">
+                                <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitJual=this.value; recalcPenjualan(${realIdx});" style="width: 60%; height: 38px; border-radius: 6px; border: 1px solid #86efac; font-weight: 800; font-size: 13.5px; padding: 0 4px; background: #fff;">
+                                    <option value="Pak" ${item.unitJual === 'Pak' ? 'selected' : ''}>Pak</option>
+                                    <option value="Lyg" ${item.unitJual === 'Lyg' ? 'selected' : ''}>Lyg</option>
+                                    <option value="Ksk" ${item.unitJual === 'Ksk' ? 'selected' : ''}>Ksk</option>
+                                    <option value="Pcs" ${item.unitJual === 'Pcs' ? 'selected' : ''}>Pcs</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
+                            <span style="font-size: 10px; font-weight: 800; color: #991b1b; text-transform: uppercase; letter-spacing: 0.5px;">Barang Diretur</span>
+                            <div style="display: flex; gap: 4px;">
+                                <input type="number" value="${item.qtyRetur}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyRetur=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #fca5a5; font-weight: 800; font-size: 16px; padding: 0; color: var(--danger);">
+                                <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitRetur=this.value; recalcPenjualan(${realIdx});" style="width: 60%; height: 38px; border-radius: 6px; border: 1px solid #fca5a5; font-weight: 800; font-size: 13.5px; padding: 0 4px; background: #fff; color: var(--danger);">
+                                    <option value="Pak" ${item.unitRetur === 'Pak' ? 'selected' : ''}>Pak</option>
+                                    <option value="Lyg" ${item.unitRetur === 'Lyg' ? 'selected' : ''}>Lyg</option>
+                                    <option value="Ksk" ${item.unitRetur === 'Ksk' ? 'selected' : ''}>Ksk</option>
+                                    <option value="Pcs" ${item.unitRetur === 'Pcs' ? 'selected' : ''}>Pcs</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed #cbd5e1; padding-top: 12px;">
+                        <span style="color: var(--text-muted); font-weight: 700; font-size: 12.5px;">Subtotal Item:</span>
+                        <div style="font-weight: 900; color: var(--primary); font-size: 16px;">${rp(item.totalItem || 0)}</div>
+                    </div>
+                </div>`;
+            });
 
             tbody.innerHTML += `
-                <tr>
-                    <td data-label="Pelanggan">
-                        <div class="autocomplete-wrapper" style="margin:0; width:100%;">
-                            <input type="text" class="wide" value="${escapeHTML(j.n)}" placeholder="Nama Pelanggan / Toko..." onchange="penjualan[${realIdx}].n=this.value; saveData();" style="font-weight:800; border: 1px solid var(--border); width: 100%;">
-                        </div>
-                    </td>
-                    <td data-label="Varian Bolu & Tingkat Harga">
-                        <div style="display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%;">
-                            <select onchange="handleProductChangePenjualan(${realIdx}, this.value)" style="width: 100%; font-weight:800; background:#fff;">
-                                ${prodOptions}
-                            </select>
-                            <select onchange="handleTierChangePenjualan(${realIdx}, this.value)" style="width: 100%; font-weight:800; background: var(--accent); color: var(--primary);">
-                                <option value="Konsumen" ${j.tier === 'Konsumen' ? 'selected' : ''}>Harga Konsumen</option>
-                                <option value="Toko" ${j.tier === 'Toko' ? 'selected' : ''}>Harga Toko</option>
-                                <option value="Agen" ${j.tier === 'Agen' ? 'selected' : ''}>Harga Agen Besar</option>
-                            </select>
-                        </div>
-                    </td>
-                    <td data-label="Harga Dasar (Per Pak)">
-                        <div class="input-group" style="width: 100%; margin: 0;">
-                            <span class="input-prefix">Rp</span>
-                            <input type="number" class="text-right has-prefix" value="${j.harga}" onchange="penjualan[${realIdx}].harga=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 100%; font-weight:800;">
-                        </div>
-                    </td>
-                    <td data-label="Rincian Transaksi">
-                        <div style="display: flex; flex-direction: column; gap: 10px; width: 100%;">
-                            
-                            <div style="display: flex; gap: 8px; align-items: center; background: #f0fdf4; padding: 10px; border-radius: 8px; border: 1px solid #bbf7d0;">
-                                <div style="font-size: 11px; color: var(--primary); font-weight: 800; width: 60px;">TERJUAL</div>
-                                <input type="number" value="${j.qtyJual}" onchange="penjualan[${realIdx}].qtyJual=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="flex: 1; text-align:center; font-weight:900; font-size:16px; color: var(--primary); border: 2px solid #86efac; background: #ffffff; margin: 0;">
-                                <select onchange="penjualan[${realIdx}].unitJual=this.value; recalcPenjualan(${realIdx});" style="flex: 1; padding-left: 8px; font-size: 13px; font-weight:800; background-color:#ffffff; border: 2px solid #86efac; margin: 0; min-height: 48px;">
-                                    <option value="Pak" ${j.unitJual === 'Pak' ? 'selected' : ''}>Pak</option>
-                                    <option value="Lyg" ${j.unitJual === 'Lyg' ? 'selected' : ''}>Lyg</option>
-                                    <option value="Ksk" ${j.unitJual === 'Ksk' ? 'selected' : ''}>Ksk</option>
-                                    <option value="Pcs" ${j.unitJual === 'Pcs' ? 'selected' : ''}>Pcs</option>
-                                </select>
-                            </div>
+            <div style="background: #ffffff; border-radius: 18px; border: 1px solid #cbd5e1; box-shadow: 0 6px 20px rgba(0,0,0,0.05); overflow: hidden; margin-bottom: 20px; position: relative;">
+                ${statusWatermark}
+                
+                <div style="background: #f8fafc; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; position: relative; z-index: 1;">
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <div style="width: 12px; height: 12px; border-radius: 50%; background: ${statusColor}; border: 2px solid #fff; box-shadow: 0 0 0 1px ${statusColor};"></div>
+                        <span style="font-size: 12.5px; font-weight: 900; color: var(--primary); letter-spacing: 0.5px;">${statusText}</span>
+                    </div>
+                    <button onclick="hapusPenjualan(${realIdx})" style="background: transparent; border: none; color: #94a3b8; font-size: 16px; padding: 0; cursor: pointer; transition: 0.2s;"><i class="fas fa-trash-alt"></i></button>
+                </div>
 
-                            <div style="display: flex; gap: 8px; align-items: center; background: #fef2f2; padding: 10px; border-radius: 8px; border: 1px solid #fecaca;">
-                                <div style="font-size: 11px; color: var(--danger); font-weight: 800; width: 60px;">RETUR</div>
-                                <input type="number" value="${j.qtyRetur}" onchange="penjualan[${realIdx}].qtyRetur=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="flex: 1; text-align:center; font-weight:900; font-size:16px; color: var(--danger); border: 2px solid #fca5a5; background: #ffffff; margin: 0;">
-                                <select onchange="penjualan[${realIdx}].unitRetur=this.value; recalcPenjualan(${realIdx});" style="flex: 1; padding-left: 8px; font-size: 13px; font-weight:800; background-color:#ffffff; border: 2px solid #fca5a5; color: var(--danger); margin: 0; min-height: 48px;">
-                                    <option value="Pak" ${j.unitRetur === 'Pak' ? 'selected' : ''}>Pak</option>
-                                    <option value="Lyg" ${j.unitRetur === 'Lyg' ? 'selected' : ''}>Lyg</option>
-                                    <option value="Ksk" ${j.unitRetur === 'Ksk' ? 'selected' : ''}>Ksk</option>
-                                    <option value="Pcs" ${j.unitRetur === 'Pcs' ? 'selected' : ''}>Pcs</option>
-                                </select>
-                            </div>
-
+                <div style="padding: 20px; position: relative; z-index: 1;">
+                    
+                    <div style="margin-bottom: 25px;">
+                        <div class="autocomplete-wrapper" style="margin-bottom: 12px; width:100%;">
+                            <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.5px;">Pelanggan / Pemesan</label>
+                            <input type="text" class="wide" id="input-nama-${realIdx}" value="${escapeHTML(j.n)}" placeholder="Ketik nama pelanggan..." 
+                                oninput="filterPelanggan(this, ${realIdx})" onfocus="filterPelanggan(this, ${realIdx})"
+                                onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-${realIdx}'); if(el) el.style.display='none'; }, 200)"
+                                style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-weight: 800; font-size: 15px; padding: 0 15px; height: 48px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                            <ul id="list-pelanggan-${realIdx}" class="autocomplete-list"></ul>
                         </div>
-                    </td>
-                    <td data-label="Total Omset Baris" class="text-right">
-                        <span style="font-size:22px; font-weight:900; ${j.total < 0 ? 'color:var(--danger);' : 'color:var(--primary);'}">${rp(j.total || 0)}</span>
-                    </td>
-                    <td data-label="Aksi" class="text-center">
-                        <button class="btn-danger" style="padding:12px; border-radius:10px; width: 44px; height: 44px; display:flex; align-items:center; justify-content:center;" onclick="hapusPenjualan(${realIdx})">
-                            <i class="fas fa-trash"></i>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                            <div>
+                                <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block;">Transaksi</label>
+                                <input type="date" value="${j.tgl}" onchange="penjualan[${realIdx}].tgl=this.value; saveData(); renderPenjualan();" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-weight: 800; font-size: 13.5px; padding: 0 10px; height: 42px;">
+                            </div>
+                            <div>
+                                <label style="font-size: 10px; color: var(--danger); font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block;">Jatuh Tempo</label>
+                                <input type="date" value="${j.tglJatuhTempo || j.tgl}" onchange="penjualan[${realIdx}].tglJatuhTempo=this.value; saveData();" style="width: 100%; border: 1px solid #fca5a5; border-radius: 8px; background: #fff5f5; font-weight: 800; font-size: 13.5px; padding: 0 10px; height: 42px; color: var(--danger);">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 25px;">
+                        <div style="display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--primary); font-size: 14px; margin-bottom: 15px; border-bottom: 2px solid var(--primary); padding-bottom: 8px; display: inline-flex;">
+                            <i class="fas fa-boxes" style="color: var(--secondary);"></i> Daftar Produk
+                        </div>
+                        
+                        ${innerItemsHtml}
+                        
+                        <button class="btn" style="padding: 12px; font-size: 13px; background: #f8fafc; color: var(--text-muted); width: 100%; border: 2px dashed #cbd5e1; font-weight: 800; border-radius: 10px; box-shadow: none; margin-top: 5px;" onclick="tambahItemPenjualan(${realIdx})">
+                            <i class="fas fa-plus-circle"></i> Tambah Item / Varian Lain
                         </button>
-                    </td>
-                </tr>`;
+                    </div>
+
+                    <div style="background: #f8fafc; padding: 18px; border-radius: 12px; border: 1px solid #cbd5e1;">
+                        
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; color: #475569;">
+                            <span>Subtotal</span>
+                            <span>${rp(j.subTotal || 0)}</span>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; color: #475569;">
+                            <span>Diskon</span>
+                            <div class="input-group" style="width: 110px; margin: 0;">
+                                <input type="number" value="${j.diskon || 0}" onchange="penjualan[${realIdx}].diskon=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="height: 32px; min-height:auto; font-size: 13px; font-weight: 800; text-align: right; border-radius: 6px; border:1px solid #cbd5e1; background: #fff;">
+                            </div>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; color: #475569;">
+                            <label style="display:flex; align-items:center; gap: 8px; cursor:pointer;">
+                                <input type="checkbox" ${j.isPpn ? 'checked' : ''} onchange="penjualan[${realIdx}].isPpn=this.checked; recalcPenjualan(${realIdx})" style="width: 18px; height: 18px; margin:0; min-height:auto;"> 
+                                PPN (11%)
+                            </label>
+                            <span style="${j.isPpn ? 'color:var(--danger);' : 'color:#94a3b8;'}">${rp(j.ppn || 0)}</span>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 15px; font-weight: 800; color: var(--primary); border-top: 1px dashed #cbd5e1; padding-top: 10px;">
+                            <span>Total Tagihan</span>
+                            <span>${rp(j.total || 0)}</span>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; color: #10b981;">
+                            <span>Sudah Dibayar</span>
+                            <span>${rp(j.dibayar || 0)}</span>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding-top: 15px; border-top: 2px solid #cbd5e1; font-size: 16px;">
+                            <span style="font-weight: 800; color: var(--primary);">Sisa / Piutang</span>
+                            <span style="font-weight: 900; ${j.sisaBayar > 0 ? 'color: var(--danger);' : 'color: #10b981;'}">${rp(j.sisaBayar || 0)}</span>
+                        </div>
+                    </div>
+
+                    ${actionButton}
+
+                </div>
+            </div>`;
         });
 
         if(totalOmsetEl) totalOmsetEl.innerText = rp(grandTotalOmset);
@@ -4813,58 +5114,21 @@
         }
     }
 
-    function tambahPenjualan() {
-        let filterDate = document.getElementById('filter-date-penjualan').value || getTanggalLokal().slice(0,10);
-        let filterCabang = document.getElementById('filter-cabang-penjualan').value || "Pusat";
-        let newSale = {
-            id: "pen_" + Date.now(),
-            n: "",
-            tgl: filterDate,
-            cabang: filterCabang,
-            unitJual: "Pak",
-            unitRetur: "Pcs",
-            prodNama: "",
-            tier: "Konsumen",
-            harga: 0,
-            qtyJual: 1, 
-            qtyRetur: 0, 
-            total: 0,
-            timestamp: Date.now()
-        };
-        penjualan.unshift(newSale);
-        renderPenjualan();
-        showToast("Transaksi baru ditambahkan!", "success");
-    }
-
     function handleProductChangePenjualan(idx, prodNama) {
-        penjualan[idx].prodNama = prodNama;
-        let pObj = produkBolu.find(x => x.nama === prodNama);
-        if(pObj) {
-            let t = penjualan[idx].tier;
-            penjualan[idx].harga = t === 'Agen' ? pObj.hAgen : (t === 'Toko' ? pObj.hToko : pObj.hKonsumen);
-        }
+        penjualan[idx].prodNama = prodNama; let pObj = produkBolu.find(x => x.nama === prodNama);
+        if(pObj) { let t = penjualan[idx].tier; penjualan[idx].harga = t === 'Agen' ? pObj.hAgen : (t === 'Toko' ? pObj.hToko : pObj.hKonsumen); }
         recalcPenjualan(idx);
     }
-
     function handleTierChangePenjualan(idx, tierName) {
-        penjualan[idx].tier = tierName;
-        let pObj = produkBolu.find(x => x.nama === penjualan[idx].prodNama);
-        if(pObj) {
-            penjualan[idx].harga = tierName === 'Agen' ? pObj.hAgen : (tierName === 'Toko' ? pObj.hToko : pObj.hKonsumen);
-        }
+        penjualan[idx].tier = tierName; let pObj = produkBolu.find(x => x.nama === penjualan[idx].prodNama);
+        if(pObj) { penjualan[idx].harga = tierName === 'Agen' ? pObj.hAgen : (tierName === 'Toko' ? pObj.hToko : pObj.hKonsumen); }
         recalcPenjualan(idx);
     }
-
     function hapusPenjualan(idx) {
-        confirmDelete("Hapus transaksi penjualan ini?", () => {
-            let deletedId = penjualan[idx].id;
-            penjualan.splice(idx, 1);
-            renderPenjualan();
-            saveData();
-            if(isFirebaseReady) {
-                db.collection('penjualan').doc(deletedId).delete();
-                delete lastPenjualanHash[deletedId];
-            }
+        confirmDelete("Hapus keseluruhan faktur transaksi ini?", () => {
+            let deletedId = penjualan[idx].id; penjualan.splice(idx, 1);
+            renderPenjualan(); saveData();
+            if(isFirebaseReady) { db.collection('penjualan').doc(deletedId).delete(); delete lastPenjualanHash[deletedId]; }
         });
     }
 
