@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bolu-sakinah-v22.1';
+const CACHE_NAME = 'bolu-sakinah-v22.5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
