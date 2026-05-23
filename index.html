@@ -289,7 +289,7 @@
             .header { padding: 0 10px !important; } 
             .brand { gap: 5px !important; font-size: 16px !important; white-space: nowrap; }
             .brand i { padding: 4px !important; font-size: 14px !important; }
-            #user-capsule { max-width: 110px !important; }
+            #user-capsule { max-width: 133px !important; }
         }
         input[type="number"], input[type="text"], select {
         font-size: 16px !important; 
@@ -929,34 +929,7 @@
 <body>
 <datalist id="customer-list-datalist"></datalist>
 
-<div id="welcome-modal" class="modal-overlay" style="z-index: 9999;">
-        <div class="modal-box" style="text-align: center; max-width: 440px;">
-            <div style="background: var(--secondary); width: 90px; height: 90px; border-radius: 20px; display: flex; align-items: center; justify-content: center; margin: 0 auto 30px auto; border: 2px solid var(--primary); box-shadow: var(--shadow-md);">
-                <i class="fas fa-laptop-code" style="font-size: 40px; color: var(--primary);"></i>
-            </div>
-            <div style="margin-bottom: 20px;">
-                <span style="background: var(--primary); color: var(--secondary); border: 1px solid var(--border); padding: 8px 18px; border-radius: 30px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; box-shadow: var(--shadow-sm);">
-                    <i class="fas fa-rocket" style="margin-right: 5px;"></i> Versi Beta
-                </span>
-            </div>
-            <h2 style="margin: 0 0 15px 0; font-size: 26px; color: var(--primary); font-weight: 800; letter-spacing: -1px;">Selamat Datang!</h2>
-            
-            <p style="margin: 0 0 25px 0; font-size: 15px; line-height: 1.7; color: var(--text-muted); font-weight: 500;">
-                Sistem Operasional <b style="color:var(--primary);">Bolu Sakinah</b> saat ini masih dalam tahap pengembangan awal.<br><br>Beberapa fitur mungkin masih dalam tahap penyempurnaan dan optimasi.
-            </p>
 
-            <div style="margin-bottom: 30px; font-size: 13px; color: var(--text-muted); font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: var(--accent); padding: 12px; border-radius: var(--radius-sm); border: 1px dashed var(--border);">
-                <div><i class="fas fa-code" style="color: var(--primary);"></i> Developed by <b style="color: var(--primary); letter-spacing: 1.5px;">Ghazy A.M</b></div>
-                <div style="font-size: 11.5px; opacity: 0.8; font-style: italic; border-top: 1px solid rgba(0,0,0,0.1); padding-top: 8px; width: 100%;">
-                    "Jika ada yang ingin ditanyakan, silahkan hubungi Developer"
-                </div>
-            </div>
-
-            <button class="btn btn-success" style="width: 100%; font-size: 16px; padding: 16px;" onclick="tutupWelcomeModal()">
-                Saya Mengerti & Lanjutkan <i class="fas fa-arrow-right"></i>
-            </button>
-        </div>
-    </div>
 
     <div id="loading-overlay">
         <div class="spinner"></div>
@@ -985,15 +958,25 @@
             </button>
         </div>
     </div>
+
     <div id="toast-container"></div>
-   <div id="pwa-update-toast" style="display: none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 100000; background: var(--primary); color: var(--surface); padding: 20px; border-radius: var(--radius-md); box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 90%; max-width: 350px; border: 2px solid var(--secondary); flex-direction: column; gap: 10px; align-items: center; text-align: center;">
-        <div style="display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; color: var(--secondary);">
-            <i class="fas fa-cloud-download-alt" style="font-size: 24px;"></i> Versi Baru Tersedia!
+    <div id="pwa-update-modal" class="modal-overlay" style="z-index: 100000; background: rgba(25, 26, 35, 0.98);">
+        <div class="modal-box" style="text-align: center; max-width: 400px; box-shadow: 0 0 40px rgba(185, 255, 102, 0.15);">
+            <div style="background: var(--secondary); width: 80px; height: 80px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 20px; border: 4px solid var(--surface); box-shadow: 0 10px 20px rgba(185, 255, 102, 0.2);">
+                <i class="fas fa-cloud-download-alt" style="font-size: 35px; color: var(--primary);"></i>
+            </div>
+            <h2 style="margin-bottom: 10px; color: var(--primary); font-size: 24px; letter-spacing: -0.5px;">Update Tersedia!</h2>
+            <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 25px; line-height: 1.6;">Versi terbaru dari sistem Bolu Sakinah telah dirilis. Silakan perbarui untuk kelancaran operasional.</p>
+            <div style="background: var(--bg-color); border: 1px solid var(--border); border-radius: 12px; padding: 18px; text-align: left; margin-bottom: 25px;">
+                <h4 style="margin: 0 0 12px 0; font-size: 12.5px; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px;"><i class="fas fa-star" style="color: #f59e0b; margin-right: 5px;"></i> Apa yang Baru di Versi Ini:</h4>
+                <ul id="release-notes-list" style="margin: 0; padding-left: 20px; font-size: 13.5px; color: var(--text-main); line-height: 1.7; font-weight: 500;">
+                </ul>
+            </div>
+            
+            <button id="btn-force-update" class="btn btn-success" style="width: 100%; height: 54px; font-size: 15px; border-radius: 14px; font-weight: 800; box-shadow: 0 8px 15px rgba(185, 255, 102, 0.3);" onclick="applyPwaUpdate()">
+                <i class="fas fa-sync-alt" style="margin-right: 8px;"></i> Update Aplikasi Sekarang
+            </button>
         </div>
-        <p style="margin: 0 0 5px 0; font-size: 13px; font-weight: 500; color: #e2e8f0; line-height: 1.5;">Developer baru saja menambahkan pembaruan fitur. Silakan perbarui aplikasi sekarang.</p>
-        <button class="btn btn-success" style="width: 100%; height: 45px; min-height: 45px; font-size: 14px;" onclick="applyPwaUpdate()">
-            <i class="fas fa-sync-alt"></i> Perbarui & Muat Ulang
-        </button>
     </div>
     <div id="mobile-overlay" class="mobile-overlay-menu" onclick="toggleMobileMenu()"></div>
 
@@ -1016,16 +999,16 @@
             </div>
         </div>
 
-        <div class="header-right-actions" style="display: flex; align-items: center; gap: 10px;">
-            <div id="sync-indicator" style="font-size: 20px; color: var(--success); display: flex; align-items: center; cursor: help;" title="Tersinkron ke Cloud">
+        <div class="header-right-actions" style="display: flex; align-items: center; gap: 12px;">
+            <div id="sync-indicator" style="font-size: 22px; color: var(--success); display: flex; align-items: center; cursor: help;" title="Tersinkron ke Cloud">
                 <i class="fas fa-cloud"></i>
             </div>
-            <div id="user-capsule" style="display: flex; align-items: center; gap: 6px; background: var(--surface); border: 2px solid var(--border); padding: 0 10px 0 4px; border-radius: 30px; box-shadow: 2px 2px 0 var(--border); height: 38px; cursor: pointer; transition: transform 0.2s;" onclick="bukaProfileMenu()">
-                <div style="background: var(--secondary); border-radius: 50%; width: 26px; height: 26px; min-width: 26px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border);">
-                    <i class="fas fa-user" style="color: var(--primary); font-size: 12px;"></i>
+            <div id="user-capsule" style="display: flex; align-items: center; gap: 8px; background: var(--surface); border: 2px solid var(--border); padding: 0 12px 0 4px; border-radius: 30px; box-shadow: 2px 2px 0 var(--border); height: 42px; cursor: pointer; transition: transform 0.2s;" onclick="bukaProfileMenu()">
+                <div style="background: var(--secondary); border-radius: 50%; width: 28px; height: 28px; min-width: 28px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border);">
+                    <i class="fas fa-user" style="color: var(--primary); font-size: 13px;"></i>
                 </div>
-                <span id="display-user-name" style="font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 85px;">User</span>
-                <i class="fas fa-chevron-down" style="font-size: 10px; color: var(--text-muted); margin-left: 2px;"></i>
+                <span id="display-user-name" style="font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px;">User</span>
+                <i class="fas fa-chevron-down" style="font-size: 11px; color: var(--text-muted); margin-left: 2px;"></i>
             </div>
         </div>
     </header>
@@ -1333,7 +1316,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v23.1
+                    Sistem Bolu Sakinah • v23.2
                 </span>
             </div>
 
@@ -2880,7 +2863,7 @@
         let tgl = document.getElementById('chk-tanggal').value;
         let petugas = document.getElementById('chk-petugas').value;
         let prodNama = document.getElementById('chk-produk').value;
-        let qtyLyg = getVal(document.getElementById('chk-qty').value);
+        let qtyLyg = getVal(document.getElementById('chk-qty').value); 
 
         if(!no || !tgl || !petugas || !prodNama || qtyLyg <= 0) {
             return showToast("Harap lengkapi semua data dan jumlah loyang!", "error");
@@ -2890,25 +2873,32 @@
         if (isDuplicate) return showToast("Gagal! No. Adonan sudah digunakan.", "error");
 
         let prodObj = produkBolu.find(p => p.nama === prodNama);
-        let adonan = qtyLyg / prodObj.rAdonan;
-        let totalPcs = qtyLyg * prodObj.rPcs;
+        if(!prodObj) return showToast("Produk tidak ditemukan!", "error");
+        let rasioAdonan = qtyLyg / (prodObj.rAdonan || 1);
+        let totalPcsDihasilkan = qtyLyg * (prodObj.rPcs || 12);
+        
         let listBahan = [];
 
         bahanBaku.forEach(b => {
             let need = 0;
-            if (b.isMikaS) need = totalPcs / 6;
-            else {
-                let gram = adonan * (b.resep[prodObj.id] || 0);
-                need = b.isKg ? (gram / 1000) : gram;
+            if (b.isMikaS) {
+                need = totalPcsDihasilkan / 6; 
+            } else {
+                let nilaiResepMaster = b.resep[prodObj.id] || 0;
+                let totalHitungGram = rasioAdonan * nilaiResepMaster;
+                need = b.isKg ? (totalHitungGram / 1000) : totalHitungGram;
             }
 
             if (need > 0) {
                 let calcNeedVal, calcUnit;
                 
-                if (!b.isKg) {
+                if (!b.isKg && !b.isMikaS) { 
                     calcNeedVal = Math.ceil(need);
                     calcUnit = 'pcs';
-                } else {
+                } else if (b.isMikaS) {
+                    calcNeedVal = Math.ceil(need);
+                    calcUnit = 'pak'; 
+                } else { 
                     if (need > 0 && need < 1) {
                         calcNeedVal = Math.round(need * 1000);
                         calcUnit = 'gram';
@@ -3278,14 +3268,36 @@
     function renderPesanan() {
         let todayStr = new Date().toISOString().slice(0,10);
         let adaPesananHariIni = false;
+        
         let totals = {}; 
-        produkBolu.forEach(p => totals[p.id] = {pak: 0, pcs: 0});
+        produkBolu.forEach(p => totals[p.id] = { pcs: 0 });
+
+        // 2a. Konversi seluruh pesanan ke dalam bentuk Pcs terlebih dahulu
         pesanan.forEach(p => {
-            if (!p.items) {
-                p.items = [];
-                produkBolu.forEach(prod => {
-                    let qty = p[`qty_${prod.id}`] || 0; 
-                    if (qty > 0) p.items.push({ name: prod.nama, qty: qty });
+            if (!p.items) p.items = [];
+            let searchQ = document.getElementById('search-pesanan') ? document.getElementById('search-pesanan').value.toLowerCase() : "";
+            let filterDate = document.getElementById('filter-date-pesanan') ? document.getElementById('filter-date-pesanan').value : "";
+            
+            // Filter dulu sebelum dihitung (agar rekap hanya untuk tanggal/nama yg difilter)
+            let matchName = (p.n || "").toLowerCase().includes(searchQ);
+            let matchDate = filterDate ? (p.tgl === filterDate) : true;
+            
+            if (matchName && matchDate) {
+                p.items.forEach(item => {
+                    let knownProd = produkBolu.find(x => (x.nama || "").toLowerCase() === (item.name || "").toLowerCase());
+                    if (knownProd) {
+                        let qty = getVal(item.qty);
+                        let unit = item.unit || "Pak";
+                        let pcsPerLoyang = knownProd.rPcs || 12; 
+                        
+                        let pcsAmount = 0;
+                        if (unit === 'Pcs') pcsAmount = qty;
+                        else if (unit === 'Pak') pcsAmount = qty * 6;
+                        else if (unit === 'Lyg') pcsAmount = qty * pcsPerLoyang;
+                        else if (unit === 'Ksk') pcsAmount = qty * 30; // 5 pak * 6 pcs
+
+                        totals[knownProd.id].pcs += pcsAmount;
+                    }
                 });
             }
         });
@@ -3404,22 +3416,37 @@
         if(tbody) tbody.innerHTML = tbodyHtml; 
     
         let summaryPak = [], summaryLoyang = [], summaryKresek = [];
+        
         produkBolu.forEach(prod => {
-            let tPak = totals[prod.id].pak;
-            let tPcs = totals[prod.id].pcs;
+            let totalPcs = totals[prod.id].pcs;
             
-            if (tPak > 0 || tPcs > 0) {
+            if (totalPcs > 0) {
                 let namaBolu = escapeHTML(prod.nama);
-                let strPak = tPak > 0 ? `${tPak} Pak` : '';
-                let strPcs = tPcs > 0 ? `${tPcs} Pcs` : '';
-                let combinedStr = [strPak, strPcs].filter(Boolean).join(' + ');
+                let pcsPerLoyang = prod.rPcs || 12;
 
-                summaryPak.push(`<div style="display:flex; justify-content:space-between; margin-bottom:6px; border-bottom:1px dashed rgba(0,0,0,0.1); padding-bottom:4px;"><span>${namaBolu}</span> <b>${combinedStr}</b></div>`);
+                // Hitungan Pak (1 Pak = 6 Pcs)
+                let totalPak = Math.floor(totalPcs / 6);
+                let sisaPcs = totalPcs % 6;
+                let textPak = (totalPak > 0 ? `${totalPak} Pak ` : '') + (sisaPcs > 0 ? `${sisaPcs} Pcs` : '');
+                summaryPak.push(`<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>${namaBolu}</span> <b>${textPak}</b></div>`);
+
+                // Hitungan Loyang (Bisa Desimal 1.5, 2.0 dll)
+                let totalLoyang = (totalPcs / pcsPerLoyang).toFixed(1);
+                // Buang .0 jika angkanya bulat sempurna
+                if (totalLoyang.endsWith('.0')) totalLoyang = totalLoyang.slice(0, -2);
+                summaryLoyang.push(`<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>${namaBolu}</span> <b>${totalLoyang} Loyang</b></div>`);
+
+                // Hitungan Kresek (1 Kresek = 5 Pak = 30 Pcs)
+                let totalKsk = Math.floor(totalPcs / 30);
+                let sisaPcsKsk = totalPcs % 30;
+                let sisaPakKsk = Math.floor(sisaPcsKsk / 6);
+                let sisaPcsAkhir = sisaPcsKsk % 6;
                 
-                if (tPak > 0) {
-                    summaryLoyang.push(`<div style="display:flex; justify-content:space-between; margin-bottom:6px; border-bottom:1px dashed rgba(0,0,0,0.1); padding-bottom:4px;"><span>${namaBolu}</span> <b>${Math.floor(tPak/2)} Lyg` + (tPak%2 > 0 ? `, ${tPak%2} Pk` : "") + `</b></div>`);
-                    summaryKresek.push(`<div style="display:flex; justify-content:space-between; margin-bottom:6px; border-bottom:1px dashed rgba(0,0,0,0.1); padding-bottom:4px;"><span>${namaBolu}</span> <b>${Math.floor(tPak/5)} Ksk` + (tPak%5 > 0 ? `, ${tPak%5} Pk` : "") + `</b></div>`);
-                }
+                let textKsk = (totalKsk > 0 ? `${totalKsk} Ksk ` : '') + 
+                              (sisaPakKsk > 0 ? `${sisaPakKsk} Pak ` : '') + 
+                              (sisaPcsAkhir > 0 ? `${sisaPcsAkhir} Pcs` : '');
+                
+                summaryKresek.push(`<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span>${namaBolu}</span> <b>${textKsk}</b></div>`);
             }
         });
         
@@ -4002,11 +4029,6 @@
         loadData(); 
         setupActivityListeners();
 
-        const welcomeModal = document.getElementById('welcome-modal');
-        if(welcomeModal) {
-            welcomeModal.style.display = 'flex';
-            requestAnimationFrame(() => welcomeModal.classList.add('show'));
-        }
     };
     let failCount = 0;
     let lockUntil = 0;
@@ -4337,7 +4359,7 @@
         const installView = document.getElementById('pwa-install-view');
         const updateView = document.getElementById('pwa-update-view');
         const btnUpdate = document.getElementById('btn-check-update');
-        const updateToast = document.getElementById('pwa-update-toast');
+        const updateModal = document.getElementById('pwa-update-modal'); 
 
         if (mainContainer && installView && updateView) {
             mainContainer.style.display = 'block';
@@ -4350,14 +4372,18 @@
                 updateView.style.display = 'block';
 
                 if (newWorker && newWorker.state === 'installed') {
+
                     if (btnUpdate) {
                         btnUpdate.innerHTML = '<i class="fas fa-download"></i> Install Pembaruan';
                         btnUpdate.className = 'btn btn-primary';
                         btnUpdate.onclick = applyPwaUpdate;
                     }
-                    if (updateToast) updateToast.style.display = 'flex'; 
+                    if (updateModal) { 
+                        isiReleaseNotes();
+                        updateModal.style.display = 'flex';
+                        setTimeout(() => updateModal.classList.add('show'), 50);
+                    } 
                 } else {
-
                     if (btnUpdate) {
                         btnUpdate.innerHTML = '<i class="fas fa-search"></i> Periksa Pembaruan';
                         btnUpdate.className = 'btn btn-success';
@@ -4474,17 +4500,19 @@
     }
 
    
-    function applyPwaUpdate() {
+        function applyPwaUpdate() {
         const btnUpdate = document.getElementById('btn-check-update');
+        const btnForceUpdate = document.getElementById('btn-force-update');
+        
         if(btnUpdate) {
             btnUpdate.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menginstall...';
             btnUpdate.disabled = true;
         }
-        
-        const updateToast = document.getElementById('pwa-update-toast');
-        if(updateToast) {
-            updateToast.innerHTML = '<i class="fas fa-spinner fa-spin" style="font-size:24px; color:var(--secondary);"></i><p style="margin-top:10px;">Menerapkan pembaruan...</p>';
+        if(btnForceUpdate) {
+            btnForceUpdate.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sedang Memperbarui...';
+            btnForceUpdate.disabled = true;
         }
+        
         if (newWorker) {
             newWorker.postMessage({ type: 'SKIP_WAITING' });
         }
@@ -4702,31 +4730,36 @@
     
     function recalcPenjualan(idx) {
         let j = penjualan[idx];
+        if (!j) return;
         let hitungSubTotal = 0;
         if(!j.items) j.items = [];
 
-        // Standar Toko: 1 Pak = 6 Pcs
-        const PCS_PER_PAK = 6; 
+
+        const PCS_PER_PAK = 6;
+        const PAK_PER_KRESEK = 5;
 
         j.items.forEach(item => {
+            if (!item.prodNama) return;
+            
             let pObj = produkBolu.find(x => x.nama === item.prodNama);
             if (!pObj) return;
             let pcsPerLoyang = pObj.rPcs || 12; 
-            let pakPerLoyang = pcsPerLoyang / PCS_PER_PAK;
-            let pakPerPcs = 1 / PCS_PER_PAK;
-            let pakPerKresek = 5; 
-
-            let getMult = (u) => {
-                if (u === 'Lyg') return pakPerLoyang;
-                if (u === 'Ksk') return pakPerKresek;
-                if (u === 'Pcs') return pakPerPcs;
-                return 1; 
+            let getPcsMultiplier = (unit) => {
+                if (unit === 'Pcs') return 1;
+                if (unit === 'Pak') return PCS_PER_PAK; 
+                if (unit === 'Lyg') return pcsPerLoyang; 
+                if (unit === 'Ksk') return PCS_PER_PAK * PAK_PER_KRESEK; 
+                return PCS_PER_PAK;
             };
 
-            let multJual = getMult(item.unitJual);
-            let multRetur = getMult(item.unitRetur);
+            let totalPcsJual = item.qtyJual * getPcsMultiplier(item.unitJual || "Pak");
+            let totalPcsRetur = item.qtyRetur * getPcsMultiplier(item.unitRetur || "Pcs");
+            let hargaPerPcs = item.harga / PCS_PER_PAK;
 
-            item.totalItem = (item.harga * item.qtyJual * multJual) - (item.harga * item.qtyRetur * multRetur);
+            let grossJual = totalPcsJual * hargaPerPcs;
+            let grossRetur = totalPcsRetur * hargaPerPcs;
+
+            item.totalItem = grossJual - grossRetur;
             hitungSubTotal += item.totalItem;
         });
 
@@ -4741,7 +4774,6 @@
         saveData();
         renderPenjualan();
     }
-
     function tambahPenjualan() {
         let filterDate = document.getElementById('filter-date-penjualan').value || getTanggalLokal().slice(0,10);
         let filterCabang = document.getElementById('filter-cabang-penjualan').value || "Pusat";
@@ -5171,6 +5203,27 @@
         saveData();
         if (document.getElementById('page-kas').classList.contains('active')) { renderKas(); }
         logActivity("INTEGRATION", `Sinkronisasi omset harian kasir senilai ${rp(totalOmset)} ke Buku Kas`);
+    }
+    function isiReleaseNotes() {
+                const daftarUpdate = [
+            "Perbaikan tampilan Profile di bagian kanan atas agar lebih rapi dan responsif.",
+            
+            "Penyempurnaan rumus pada fitur Kasir Penjualan untuk meningkatkan akurasi transaksi.",
+            
+            "Penyesuaian perhitungan jumlah pesanan, total pak, dan total kresek.",
+            
+            "Peningkatan UI/UX agar aplikasi lebih nyaman digunakan pada perangkat mobile.",
+            
+            "Perbaikan layout responsive untuk mengurangi tampilan yang tumpang tindih.",
+            
+            "Optimalisasi kestabilan dashboard dan navigasi aplikasi.",
+            
+            "Peningkatan performa aplikasi agar lebih smooth dan ringan digunakan."
+        ];
+        const ul = document.getElementById('release-notes-list');
+        if (ul) {
+            ul.innerHTML = daftarUpdate.map(text => `<li>${text}</li>`).join('');
+        }
     }
 </script>
 <nav id="bottom-nav-pegawai" class="bottom-nav">
