@@ -215,55 +215,20 @@
         .footer b { color: var(--primary); }
 
         @media (max-width: 768px) {
-            .hamburger-btn { display: flex; align-items: center; justify-content: center; background: transparent; border: none; font-size: 24px; color: var(--primary); cursor: pointer; padding: 5px; }
-            
-            .owner-menu { flex-direction: column !important; align-items: flex-start !important; width: 100%; gap: 5px; }
-            .nav-menu { 
-                position: fixed; top: 0; right: -100%; width: 280px; height: 100vh; 
-                background: var(--surface); border-left: 2px solid var(--border); border-top: none;
-                flex-direction: column; justify-content: flex-start; align-items: flex-start;
-                padding: 80px 20px 20px 20px; gap: 10px; z-index: 999; 
-                transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-                box-shadow: -5px 0 15px rgba(0,0,0,0.1);
-            }
-            .nav-menu.open { right: 0; }
-            
-            .mobile-overlay-menu {
-                position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 998;
-                opacity: 0; visibility: hidden; transition: all 0.3s ease; backdrop-filter: blur(2px);
-            }
-            .mobile-overlay-menu.open { opacity: 1; visibility: visible; }
-            
-            .nav-item { width: 100%; flex-direction: row; justify-content: flex-start; padding: 14px 20px; border-radius: 12px; font-size: 14.5px; border: 1px solid transparent; background: transparent;}
-            .nav-item i { width: 30px; font-size: 18px; text-align: center; border: none; height: auto; display: inline-block; }
-            .nav-item.active { background: var(--bg-color); border: 1px solid var(--border-light); font-weight: 800; color: var(--primary); }
-            .nav-item.active i { color: var(--primary); background: transparent; border: none; box-shadow: none; }
-            
-            .header { padding: 0 15px; height: 65px; }
-            body { padding-top: 65px; } 
+            .nav-menu { display: none !important; } 
+            .hide-mobile { display: none !important; }
+            .header { padding: 0 15px; height: 65px; justify-content: space-between; border-bottom: 1px solid var(--border); }
+            body { padding-top: 65px; padding-bottom: 90px !important; } 
+            .bottom-nav { display: flex !important; } 
             .brand { font-size: 18px; width: auto; justify-content: flex-start; }
-            .hide-mobile { display: none; }
             .btn-gembok { padding: 8px 12px; font-size: 14px; }
             .footer { margin-top: 0px; padding-bottom: 20px; }
             .page-container { padding: 15px 10px; }
             .card { padding: 22px 18px; border-radius: 20px; margin-bottom: 20px !important; }
             .form-input-card { padding: 22px 18px; }
-            
             .card-header { flex-direction: column; align-items: flex-start; gap: 14px; }
-            .card-header h2 { 
-                display: block !important; 
-                line-height: 1.5; 
-                width: 100%; 
-                font-size: 17.5px !important; 
-                letter-spacing: -0.3px;
-            }
-            .card-header h2 i { 
-                display: inline-block; 
-                vertical-align: middle;
-                margin-right: 8px; 
-                margin-bottom: 4px;
-            }
-              
+            .card-header h2 { display: block !important; line-height: 1.5; width: 100%; font-size: 17.5px !important; letter-spacing: -0.3px; }
+            .card-header h2 i { display: inline-block; vertical-align: middle; margin-right: 8px; margin-bottom: 4px; }
             .card-header > div { width: 100%; display: flex; flex-direction: column; gap: 12px; } 
             .card-header > div > * { width: 100% !important; min-width: 0 !important; max-width: none !important; }
             .card-header button .hide-mobile { display: inline !important; }
@@ -1025,40 +990,35 @@
     <div id="mobile-overlay" class="mobile-overlay-menu" onclick="toggleMobileMenu()"></div>
 
     <header class="header" id="main-header" style="display:none;">
-        <div class="brand" onclick="goHome()" style="cursor: pointer;">
+        <div class="brand" onclick="goHome()" style="cursor: pointer;" title="Kembali ke Beranda">
             <i class="fas fa-cookie-bite"></i> <span>Bolu Sakinah</span>
         </div>
-        
-        <div class="nav-menu" id="nav-menu-container">
-            <button class="hamburger-btn hide-desktop" style="position: absolute; top: 15px; right: 15px; width: 40px; height: 40px;" onclick="toggleMobileMenu()"><i class="fas fa-times"></i></button>
-            <button class="nav-item active" onclick="bukaPage('page-home', this); toggleMobileMenu()"><i class="fas fa-home"></i> <span>Beranda</span></button>
-            <button class="nav-item" onclick="bukaPage('page-pesanan', this); toggleMobileMenu()"><i class="fas fa-clipboard-list"></i> <span>Pesanan</span></button>
-            <button class="nav-item" onclick="bukaPage('page-checklist', this); toggleMobileMenu()"><i class="fas fa-clipboard-check"></i> <span>Checklist Bahan</span></button>
-            <button class="nav-item" onclick="bukaPage('page-penjualan', this); toggleMobileMenu()"><i class="fas fa-cash-register"></i> <span>Penjualan</span></button>
+
+        <div class="nav-menu hide-mobile" id="nav-menu-container">
+            <button class="nav-item active" onclick="bukaPage('page-home', this)"><i class="fas fa-home"></i> <span>Beranda</span></button>
+            <button class="nav-item" onclick="bukaPage('page-pesanan', this)"><i class="fas fa-clipboard-list"></i> <span>Pesanan</span></button>
+            <button class="nav-item" onclick="bukaPage('page-checklist', this)"><i class="fas fa-clipboard-check"></i> <span>Checklist Bahan</span></button>
+            <button class="nav-item" onclick="bukaPage('page-penjualan', this)"><i class="fas fa-cash-register"></i> <span>Penjualan</span></button>
             
             <div class="owner-menu" id="owner-menu">
-                <span class="hide-desktop" style="font-size: 11px; font-weight: 800; color: var(--text-muted); letter-spacing: 1px; width: 100%; border-top: 2px dashed var(--border); margin-top: 5px; padding-top: 15px;">MENU OWNER</span>
-                <button class="nav-item" onclick="bukaPage('page-hpp', this); toggleMobileMenu()"><i class="fas fa-calculator"></i> <span>Stok & Produksi</span></button>
-                <button class="nav-item" onclick="bukaPage('page-dashboard', this); toggleMobileMenu()"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></button>
-                <button class="nav-item" onclick="bukaPage('page-kas', this); toggleMobileMenu()"><i class="fas fa-wallet"></i> <span>Buku Kas</span></button>
-                <button class="nav-item" onclick="bukaPage('page-pengaturan', this); toggleMobileMenu()"><i class="fas fa-database"></i> <span>Database</span></button>
+                <button class="nav-item" onclick="bukaPage('page-hpp', this)"><i class="fas fa-calculator"></i> <span>Stok & Produksi</span></button>
+                <button class="nav-item" onclick="bukaPage('page-dashboard', this)"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></button>
+                <button class="nav-item" onclick="bukaPage('page-kas', this)"><i class="fas fa-wallet"></i> <span>Buku Kas</span></button>
+                <button class="nav-item" onclick="bukaPage('page-pengaturan', this)"><i class="fas fa-database"></i> <span>Database</span></button>
             </div>
         </div>
 
-        <div class="header-right-actions" style="display: flex; align-items: center; gap: 6px;">
-            <div id="sync-indicator" class="hide-mobile" style="font-size: 20px; color: var(--success); display: flex; align-items: center; cursor: help;" title="Tersinkron ke Cloud">
+        <div class="header-right-actions" style="display: flex; align-items: center; gap: 10px;">
+            <div id="sync-indicator" style="font-size: 20px; color: var(--success); display: flex; align-items: center; cursor: help;" title="Tersinkron ke Cloud">
                 <i class="fas fa-cloud"></i>
             </div>
-
-            <div id="user-capsule" style="display: flex; align-items: center; gap: 6px; background: var(--surface); border: 2px solid var(--border); padding: 0 10px 0 4px; border-radius: 30px; box-shadow: 2px 2px 0 var(--border); height: 36px; cursor: pointer; transition: transform 0.2s;" onclick="bukaProfileMenu()">
-                <div style="background: var(--secondary); border-radius: 50%; width: 24px; height: 24px; min-width: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border);">
-                    <i class="fas fa-user" style="color: var(--primary); font-size: 11px;"></i>
+            <div id="user-capsule" style="display: flex; align-items: center; gap: 6px; background: var(--surface); border: 2px solid var(--border); padding: 0 10px 0 4px; border-radius: 30px; box-shadow: 2px 2px 0 var(--border); height: 38px; cursor: pointer; transition: transform 0.2s;" onclick="bukaProfileMenu()">
+                <div style="background: var(--secondary); border-radius: 50%; width: 26px; height: 26px; min-width: 26px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border);">
+                    <i class="fas fa-user" style="color: var(--primary); font-size: 12px;"></i>
                 </div>
-                <span id="display-user-name" style="font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">User</span>
-                <i class="fas fa-chevron-down" style="font-size: 10px; color: var(--text-muted); margin-left: 4px;"></i>
+                <span id="display-user-name" style="font-size: 12.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 85px;">User</span>
+                <i class="fas fa-chevron-down" style="font-size: 10px; color: var(--text-muted); margin-left: 2px;"></i>
             </div>
-
-            <button class="hamburger-btn hide-desktop" style="width: 36px; height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; margin-left: 2px;" onclick="toggleMobileMenu()"><i class="fas fa-bars"></i></button>
         </div>
     </header>
     <div id="auth-screen" style="position: fixed; inset: 0; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 20px; flex-direction: column;">
@@ -4613,7 +4573,7 @@
     }
     function goHome() {
         if (!sesiAktif) return;
-        let targetPage = sesiAktif.role === 'owner' ? 'page-dashboard' : 'page-checklist';
+        let targetPage = sesiAktif.role === 'owner' ? 'page-home' : 'page-home';
         let targetBtn = null;
         document.querySelectorAll('.nav-item').forEach(btn => {
             if (btn.getAttribute('onclick') && btn.getAttribute('onclick').includes(targetPage)) {
@@ -4794,6 +4754,7 @@
             recalcPenjualan(invIdx);
         } else { showToast("Faktur harus memiliki minimal 1 produk.", "error"); }
     }
+
     async function cetakStrukPenjualan(idx) {
         let j = penjualan[idx];
         let ready = await initPdfModules();
@@ -4802,13 +4763,12 @@
         showLoading('Menyiapkan Struk Kasir...');
         setTimeout(() => {
             const { jsPDF } = window.jspdf;
-            let baseHeight = 100; 
-            let itemHeight = j.items.length * 20; 
+            let baseHeight = 115; 
+            let itemHeight = j.items.length * 15; 
             let totalHeight = baseHeight + itemHeight;
             if(totalHeight < 120) totalHeight = 120;
 
             const doc = new jsPDF('p', 'mm', [58, totalHeight]);
- 
             doc.setFontSize(12); doc.setFont("helvetica", "bold");
             doc.text("BOLU SAKINAH", 29, 10, {align: 'center'});
             doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
@@ -4816,42 +4776,76 @@
             
             doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1], 0);
             doc.line(3, 18, 55, 18);
+
             doc.setFontSize(8.5);
             doc.text(`Tgl : ${j.tgl}`, 3, 23);
             doc.text(`Plg : ${j.n || 'Umum / Walk-in'}`, 3, 27);
             doc.text(`Ksr : ${sesiAktif ? sesiAktif.username : 'Kasir'}`, 3, 31);
             
             doc.line(3, 34, 55, 34);
+            
             let currentY = 39;
+            let globalJual = 0;
+            let globalRetur = 0;
+
+            doc.setFont("helvetica", "bold");
+            doc.text("Penjualan", 3, currentY);
+            currentY += 5;
+
             j.items.forEach(item => {
-                doc.setFont("helvetica", "bold");
-                let namaBolu = item.prodNama || "Bolu";
-                if(namaBolu.length > 20) namaBolu = namaBolu.substring(0,20)+'...';
-                doc.text(namaBolu, 3, currentY);
-                currentY += 4.5;
+                let pObj = produkBolu.find(x => x.nama === item.prodNama);
+                let rPcs = pObj ? pObj.rPcs : 12;
+
+                let getMult = (u) => {
+                    if (u === 'Lyg') return 2;
+                    if (u === 'Ksk') return 5;
+                    if (u === 'Pcs') return (2 / rPcs); 
+                    return 1;
+                };
+
+                let multJual = getMult(item.unitJual);
+                let multRetur = getMult(item.unitRetur);
                 
-                doc.setFont("helvetica", "normal");
-   
-                doc.text(`${item.qtyJual} ${item.unitJual} x ${rp(item.harga)}`, 3, currentY);
-                doc.text(`${rp(item.totalItem)}`, 55, currentY, {align: 'right'});
-                currentY += 4.5;
-                if(item.qtyRetur > 0) {
-                    doc.setFontSize(8);
-                    doc.text(`(- Retur: ${item.qtyRetur} ${item.unitRetur})`, 3, currentY);
+                let hrgSatuanJual = item.harga * multJual;
+                let totJual = item.harga * item.qtyJual * multJual;
+                let totRetur = item.harga * item.qtyRetur * multRetur;
+                
+                globalJual += totJual;
+                globalRetur += totRetur;
+
+                if (totJual > 0) { 
+                    doc.setFont("helvetica", "bold");
+                    let namaBolu = item.prodNama || "Bolu";
+                    if(namaBolu.length > 20) namaBolu = namaBolu.substring(0,20)+'...';
+                    doc.text(namaBolu, 3, currentY);
                     currentY += 4.5;
-                    doc.setFontSize(8.5); 
+                    
+                    doc.setFont("helvetica", "normal");
+                    doc.text(`${item.qtyJual} ${item.unitJual} x ${rp(hrgSatuanJual)}`, 3, currentY);
+                    doc.text(`${rp(totJual)}`, 55, currentY, {align: 'right'});
+                    currentY += 5;
                 }
-                currentY += 2;
             });
             
+            doc.setLineWidth(0.2); doc.setLineDashPattern([1, 1], 0);
             doc.line(3, currentY, 55, currentY);
             currentY += 5;
-            doc.text("Subtotal", 3, currentY); doc.text(rp(j.subTotal), 55, currentY, {align: 'right'}); currentY += 5;
+
+            doc.setFont("helvetica", "normal");
+            doc.text("Sub total", 3, currentY); doc.text(rp(globalJual), 55, currentY, {align: 'right'}); currentY += 5;
+            
+            if(globalRetur > 0) {
+                doc.text("Retur", 3, currentY); doc.text(`-${rp(globalRetur)}`, 55, currentY, {align: 'right'}); currentY += 5;
+            }
+
             if(j.diskon > 0) { doc.text("Diskon", 3, currentY); doc.text("-" + rp(j.diskon), 55, currentY, {align: 'right'}); currentY += 5; }
             if(j.ppn > 0) { doc.text("PPN 11%", 3, currentY); doc.text(rp(j.ppn), 55, currentY, {align: 'right'}); currentY += 5; }
             
-            doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
-            doc.text("Total Bayar", 3, currentY); doc.text(rp(j.total), 55, currentY, {align: 'right'}); currentY += 6;
+            doc.setLineWidth(0.3); doc.setLineDashPattern([], 0);
+            doc.line(3, currentY-2, 55, currentY-2);
+
+            doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
+            doc.text("Total bayar", 3, currentY + 3); doc.text(rp(j.total), 55, currentY + 3, {align: 'right'}); currentY += 9;
             
             doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
             doc.text("Tunai", 3, currentY); doc.text(rp(j.dibayar), 55, currentY, {align: 'right'}); currentY += 5;
@@ -4864,7 +4858,7 @@
                 doc.text("Sisa / Piutang", 3, currentY); doc.text(rp(Math.abs(kembali)), 55, currentY, {align: 'right'});
             }
             currentY += 8;
-            
+
             doc.setFont("helvetica", "italic"); doc.setFontSize(8);
             doc.text("Terima kasih telah berbelanja", 29, currentY, {align: 'center'});
             doc.text("di Bolu Sakinah!", 29, currentY + 4, {align: 'center'});
