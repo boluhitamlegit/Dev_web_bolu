@@ -916,6 +916,14 @@
             -webkit-appearance: none;
             margin: 0;
         }
+        select, input {
+            font-size: 16px !important; 
+            touch-action: manipulation;
+        }
+        select {
+            cursor: pointer;
+            background-color: #fff !important;
+        }
     </style>
 </head>
 <body>
@@ -1325,7 +1333,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v22.5
+                    Sistem Bolu Sakinah • v23.0
                 </span>
             </div>
 
@@ -4694,11 +4702,13 @@
     
     function recalcPenjualan(idx) {
         let j = penjualan[idx];
+        if (!j) return; 
         let hitungSubTotal = 0;
-
-        if(!j.items) j.items = [];
+        if(!j.items) j.items = []; 
 
         j.items.forEach(item => {
+            if(!item.prodNama) return; 
+
             let pObj = produkBolu.find(x => x.nama === item.prodNama);
             let rPcs = pObj ? pObj.rPcs : 12;
 
@@ -4709,15 +4719,14 @@
                 return 1;
             };
 
-            let multJual = getMult(item.unitJual);
-            let multRetur = getMult(item.unitRetur);
+            let multJual = getMult(item.unitJual || "Pak");
+            let multRetur = getMult(item.unitRetur || "Pcs");
             
             item.totalItem = (item.harga * item.qtyJual * multJual) - (item.harga * item.qtyRetur * multRetur);
             hitungSubTotal += item.totalItem;
         });
 
         j.subTotal = hitungSubTotal;
-        
         let basisPajak = j.subTotal - j.diskon;
         if (basisPajak < 0) basisPajak = 0;
         
@@ -4755,6 +4764,7 @@
         } else { showToast("Faktur harus memiliki minimal 1 produk.", "error"); }
     }
 
+    // --- FUNGSI CETAK STRUK KASIR (THERMAL 58mm) FORMAT BARU ---
     async function cetakStrukPenjualan(idx) {
         let j = penjualan[idx];
         let ready = await initPdfModules();
