@@ -1333,7 +1333,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v23.0
+                    Sistem Bolu Sakinah • v23.1
                 </span>
             </div>
 
@@ -4702,26 +4702,30 @@
     
     function recalcPenjualan(idx) {
         let j = penjualan[idx];
-        if (!j) return; 
         let hitungSubTotal = 0;
-        if(!j.items) j.items = []; 
+        if(!j.items) j.items = [];
+
+        // Standar Toko: 1 Pak = 6 Pcs
+        const PCS_PER_PAK = 6; 
 
         j.items.forEach(item => {
-            if(!item.prodNama) return; 
-
             let pObj = produkBolu.find(x => x.nama === item.prodNama);
-            let rPcs = pObj ? pObj.rPcs : 12;
+            if (!pObj) return;
+            let pcsPerLoyang = pObj.rPcs || 12; 
+            let pakPerLoyang = pcsPerLoyang / PCS_PER_PAK;
+            let pakPerPcs = 1 / PCS_PER_PAK;
+            let pakPerKresek = 5; 
 
             let getMult = (u) => {
-                if (u === 'Lyg') return 2;
-                if (u === 'Ksk') return 5;
-                if (u === 'Pcs') return (2 / rPcs); 
-                return 1;
+                if (u === 'Lyg') return pakPerLoyang;
+                if (u === 'Ksk') return pakPerKresek;
+                if (u === 'Pcs') return pakPerPcs;
+                return 1; 
             };
 
-            let multJual = getMult(item.unitJual || "Pak");
-            let multRetur = getMult(item.unitRetur || "Pcs");
-            
+            let multJual = getMult(item.unitJual);
+            let multRetur = getMult(item.unitRetur);
+
             item.totalItem = (item.harga * item.qtyJual * multJual) - (item.harga * item.qtyRetur * multRetur);
             hitungSubTotal += item.totalItem;
         });
