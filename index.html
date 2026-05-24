@@ -1385,7 +1385,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v24.5
+                    Sistem Bolu Sakinah • v26.0
                 </span>
             </div>
 
@@ -1675,6 +1675,27 @@
                             <button class="btn btn-danger" style="height: 48px; width: 55px; padding: 0; display: flex; justify-content: center; align-items: center; flex-shrink: 0; border-radius: var(--radius-sm);" onclick="document.getElementById('filter-date-pesanan').value = new Date().toISOString().slice(0,10); document.getElementById('search-pesanan').value=''; renderPesanan(); showToast('Kembali ke Hari Ini', 'success');" title="Reset ke Hari Ini">
                                 <i class="fas fa-sync-alt"></i>
                             </button>
+                           <button 
+                            class="btn btn-primary"
+                            style="
+                                height: 48px;
+                                width: 48px;
+                                padding: 0;
+                                display: flex;
+                                justify-content: center;
+                                align-items: center;
+                                flex-shrink: 0;
+                                border-radius: 14px;
+                            "
+                            onclick="
+                                document.getElementById('filter-date-pesanan').value = ''; 
+                                renderPesanan(); 
+                                showToast('Semua Data Ditampilkan', 'success');
+                            "
+                            title="Reset Filter"
+                        >
+                            <i class="fas fa-list"></i>
+                        </button>
                         </div>
                     </div>
                 </div>
@@ -1708,9 +1729,34 @@
                     </div>
                     
                     <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 5px;">
-                        <div class="input-group" style="width: 100%; margin: 0; max-width: 100%;">
-                            <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-alt"></i></span>
-                            <input type="date" id="filter-date-penjualan" onchange="renderPenjualan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: var(--primary); height: 52px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                        <div style="display: flex; gap: 10px; width: 100%;">
+                            <div class="input-group" style="width: 100%; margin: 0; max-width: 100%; flex: 1;">
+                                <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-alt"></i></span>
+                                <input type="date" id="filter-date-penjualan" onchange="renderPenjualan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: var(--primary); height: 52px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                            </div>
+                            <button 
+                            class="btn btn-danger"
+                            style="
+                                height: 48px;
+                                width: 48px;
+                                padding: 0;
+                                border-radius: 14px;
+                                border: none;
+                                font-size: 14px;
+                                display: flex;
+                                align-items: center;
+                                justify-content: center;
+                                flex-shrink: 0;
+                            "
+                            onclick="
+                                document.getElementById('filter-date-penjualan').value=''; 
+                                renderPenjualan(); 
+                                showToast('Menampilkan Semua Waktu', 'success');
+                            "
+                            title="Semua Waktu"
+                        >
+                            <i class="fas fa-list"></i>
+                        </button>
                         </div>
                         <div class="input-group" style="width: 100%; margin: 0; max-width: 100%;">
                             <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-store"></i></span>
@@ -2030,6 +2076,7 @@
         }
     }
     let isFirebaseReady = false;
+    let isSafeToSave = false; 
     let isPersistenceEnabled = false;
 
     try {
@@ -2218,8 +2265,8 @@
         tbody.innerHTML = '';
         datalist.innerHTML = '';
 
-        pelanggan.sort((a,b) => a.nama.localeCompare(b.nama)).forEach((c, i) => {
-            let catColor = c.kategori === 'Agen' ? '#ef4444' : (c.kategori === 'Toko' ? '#f59e0b' : '#3b82f6');
+        pelanggan.sort((a,b) => (a.nama || "").localeCompare(b.nama || "")).forEach((c, i) => {
+            let catColor = c.kategori === 'Agen' ? '#ef4444' : (c.kategori === 'Sub-Agen' ? '#8b5cf6' : (c.kategori === 'Toko' ? '#f59e0b' : '#3b82f6'));
             tbody.innerHTML += `
                 <tr>
                     <td style="padding:10px; font-weight:800;">${escapeHTML(c.nama)}</td>
@@ -2299,63 +2346,53 @@
 
     let saveTimeout;
     function saveData() {
+        if (!isSafeToSave) {
+            console.warn("DANGER: Blokir penyimpanan aktif karena data lokal rusak.");
+            return; 
+        }
+
         setTimeout(() => { saveToLocal(); }, 0);
         
         if(!isFirebaseReady) return;
         if (!navigator.onLine) {
             let indicator = document.getElementById('sync-indicator');
-            if(indicator) {
-                indicator.style.color = "var(--danger)";
-                indicator.title = "Offline (Tersimpan Lokal)";
-            }
+            if(indicator) { indicator.style.color = "var(--danger)"; indicator.title = "Offline (Tersimpan Lokal)"; }
         }
         
         clearTimeout(saveTimeout);
         saveTimeout = setTimeout(() => {
-    
             const dataToSave = cleanData({ produkBolu, bahanBaku, laporanPenggunaan, checklistHistory, pelanggan });
             db.collection('bolu_sakinah').doc('produksi').set(dataToSave, { merge: true });
             
             db.collection('bolu_sakinah').doc('laba').set({ ownerBeban: ownerBeban }, { merge: true });
-            db.collection('bolu_sakinah').doc('auth_data').set({
-                daftarUser: daftarUser,
-                daftarCabang: daftarCabang,
-                daftarToken: daftarToken
-            }, { merge: true });
+            db.collection('bolu_sakinah').doc('auth_data').set({ daftarUser: daftarUser, daftarCabang: daftarCabang, daftarToken: daftarToken }, { merge: true });
 
             let cleanedPesanan = cleanData({ pesanan: pesanan }).pesanan;
             cleanedPesanan.forEach(p => {
                 let currentString = JSON.stringify(p);
-                if(lastPesananHash[p.id] !== currentString) {
-                    db.collection('pesanan').doc(p.id).set(p, { merge: true });
-                    lastPesananHash[p.id] = currentString;
-                }
+                if(lastPesananHash[p.id] !== currentString) { db.collection('pesanan').doc(p.id).set(p, { merge: true }); lastPesananHash[p.id] = currentString; }
             });
 
- 
             let cleanedKas = cleanData({ kas: kas }).kas;
             cleanedKas.forEach(k => {
                 let currentString = JSON.stringify(k);
-                if(lastKasHash[k.id] !== currentString) {
-                    db.collection('kas').doc(k.id).set(k, { merge: true });
-                    lastKasHash[k.id] = currentString; 
-                }
+                if(lastKasHash[k.id] !== currentString) { db.collection('kas').doc(k.id).set(k, { merge: true }); lastKasHash[k.id] = currentString; }
             });
+
             let cleanedPenjualan = cleanData({ penjualan: penjualan }).penjualan;
             cleanedPenjualan.forEach(j => {
                 let currentString = JSON.stringify(j);
-                if(lastPenjualanHash[j.id] !== currentString) {
-                    db.collection('penjualan').doc(j.id).set(j, { merge: true });
-                    lastPenjualanHash[j.id] = currentString;
-                }
+                if(lastPenjualanHash[j.id] !== currentString) { db.collection('penjualan').doc(j.id).set(j, { merge: true }); lastPenjualanHash[j.id] = currentString; }
             });
-
-            console.log("Semua Data Berhasil Tersinkron ke Struktur Baru");
         }, 2000); 
     }
 
     function loadData() {
-        if(!isFirebaseReady) { fallbackLoadLocal(); return; }
+        if(!isFirebaseReady) { 
+            if (localStorage.getItem(STORAGE_KEY)) { isSafeToSave = true; fallbackLoadLocal(); } 
+            else { blockAppKritis(); }
+            return; 
+        }
         showLoading('Menyiapkan Sistem...');
 
         Promise.all([
@@ -2367,9 +2404,9 @@
             db.collection('kas').get(),
             db.collection('penjualan').get() 
         ]).then(([prodDoc, oldKasDoc, labDoc, authDoc, pesananSnap, kasSnap, penjualanSnap]) => {
-           
-            let hasData = false;
+            isSafeToSave = true; 
             
+            let hasData = false;
             if(prodDoc.exists) { 
                 let d = prodDoc.data(); 
                 if(d.produkBolu) produkBolu = d.produkBolu; 
@@ -2392,9 +2429,7 @@
                 pesanan = oldPesanan; hasData = true; setTimeout(saveData, 3000); 
             } else {
                 pesanan = [];
-                pesananSnap.forEach(doc => {
-                    let pData = doc.data(); pesanan.push(pData); lastPesananHash[pData.id] = JSON.stringify(pData); 
-                });
+                pesananSnap.forEach(doc => { let pData = doc.data(); pesanan.push(pData); lastPesananHash[pData.id] = JSON.stringify(pData); });
                 if(pesanan.length > 0) hasData = true;
             }
 
@@ -2403,22 +2438,16 @@
                 kas = oldKas; hasData = true; setTimeout(saveData, 3000); 
             } else {
                 kas = [];
-                kasSnap.forEach(doc => {
-                    let kData = doc.data(); kas.push(kData); lastKasHash[kData.id] = JSON.stringify(kData); 
-                });
+                kasSnap.forEach(doc => { let kData = doc.data(); kas.push(kData); lastKasHash[kData.id] = JSON.stringify(kData); });
                 if(kas.length > 0) hasData = true;
             }
 
-        
             penjualan = [];
             if(penjualanSnap && !penjualanSnap.empty) {
-                penjualanSnap.forEach(doc => {
-                    let jData = doc.data(); penjualan.push(jData); lastPenjualanHash[jData.id] = JSON.stringify(jData);
-                });
+                penjualanSnap.forEach(doc => { let jData = doc.data(); penjualan.push(jData); lastPenjualanHash[jData.id] = JSON.stringify(jData); });
             }
 
             if(!hasData) saveData();
-            
             applyLoadedData();
             cekSesiLogin(); 
             hideLoading();
@@ -2426,10 +2455,22 @@
             
         }).catch(e => {
             console.error("Gagal sinkronisasi data dari Cloud:", e); 
-            fallbackLoadLocal(); 
-            hideLoading(); 
-            showToast("Gagal koneksi ke server. Mode Offline Aktif.", "error");
+            if (localStorage.getItem(STORAGE_KEY)) {
+                isSafeToSave = true;
+                fallbackLoadLocal(); 
+                hideLoading(); 
+                showToast("Gagal koneksi ke server. Mode Offline Aktif.", "error");
+            } else {
+                blockAppKritis(); 
+            }
         });
+    }
+    function blockAppKritis() {
+        isSafeToSave = false;
+        document.getElementById('loading-text').innerHTML = "KONEKSI TERPUTUS & CACHE KOSONG.<br><br>Sistem dikunci otomatis untuk mencegah database utama terhapus.<br><span style='font-size:13px; font-weight:normal;'>Mohon periksa internet Anda dan Refresh (F5).</span>";
+        document.getElementById('loading-overlay').style.display = 'flex';
+        const spinner = document.querySelector('.spinner');
+        if(spinner) { spinner.style.borderColor = "var(--danger)"; spinner.style.borderTopColor = "transparent"; spinner.style.animation = "none"; }
     }
 
     function fallbackLoadLocal() {
@@ -2601,31 +2642,21 @@
         laporanPenggunaan.forEach(lap => {
             if (lap.no && lap.no.startsWith("PROD-")) {
                 let numPart = parseInt(lap.no.split('-')[1]);
-                if (!isNaN(numPart) && numPart > maxUrutan) {
-                    maxUrutan = numPart;
-                }
+                if (!isNaN(numPart) && numPart > maxUrutan) { maxUrutan = numPart; }
             }
         });
         let noUrutOtomatis = "PROD-" + (maxUrutan + 1);
-        let totalPcsSemua = 0;
-        validItems.forEach(item => {
-            let p = produkBolu.find(x => x.nama === item.prod);
-            if(p) totalPcsSemua += (getVal(item.qty) * (p.rPcs || 12));
-        });
+
         bahanBaku.forEach(b => {
             let totalButuh = 0;
-            if (b.isMikaS) { 
-                totalButuh = totalPcsSemua / 6; 
-            } else { 
-                validItems.forEach(item => {
-                    let p = produkBolu.find(x => x.nama === item.prod);
-                    if(p) {
-                        let rasioAdonan = getVal(item.qty) / (p.rAdonan || 1);
-                        let gram = rasioAdonan * (b.resep[p.id] || 0);
-                        totalButuh += b.isKg ? (gram / 1000) : gram; 
-                    }
-                });
-            }
+            validItems.forEach(item => {
+                let p = produkBolu.find(x => x.nama === item.prod);
+                if(p) {
+                    let rasioAdonan = getVal(item.qty) / (p.rAdonan || 1);
+                    let gram = rasioAdonan * (b.resep[p.id] || 0);
+                    totalButuh += b.isKg ? (gram / 1000) : gram; 
+                }
+            });
             if (totalButuh > 0) {
                 let stokAwal = getVal(b.sedia);
                 let sisaStok = stokAwal - totalButuh;
@@ -2634,27 +2665,15 @@
         });
 
         laporanPenggunaan.push({
-            id: "lap_" + Date.now(),
-            no: noUrutOtomatis,
-            tgl: tgl,
-            items: validItems, 
-            prod: validItems.map(x => x.prod).join(", "),
-            qty: validItems.reduce((sum, x) => sum + getVal(x.qty), 0),
-            petugas: petugas
+            id: "lap_" + Date.now(), no: noUrutOtomatis, tgl: tgl,
+            items: validItems, prod: validItems.map(x => x.prod).join(", "),
+            qty: validItems.reduce((sum, x) => sum + getVal(x.qty), 0), petugas: petugas
         });
         
-        saveData();
-        renderLaporanPenggunaan();
-        updateHPPFromLaporan(); 
-        
+        saveData(); renderLaporanPenggunaan(); updateHPPFromLaporan(); 
         showToast("Laporan Produksi Disimpan & Stok Gudang Terpotong!", "success");
-        
-        if (cetakLangsung) {
-            cetakLaporanPDF(laporanPenggunaan.length - 1);
-        }
-        
-        hppInputItems = [];
-        renderHppInput();
+        if (cetakLangsung) { cetakLaporanPDF(laporanPenggunaan.length - 1); }
+        hppInputItems = []; renderHppInput();
     }
 
     async function cetakLaporanPDF(idx) {   
@@ -2839,7 +2858,7 @@
                 <td data-label="Varian Bolu">${chk.prod}</td>
                 <td data-label="Jml Loyang" class="text-right"><b>${chk.qty}</b> Loyang</td>
                 <td data-label="Aksi" class="text-center" style="display: flex; gap: 8px; justify-content: flex-end;">
-                    <button class="btn" onclick="cetakChecklistStrukPDF(${realIdx})" title="Cetak Ulang Struk Kasir"><i class="fas fa-print"></i></button>
+                    <button class="btn" onclick="cetakChecklistStrukPDF(${realIdx}, 'download')" title="Cetak Ulang & Unduh Struk Kasir"><i class="fas fa-print"></i></button>
                     <button class="btn-danger" onclick="hapusChecklistHistory(${realIdx})" title="Hapus"><i class="fas fa-trash"></i></button>
                 </td>
             </tr>`;
@@ -2983,39 +3002,25 @@
         let prodNama = document.getElementById('chk-produk').value;
         let qtyLyg = getVal(document.getElementById('chk-qty').value); 
 
-        if(!no || !tgl || !petugas || !prodNama || qtyLyg <= 0) {
-            return showToast("Harap lengkapi semua data dan jumlah loyang!", "error");
-        }
-
-        let isDuplicate = checklistHistory.some(chk => chk.no.toLowerCase() === no.toLowerCase());
-        if (isDuplicate) return showToast("Gagal! No. Adonan sudah digunakan.", "error");
+        if(!no || !tgl || !petugas || !prodNama || qtyLyg <= 0) return showToast("Harap lengkapi semua data dan jumlah loyang!", "error");
+        if (checklistHistory.some(chk => chk.no.toLowerCase() === no.toLowerCase())) return showToast("Gagal! No. Adonan sudah digunakan.", "error");
 
         let prodObj = produkBolu.find(p => p.nama === prodNama);
         if(!prodObj) return showToast("Produk tidak ditemukan!", "error");
         let rasioAdonan = qtyLyg / (prodObj.rAdonan || 1);
-        let totalPcsDihasilkan = qtyLyg * (prodObj.rPcs || 12);
         
         let listBahan = [];
-
         bahanBaku.forEach(b => {
             let need = 0;
-            if (b.isMikaS) {
-                need = totalPcsDihasilkan / 6; 
-            } else {
-                let nilaiResepMaster = b.resep[prodObj.id] || 0;
-                let totalHitungGram = rasioAdonan * nilaiResepMaster;
-                need = b.isKg ? (totalHitungGram / 1000) : totalHitungGram;
-            }
+            let nilaiResepMaster = b.resep[prodObj.id] || 0;
+            let totalHitungGram = rasioAdonan * nilaiResepMaster;
+            need = b.isKg ? (totalHitungGram / 1000) : totalHitungGram;
 
             if (need > 0) {
                 let calcNeedVal, calcUnit;
-                
-                if (!b.isKg && !b.isMikaS) { 
+                if (!b.isKg) { 
                     calcNeedVal = Math.ceil(need);
                     calcUnit = 'pcs';
-                } else if (b.isMikaS) {
-                    calcNeedVal = Math.ceil(need);
-                    calcUnit = 'pak'; 
                 } else { 
                     if (need > 0 && need < 1) {
                         calcNeedVal = Math.round(need * 1000);
@@ -3044,7 +3049,6 @@
             <div style="border-top: 1px dashed var(--primary); margin:10px 0;"></div>
             <ul style="list-style: none; padding:0;">
         `;
-        
         listBahan.forEach(item => {
             htmlPreview += `<li style="display:flex; align-items:center; gap:10px; margin-bottom:8px; border-bottom:1px dashed #ccc; padding-bottom:5px;">
                 <input type="checkbox" style="width:18px; height:18px;">
@@ -3069,7 +3073,7 @@
         checklistHistory.push(currentChecklistData);
         saveData();
         renderChecklistHistory();
-        cetakChecklistStrukPDF(checklistHistory.length - 1);
+        cetakChecklistStrukPDF(checklistHistory.length - 1, 'open');
         document.getElementById('chk-produk').value = '';
         document.getElementById('chk-qty').value = '';
         document.getElementById('preview-checklist-card').style.display = 'none';
@@ -3077,7 +3081,7 @@
         updateAutoNoAdonan();
     }
 
-    async function cetakChecklistStrukPDF(idx) {
+    async function cetakChecklistStrukPDF(idx, mode = 'download') { 
         let ready = await initPdfModules();
         if (!ready) return;
         let chk = checklistHistory[idx];
@@ -3116,7 +3120,6 @@
 
                 doc.rect(3, currentY - 3.5, 4.5, 4.5); 
                 
-          
                 if (item.checked) {
                     doc.setLineWidth(0.8); 
                     doc.line(3.8, currentY - 1.5, 4.8, currentY - 0.2); 
@@ -3124,16 +3127,21 @@
                     doc.setLineWidth(0.5); 
                 }
                 
-  
                 doc.text(`${namaBahan}`, 9, currentY);
                 doc.text(`${finalButuh} ${finalUnit}`, 55, currentY, {align: 'right'});
                 
                 currentY += 8.5; 
             });
-
-            doc.save(`Struk_${chk.no}.pdf`);
-            hideLoading();
-            showToast('Struk Berhasil Dibuat!');
+            if (mode === 'open') {
+                window.open(URL.createObjectURL(doc.output("blob")), "_blank");
+                hideLoading();
+                showToast('Struk Berhasil Dibuka di Tab Baru!', 'success');
+            } else {
+                doc.save(`Struk_${chk.no}.pdf`);
+                hideLoading();
+                showToast('Struk Berhasil Diunduh!', 'success');
+            }
+            
         }, 500);
     }
 
@@ -3221,23 +3229,16 @@
 
     function calcHPP(isRenderOnly = false) {
         let totalPcsSemua = 0, grandTotKebutuhan = 0, grandTotPembelanjaan = 0;
-        produkBolu.forEach((p, i) => { 
-            let pcs = p.loyang * p.rPcs; totalPcsSemua += pcs; 
-        });
+        produkBolu.forEach((p, i) => { let pcs = p.loyang * p.rPcs; totalPcsSemua += pcs; });
         
         bahanBaku.forEach((b, i) => {
             let roundedHarga = Math.ceil(b.harga / 50) * 50;
 
-            let autoButuh = 0;
-            if (b.isMikaS) { 
-                autoButuh = totalPcsSemua / 6; 
-            } else { 
-                let totalGram = 0; 
-                produkBolu.forEach(p => { 
-                    totalGram += (p.loyang / p.rAdonan) * (b.resep[p.id] || 0); 
-                }); 
-                autoButuh = b.isKg ? (totalGram / 1000) : totalGram; 
-            }
+            let totalGram = 0; 
+            produkBolu.forEach(p => { 
+                totalGram += (p.loyang / p.rAdonan) * (b.resep[p.id] || 0); 
+            }); 
+            let autoButuh = b.isKg ? (totalGram / 1000) : totalGram; 
             
             let finalButuh = (b.manualButuh !== null && b.manualButuh !== undefined) ? b.manualButuh : autoButuh;
             let calcButuh = b.isKg ? finalButuh : Math.ceil(finalButuh);
@@ -3257,7 +3258,6 @@
 
             let formatButuh = (dispButuhUnit === 'kg') ? parseFloat(dispButuhVal.toFixed(3)) : Math.round(dispButuhVal);
             let formatSedia = (dispSediaUnit === 'kg') ? parseFloat(dispSediaVal.toFixed(3)) : Math.round(dispSediaVal);
-
             let formatSisa = (dispSisaUnit === 'kg') ? parseFloat(dispSisaVal.toFixed(3)).toString().replace('.', ',') : Math.round(dispSisaVal);
 
             let inputButuh = document.getElementById(`input-butuh-${i}`);
@@ -3285,7 +3285,6 @@
         
         totalBelanjaGlobal = grandTotPembelanjaan; 
         hitungOwner(true); 
-        
         if (!isRenderOnly) { saveData(); }
     }
 
@@ -3323,11 +3322,7 @@
     function loadDataResepBolu() {
         let boluId = document.getElementById('select-edit-bolu').value;
         let areaResep = document.getElementById('area-edit-resep');
-        
-        if(!boluId) {
-            areaResep.style.display = 'none';
-            return;
-        }
+        if(!boluId) { areaResep.style.display = 'none'; return; }
 
         let p = produkBolu.find(x => x.id === boluId);
         if(!p) return;
@@ -3341,21 +3336,17 @@
         const container = document.getElementById('form-edit-resep-dinamis');
         container.innerHTML = '';
         bahanBaku.forEach(b => {
-            if(!b.isMikaS) {
-                let nilaiSekarang = b.resep[p.id] || 0;
-                let satuanResep = b.isKg ? "gram" : "pcs";
-                
-                container.innerHTML += `
-                    <div class="form-group">
-                        <label>${b.nama}</label>
-                        <div class="input-group full-width">
-                            <input type="number" id="edit-bahan-${b.id}" value="${nilaiSekarang}" class="has-unit text-right" style="padding-right: 90px;">
-                            <span class="input-unit">${satuanResep}</span>
-                        </div>
-                    </div>`;
-            }
+            let nilaiSekarang = b.resep[p.id] || 0;
+            let satuanResep = b.isKg ? "gram" : "pcs";
+            container.innerHTML += `
+                <div class="form-group">
+                    <label>${b.nama}</label>
+                    <div class="input-group full-width">
+                        <input type="number" id="edit-bahan-${b.id}" value="${nilaiSekarang}" class="has-unit text-right" style="padding-right: 90px;">
+                        <span class="input-unit">${satuanResep}</span>
+                    </div>
+                </div>`;
         });
-
         areaResep.style.display = 'block';
     }
 
@@ -4019,53 +4010,38 @@ function mulaiSinkronisasiRealtime() {
         if (adaPerubahan) { saveToLocal(); }
     });
 
-    console.log("Radar Realtime Sinkronisasi Aktif! (Full Sync)");
-}
+    console.log("Radar Realtime Sinkronisasi Aktif! (Full Sync)");  
+    }
     function bukaModalProduk() { 
         const container = document.getElementById('form-resep-dinamis'); 
         container.innerHTML = ''; 
         bahanBaku.forEach(b => { 
-            if(!b.isMikaS) { 
-
-                container.innerHTML += `<div class="form-group"><label>${b.nama}</label><div class="input-group full-width"><input type="number" id="new-res-${b.id}" value="0" class="has-unit text-right" style="padding-right: 85px;"><span class="input-unit">${unt(b)}/adonan</span></div></div>`; 
-            } 
+            container.innerHTML += `<div class="form-group"><label>${b.nama}</label><div class="input-group full-width"><input type="number" id="new-res-${b.id}" value="0" class="has-unit text-right" style="padding-right: 85px;"><span class="input-unit">${unt(b)}/adonan</span></div></div>`; 
         }); 
         document.getElementById('produk-modal').style.display = 'flex'; 
         requestAnimationFrame(() => document.getElementById('produk-modal').classList.add('show')); 
     }
-    function simpanProdukBaru() { 
-        let nama = document.getElementById('new-p-nama').value; 
-        if(!nama) return showToast("Nama Bolu kosong!", "error"); 
-        
-        let newId = "p" + Date.now(); 
-        let hk = parseFloat(document.getElementById('new-p-hkons').value) || 0;
-        let ht = parseFloat(document.getElementById('new-p-htoko').value) || 0;
-        let hsa = parseFloat(document.getElementById('new-p-hsubagen').value) || 0; 
-        let ha = parseFloat(document.getElementById('new-p-hagen').value) || 0;
+    function simpanPerubahanResep() {
+        let boluId = document.getElementById('select-edit-bolu').value;
+        let pIndex = produkBolu.findIndex(x => x.id === boluId);
+        if(pIndex === -1) return showToast("Pilih bolu terlebih dahulu!", "error");
 
-        produkBolu.push({ 
-            id: newId, nama: nama, loyang: 0, 
-            rAdonan: parseFloat(document.getElementById('new-p-loyang').value) || 1, 
-            rPcs: parseFloat(document.getElementById('new-p-pcs').value) || 1,
-            hKonsumen: hk, hToko: ht, hSubAgen: hsa, hAgen: ha 
+        produkBolu[pIndex].rAdonan = parseFloat(document.getElementById('edit-r-loyang').value) || 1;
+        produkBolu[pIndex].rPcs = parseFloat(document.getElementById('edit-r-pcs').value) || 1;
+        produkBolu[pIndex].hKonsumen = parseFloat(document.getElementById('edit-r-hkons').value) || 0;
+        produkBolu[pIndex].hToko = parseFloat(document.getElementById('edit-r-htoko').value) || 0;
+        produkBolu[pIndex].hSubAgen = parseFloat(document.getElementById('edit-r-hsubagen').value) || 0; 
+        produkBolu[pIndex].hAgen = parseFloat(document.getElementById('edit-r-hagen').value) || 0;
+        
+        bahanBaku.forEach(b => {
+            let val = parseFloat(document.getElementById(`edit-bahan-${b.id}`).value) || 0;
+            b.resep[boluId] = val;
         });
-        
-        bahanBaku.forEach(b => { 
-            if(!b.isMikaS) { b.resep[newId] = parseFloat(document.getElementById(`new-res-${b.id}`).value) || 0; } 
-        }); 
-        
-        pesanan.forEach(p => { p[`qty_${newId}`] = 0; });
 
-        tutupModal('produk-modal'); 
-        document.getElementById('new-p-nama').value = ''; 
-        
-        initTabelHPP(); 
-        populateLogProduk(); 
-        renderPesanan(); 
-        saveData(); 
-        
-        logActivity("CREATE", `Menambah varian bolu baru: ${nama}`); 
-        showToast('Varian berhasil ditambahkan dan disinkronkan'); 
+        tutupModal('manajemen-resep-modal');
+        calcHPP(); saveData();
+        logActivity("UPDATE", `Mengubah resep & takaran untuk ${produkBolu[pIndex].nama}`);
+        showToast("Resep & takaran berhasil diperbarui!", "success");
     }
     
     function bukaModalBahan() { 
@@ -4153,11 +4129,13 @@ function mulaiSinkronisasiRealtime() {
         let waktuLokal = getTanggalLokal();
         let currentMonthStr = waktuLokal.slice(0,7); 
         let todayStrObj = waktuLokal.slice(0,10);
+        
         if(document.getElementById('filter-bulan')) document.getElementById('filter-bulan').value = currentMonthStr; 
-        if(document.getElementById('filter-date-pesanan')) document.getElementById('filter-date-pesanan').value = todayStrObj;
+        if(document.getElementById('filter-date-pesanan')) document.getElementById('filter-date-pesanan').value = '';
+        if(document.getElementById('filter-date-penjualan')) document.getElementById('filter-date-penjualan').value = '';
+        if(document.getElementById('filter-date-checklist')) document.getElementById('filter-date-checklist').value = '';
         if(document.getElementById('log-tanggal')) document.getElementById('log-tanggal').value = todayStrObj;
         if(document.getElementById('chk-tanggal')) document.getElementById('chk-tanggal').value = todayStrObj;
-        if(document.getElementById('filter-date-checklist')) document.getElementById('filter-date-checklist').value = todayStrObj;
 
         document.querySelectorAll('input[type="number"]').forEach(input => {
             input.setAttribute('inputmode', 'numeric');
@@ -4166,7 +4144,6 @@ function mulaiSinkronisasiRealtime() {
         
         loadData(); 
         setupActivityListeners();
-
     };
     let failCount = 0;
     let lockUntil = 0;
@@ -4211,7 +4188,6 @@ function mulaiSinkronisasiRealtime() {
 
     function buatSesiAktif(userObj) {
         sesiAktif = userObj;
-        sessionStorage.setItem('bs_session_user', userObj.username);
         
         document.getElementById('auth-screen').style.display = 'none';
         document.getElementById('main-header').style.display = 'flex';
@@ -4279,9 +4255,14 @@ function mulaiSinkronisasiRealtime() {
     function cekSesiLogin() {
         localStorage.removeItem('bs_session_user');
         sessionStorage.removeItem('bs_session_user');
-        document.getElementById('auth-screen').style.display = 'flex';
-        document.getElementById('main-header').style.display = 'none';
+        if (!sesiAktif) {
+            document.getElementById('auth-screen').style.display = 'flex';
+            document.getElementById('main-header').style.display = 'none';
+        }
     }
+    window.addEventListener('beforeunload', function () {
+        sesiAktif = null;
+    });
     function bukaProfileMenu() {
         if (!sesiAktif) return;
         document.getElementById('profile-dropdown-name').innerText = sesiAktif.username;
@@ -5094,23 +5075,20 @@ function mulaiSinkronisasiRealtime() {
 }
 
     function renderPenjualan() {
-        let filterDate = document.getElementById('filter-date-penjualan') ? document.getElementById('filter-date-penjualan').value : "";
-        if(!filterDate) {
-            filterDate = getTanggalLokal().slice(0,10);
-            if(document.getElementById('filter-date-penjualan')) document.getElementById('filter-date-penjualan').value = filterDate;
-        }
+        let filterDateEl = document.getElementById('filter-date-penjualan');
+        let filterDate = filterDateEl ? filterDateEl.value : "";
 
         let selectCabang = document.getElementById('filter-cabang-penjualan');
         if(selectCabang) {
-        let nilaiTerpilih = selectCabang.value;
-        selectCabang.innerHTML = '';
-        daftarCabang.forEach(c => selectCabang.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
-        if(nilaiTerpilih) selectCabang.value = nilaiTerpilih;
+            let nilaiTerpilih = selectCabang.value;
+            selectCabang.innerHTML = '';
+            daftarCabang.forEach(c => selectCabang.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+            if(nilaiTerpilih) selectCabang.value = nilaiTerpilih;
         }
 
-        let filterCabang = document.getElementById('filter-cabang-penjualan').value;
+        let filterCabang = selectCabang ? selectCabang.value : "";
         let filtered = penjualan.filter(j => {
-            let matchDate = j.tgl === filterDate;
+            let matchDate = filterDate ? (j.tgl === filterDate) : true;
             let matchCabang = !filterCabang || j.cabang === filterCabang;
             return matchDate && matchCabang;
         });
@@ -5124,7 +5102,7 @@ function mulaiSinkronisasiRealtime() {
         let grandTotalOmset = 0;
 
         if(filtered.length === 0) {
-            tbody.innerHTML = `<div class="empty-state" style="background: #fff; border-radius: 16px;"><i class="fas fa-receipt"></i><br>Belum ada faktur transaksi.</div>`;
+            tbody.innerHTML = `<div class="empty-state" style="background: #fff; border-radius: 16px;"><i class="fas fa-receipt"></i><br>Belum ada faktur transaksi di rentang waktu ini.</div>`;
             if(totalOmsetEl) totalOmsetEl.innerText = rp(0);
             return;
         }
@@ -5176,7 +5154,7 @@ function mulaiSinkronisasiRealtime() {
                     </div>
                     
                     <div style="margin-bottom: 15px;">
-                        <select onchange="penjualan[${realIdx}].items[${itemIdx}].prodNama=this.value; let pObj=produkBolu.find(x=>x.nama===this.value); if(pObj){ let t=penjualan[${realIdx}].items[${itemIdx}].tier; penjualan[${realIdx}].items[${itemIdx}].harga = t==='Agen'?(pObj.hAgen||0):(t==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0)); } recalcPenjualan(${realIdx});" style="width: 100%; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px; height: 44px; border-radius: 8px; margin-bottom: 10px;">
+                        <select onchange="penjualan[${realIdx}].items[${itemIdx}].prodNama=this.value; let pObj=produkBolu.find(x=>x.nama===this.value); if(pObj){ let t=penjualan[${realIdx}].items[${itemIdx}].tier; penjualan[${realIdx}].items[${itemIdx}].harga = t==='Agen'?(pObj.hAgen||0):(t==='Sub-Agen'?(pObj.hSubAgen||0):(t==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0))); } recalcPenjualan(${realIdx});" style="width: 100%; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px; height: 44px; border-radius: 8px; margin-bottom: 10px;">
                             ${prodOptions}
                         </select>
                         
@@ -5373,23 +5351,25 @@ function mulaiSinkronisasiRealtime() {
     }
     function isiReleaseNotes() {
             const daftarUpdate = [
-            "Release Note V24.5",
+            "Release Note V26.0",
+
+            "Checklist dan Struk kini dapat langsung terbuka dalam format PDF tanpa perlu download terlebih dahulu.",
             
-            "Peningkatan stabilitas fungsi hitungOwner() dengan validasi null element.",
+            "Fitur download PDF dipusatkan pada menu History & Laporan.",
             
-            "Optimalisasi penyimpanan data pada fitur tambahKas() dengan sinkronisasi saveData().",
+            "Peningkatan proteksi data saat aplikasi berada dalam kondisi offline.",
             
-            "Penyesuaian updateDailySummary() menggunakan sistem tanggal lokal yang lebih akurat.",
+            "Optimalisasi sinkronisasi cache untuk menjaga kestabilan database.",
             
-            "Penyempurnaan renderPenjualan() dengan filter data berdasarkan cabang.",
+            "Perbaikan logika dropdown pelanggan pada Kasir Penjualan.",
             
-            "Perbaikan perhitungan multiplier pada cetak Struk Penjualan.",
+            "Penyempurnaan kalkulasi subtotal agar lebih akurat dan stabil.",
             
-            "Fitur Terima Pembayaran kini menggunakan modal interface yang lebih modern dan aman.",
+            "Penambahan filter 'Semua Waktu' pada data Pesanan dan Penjualan.",
             
-            "Penambahan live update realtime menggunakan onSnapshot untuk seluruh koleksi data.",
+            "Mika Brownies kini dapat diatur manual pada Form Edit Resep.",
             
-            "Peningkatan stabilitas, sinkronisasi realtime, dan performa aplikasi secara keseluruhan."
+            "Peningkatan stabilitas dan pengalaman penggunaan aplikasi secara keseluruhan."
         ];
         const ul = document.getElementById('release-notes-list');
         if (ul) {
