@@ -924,6 +924,23 @@
             cursor: pointer;
             background-color: #fff !important;
         }
+        @media (max-width: 768px) {
+            .table-responsive {
+                -webkit-transform: translateZ(0);
+                transform: translateZ(0);
+            }
+            .fab-tambah-pesanan {
+                bottom: calc(90px + env(safe-area-inset-bottom)) !important;
+                right: 20px !important;
+                width: 55px !important;
+                height: 55px !important;
+                font-size: 20px !important;
+                z-index: 900 !important;
+            }
+            .page-container {
+                padding-bottom: calc(120px + env(safe-area-inset-bottom)) !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -1157,6 +1174,7 @@
             <select id="db-cust-kategori" style="background: #fff; width: 100%; border: 1px solid var(--border); border-radius: 8px; font-weight: 800; font-size: 14px; padding: 12px 15px;">
                 <option value="Konsumen">Konsumen / Umum</option>
                 <option value="Toko">Mitra Toko</option>
+                <option value="Sub-Agen">Sub-Agen</option> 
                 <option value="Agen">Agen Besar</option>
             </select>
             <input type="text" id="db-cust-alamat" placeholder="Daerah/Alamat (Cth: Garut)..." style="background: #fff; width: 100%;">
@@ -1210,8 +1228,9 @@
                 <div class="form-group"><label>1 Adonan = ? Loyang</label><div class="input-group full-width"><input type="number" id="new-p-loyang" value="20" min="1" class="has-unit text-right"><span class="input-unit">loyang</span></div></div>
                 <div class="form-group"><label>1 Loyang = ? Pcs (Isi)</label><div class="input-group full-width"><input type="number" id="new-p-pcs" value="12" min="1" class="has-unit text-right"><span class="input-unit">pcs</span></div></div>
                 
-                <div class="form-group"><label>Harga Konsumen</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="new-p-hkons" value="0" class="text-right has-prefix"></div></div>
+               <div class="form-group"><label>Harga Konsumen</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="new-p-hkons" value="0" class="text-right has-prefix"></div></div>
                 <div class="form-group"><label>Harga Mitra Toko</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="new-p-htoko" value="0" class="text-right has-prefix"></div></div>
+                <div class="form-group"><label>Harga Sub-Agen</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="new-p-hsubagen" value="0" class="text-right has-prefix"></div></div>
                 <div class="form-group"><label>Harga Agen Besar</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="new-p-hagen" value="0" class="text-right has-prefix"></div></div>
             </div>
             <div class="resep-container" style="background: var(--accent); padding: 20px; border-radius: var(--radius-md); margin-top: 20px; margin-bottom: 25px; border: 1px solid var(--border);">
@@ -1240,6 +1259,7 @@
                     
                     <div class="form-group"><label>Harga Konsumen</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="edit-r-hkons" class="text-right has-prefix"></div></div>
                     <div class="form-group"><label>Harga Mitra Toko</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="edit-r-htoko" class="text-right has-prefix"></div></div>
+                    <div class="form-group"><label>Harga Sub-Agen</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="edit-r-hsubagen" class="text-right has-prefix"></div></div>
                     <div class="form-group"><label>Harga Agen Besar</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="edit-r-hagen" class="text-right has-prefix"></div></div>
                 </div>
 
@@ -1260,7 +1280,7 @@
             
             <div class="input-group" style="margin-bottom: 15px; max-width: 100%;">
                 <span class="input-prefix"><i class="fas fa-search"></i></span>
-                <input type="text" id="search-manage-bahan" placeholder="Cari nama bahan..." oninput="renderListManageBahan()" class="has-prefix" style="width: 100%;">
+                <input type="text" id="search-manage-bahan" placeholder="Cari nama bahan..." oninput="debouncedRenderListManageBahan()" class="has-prefix" style="width: 100%;">
             </div>
 
             <div style="max-height: 60vh; overflow-y: auto; background: #f8fafc; padding: 12px; border-radius: var(--radius-md); border: 2px solid var(--border); box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);">
@@ -1322,7 +1342,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v23.5
+                    Sistem Bolu Sakinah • v24.0
                 </span>
             </div>
 
@@ -1550,7 +1570,7 @@
             <div id="area-history-checklist" style="display: none; margin-top: 15px;">
                 <div class="input-group" style="min-width: 200px; margin: 0 0 15px 0;">
                     <span class="input-prefix"><i class="fas fa-search"></i></span>
-                    <input type="text" id="search-checklist" placeholder="Cari No. Adonan / Pegawai..." oninput="renderChecklistHistory()" class="has-prefix" style="width: 100%;">
+                    <input type="text" id="search-checklist" placeholder="Cari No. Adonan / Pegawai..." oninput="debouncedRenderChecklist()" class="has-prefix" style="width: 100%;">
                 </div>
                 <div class="table-responsive">
                     <table>
@@ -1606,7 +1626,7 @@
                         <div style="display: flex; gap: 10px; width: 100%;">
                             <div class="input-group" style="flex: 1; max-width: 100%; margin: 0;">
                                 <span class="input-prefix"><i class="fas fa-search"></i></span>
-                                <input type="text" id="search-pesanan" placeholder="Cari pemesan..." oninput="renderPesanan()" class="has-prefix" style="width: 100%; font-weight: 700;">
+                                <input type="text" id="search-pesanan" placeholder="Cari pemesan..." oninput="debouncedRenderPesanan()" class="has-prefix" style="width: 100%; font-weight: 700;">
                             </div>
 
                             <button class="btn btn-danger" style="height: 48px; width: 55px; padding: 0; display: flex; justify-content: center; align-items: center; flex-shrink: 0; border-radius: var(--radius-sm);" onclick="document.getElementById('filter-date-pesanan').value = new Date().toISOString().slice(0,10); document.getElementById('search-pesanan').value=''; renderPesanan(); showToast('Kembali ke Hari Ini', 'success');" title="Reset ke Hari Ini">
@@ -2435,7 +2455,7 @@
     }
 
     
-    let hppInputItems = [{ prod: "", qty: "" }];
+    let hppInputItems = [];
     function renderHppInput() {
         let container = document.getElementById('hpp-bolu-container');
         if(!container) return;
@@ -2467,8 +2487,8 @@
     function tambahItemHpp() {
         hppInputItems.push({ prod: "", qty: "" });
         renderHppInput();
+        scrollKeFormBaru('hpp-bolu-container');
     }
-
     function hapusItemHpp(idx) {
         if(hppInputItems.length > 1) {
             hppInputItems.splice(idx, 1);
@@ -2588,7 +2608,7 @@
             cetakLaporanPDF(laporanPenggunaan.length - 1);
         }
         
-        hppInputItems = [{ prod: "", qty: "" }];
+        hppInputItems = [];
         renderHppInput();
     }
 
@@ -3270,7 +3290,9 @@
         document.getElementById('edit-r-pcs').value = p.rPcs;
         document.getElementById('edit-r-hkons').value = p.hKonsumen || 0;
         document.getElementById('edit-r-htoko').value = p.hToko || 0;
+        document.getElementById('edit-r-hsubagen').value = p.hSubAgen || 0;
         document.getElementById('edit-r-hagen').value = p.hAgen || 0;
+        
         const container = document.getElementById('form-edit-resep-dinamis');
         container.innerHTML = '';
         bahanBaku.forEach(b => {
@@ -3304,7 +3326,9 @@
         produkBolu[pIndex].rPcs = pcsBaru;
         produkBolu[pIndex].hKonsumen = parseFloat(document.getElementById('edit-r-hkons').value) || 0;
         produkBolu[pIndex].hToko = parseFloat(document.getElementById('edit-r-htoko').value) || 0;
+        produkBolu[pIndex].hSubAgen = parseFloat(document.getElementById('edit-r-hsubagen').value) || 0; 
         produkBolu[pIndex].hAgen = parseFloat(document.getElementById('edit-r-hagen').value) || 0;
+        
         bahanBaku.forEach(b => {
             if(!b.isMikaS) {
                 let val = parseFloat(document.getElementById(`edit-bahan-${b.id}`).value) || 0;
@@ -3324,14 +3348,10 @@
         
         let totals = {}; 
         produkBolu.forEach(p => totals[p.id] = { pcs: 0 });
-
-        // 2a. Konversi seluruh pesanan ke dalam bentuk Pcs terlebih dahulu
         pesanan.forEach(p => {
             if (!p.items) p.items = [];
             let searchQ = document.getElementById('search-pesanan') ? document.getElementById('search-pesanan').value.toLowerCase() : "";
             let filterDate = document.getElementById('filter-date-pesanan') ? document.getElementById('filter-date-pesanan').value : "";
-            
-            // Filter dulu sebelum dihitung (agar rekap hanya untuk tanggal/nama yg difilter)
             let matchName = (p.n || "").toLowerCase().includes(searchQ);
             let matchDate = filterDate ? (p.tgl === filterDate) : true;
             
@@ -3531,55 +3551,57 @@
         }
     }
 
+    let filterPelangganTimer;
     function filterPelanggan(inputEl, realIdx, type) {
-        let val = inputEl.value.toLowerCase();
-        if (type === 'pesanan') pesanan[realIdx].n = inputEl.value; 
-        if (type === 'penjualan') penjualan[realIdx].n = inputEl.value; 
-        
-        let listEl = document.getElementById('list-pelanggan-' + realIdx);
-        listEl.innerHTML = '';
-        
-        let matches = pelanggan.filter(c => c.nama.toLowerCase().includes(val));
-        
-        if(matches.length > 0) {
-            matches.forEach(c => {
-                let li = document.createElement('li');
-                let catBadge = c.kategori ? `[${c.kategori}]` : `[Konsumen]`;
-                li.innerHTML = `<strong><i class="fas fa-user-circle" style="color:var(--secondary); margin-right:5px;"></i> ${escapeHTML(c.nama)} <span style="font-size:11px; color:var(--text-muted); font-weight:600; margin-left:4px;">${catBadge}</span></strong> <small><i class="fas fa-map-marker-alt" style="margin-right:5px;"></i> ${escapeHTML(c.alamat || 'Tidak ada alamat')}</small>`;
-                
-                li.onmousedown = function(e) { 
-                    e.preventDefault(); 
-                    pilihPelanggan(realIdx, c.nama, c.alamat, c.kategori || 'Konsumen', type);
-                };
-                listEl.appendChild(li);
-            });
-            listEl.style.display = 'block';
-        } else {
-            listEl.innerHTML = `<li style="text-align:center; color:var(--danger);"><small>Pelanggan Baru (Belum ada di Database)</small></li>`;
-            listEl.style.display = 'block';
-        }
-        saveData();
+        clearTimeout(filterPelangganTimer);
+        filterPelangganTimer = setTimeout(() => {
+            let val = inputEl.value.toLowerCase();
+            if (type === 'pesanan') pesanan[realIdx].n = inputEl.value; 
+            if (type === 'penjualan') penjualan[realIdx].n = inputEl.value; 
+            
+            let listEl = document.getElementById('list-pelanggan-' + realIdx);
+            listEl.innerHTML = '';
+            
+            let matches = pelanggan.filter(c => c.nama.toLowerCase().includes(val));
+            
+            if(matches.length > 0) {
+                matches.forEach(c => {
+                    let li = document.createElement('li');
+                    let catBadge = c.kategori ? `[${c.kategori}]` : `[Konsumen]`;
+                    li.innerHTML = `<strong><i class="fas fa-user-circle" style="color:var(--secondary); margin-right:5px;"></i> ${escapeHTML(c.nama)} <span style="font-size:11px; color:var(--text-muted); font-weight:600; margin-left:4px;">${catBadge}</span></strong> <small><i class="fas fa-map-marker-alt" style="margin-right:5px;"></i> ${escapeHTML(c.alamat || 'Tidak ada alamat')}</small>`;
+                    
+                    li.onmousedown = function(e) { 
+                        e.preventDefault(); 
+                        pilihPelanggan(realIdx, c.nama, c.alamat, c.kategori || 'Konsumen', type);
+                    };
+                    listEl.appendChild(li);
+                });
+                listEl.style.display = 'block';
+            } else {
+                listEl.innerHTML = `<li style="text-align:center; color:var(--danger);"><small>Pelanggan Baru (Belum ada di Database)</small></li>`;
+                listEl.style.display = 'block';
+            }
+            saveData();
+        }, 300); 
     }
-
     function pilihPelanggan(realIdx, nama, alamat, kategori, type) {
         if (type === 'pesanan') {
             pesanan[realIdx].n = nama;
             pesanan[realIdx].al = alamat; 
             renderPesanan(); 
-            showToast("Data Pemesan " + nama + " ditarik!", "success");
         } else if (type === 'penjualan') {
             penjualan[realIdx].n = nama;
+            
             if(penjualan[realIdx].items) {
                 penjualan[realIdx].items.forEach(item => {
                     item.tier = kategori;
                     let pObj = produkBolu.find(x => x.nama === item.prodNama);
                     if(pObj) {
-                        item.harga = kategori === 'Agen' ? (pObj.hAgen||0) : (kategori === 'Toko' ? (pObj.hToko||0) : (pObj.hKonsumen||0));
+                        item.harga = kategori === 'Agen' ? (pObj.hAgen||0) : (kategori === 'Sub-Agen' ? (pObj.hSubAgen||0) : (kategori === 'Toko' ? (pObj.hToko||0) : (pObj.hKonsumen||0)));
                     }
                 });
             }
             recalcPenjualan(realIdx);
-            showToast(`Harga otomatis disesuaikan ke Tarif ${kategori}!`, "success");
         }
         saveData();
     }
@@ -3617,15 +3639,14 @@
             n: "", 
             al: "", 
             tgl: targetDate, 
-            items: [{ name: "", qty: 1 }], 
+            items: [], 
             timestamp: Date.now() 
         };
         
         pesanan.unshift(newPes); 
-        
         renderPesanan(); 
-        let tglIndo = targetDate.split('-').reverse().join('/');
-        showToast('Form baru diletakkan paling atas (' + tglIndo + ')', 'success'); 
+        scrollKeFormBaru('tabel-pesanan-body'); 
+        showToast('Form baru diletakkan paling atas', 'success'); 
     }
     function hapusPesanan(index) { 
         confirmDelete("Hapus data pesanan ini?", () => { 
@@ -3704,9 +3725,17 @@
         else { btn.disabled = false; btn.innerHTML = '<i class="fas fa-exchange-alt"></i> Pindahkan ke Kas'; btn.classList.add('btn-primary'); btn.classList.remove('btn-gold');}
     }
 
-
-    let cashChartInstance = null; let kasDebounceTimer;
+    let kasDebounceTimer;
     function debouncedRenderKas() { clearTimeout(kasDebounceTimer); kasDebounceTimer = setTimeout(renderKas, 400); }
+
+    let pesananDebounceTimer;
+    function debouncedRenderPesanan() { clearTimeout(pesananDebounceTimer); pesananDebounceTimer = setTimeout(renderPesanan, 400); }
+
+    let checklistDebounceTimer;
+    function debouncedRenderChecklist() { clearTimeout(checklistDebounceTimer); checklistDebounceTimer = setTimeout(renderChecklistHistory, 400); }
+
+    let bahanDebounceTimer;
+    function debouncedRenderListManageBahan() { clearTimeout(bahanDebounceTimer); bahanDebounceTimer = setTimeout(renderListManageBahan, 400); }
     function clearMonth() { document.getElementById('filter-bulan').value = ''; }
     function resetDateRange() { document.getElementById('filter-start').value = ''; document.getElementById('filter-end').value = ''; }
     function getMonthData(monthStr) { let items = kas.filter(k => k.t && k.t.startsWith(monthStr)); let sumKas=0, sumBnk=0, sumBol=0, sumSis=0, sumJml=0; items.forEach(k => { sumKas+=k.kas; sumBnk+=k.bnk; sumBol+=k.bol; sumSis+=k.sis; sumJml+=(k.kas+k.bnk+k.bol+k.sis); }); return { sumKas, sumBnk, sumBol, sumSis, sumJml }; }
@@ -3931,13 +3960,14 @@
         let newId = "p" + Date.now(); 
         let hk = parseFloat(document.getElementById('new-p-hkons').value) || 0;
         let ht = parseFloat(document.getElementById('new-p-htoko').value) || 0;
+        let hsa = parseFloat(document.getElementById('new-p-hsubagen').value) || 0; 
         let ha = parseFloat(document.getElementById('new-p-hagen').value) || 0;
 
         produkBolu.push({ 
             id: newId, nama: nama, loyang: 0, 
             rAdonan: parseFloat(document.getElementById('new-p-loyang').value) || 1, 
             rPcs: parseFloat(document.getElementById('new-p-pcs').value) || 1,
-            hKonsumen: hk, hToko: ht, hAgen: ha
+            hKonsumen: hk, hToko: ht, hSubAgen: hsa, hAgen: ha 
         });
         
         bahanBaku.forEach(b => { 
@@ -3949,7 +3979,6 @@
         tutupModal('produk-modal'); 
         document.getElementById('new-p-nama').value = ''; 
         
-     
         initTabelHPP(); 
         populateLogProduk(); 
         renderPesanan(); 
@@ -4007,49 +4036,9 @@
         
         if(element) element.classList.add('active'); 
         
-        localStorage.setItem('activePageBoluSakinah', pageId);
         window.scrollTo(0, 0); 
     }
     
-    function bukaLogin() {
-        if(localStorage.getItem('boluSakinah_isOwner') === 'true') {
-            logoutOwner();
-        } else {
-            const modal = document.getElementById('login-modal');
-            modal.style.display = 'flex';
-            requestAnimationFrame(() => modal.classList.add('show'));
-            document.getElementById('input-pin').value = '';
-            document.getElementById('input-pin').focus();
-        }
-    }
-    
-    function verifikasiLogin() {
-        const pin = document.getElementById('input-pin').value;
-        
-        if (pin === window.appPin) {
-            tutupModal('login-modal');
-            
-            localStorage.setItem('boluSakinah_isOwner', 'true');
-            
-            document.querySelectorAll('.owner-menu').forEach(menu => menu.style.display = 'flex');
-            let btnUI = '<i class="fas fa-lock-open"></i> <span class="hide-mobile">Tutup Brankas</span>';
-            document.querySelectorAll('.btn-gembok').forEach(btn => { btn.innerHTML = btnUI; btn.style.background = "var(--surface)"; btn.style.color = "var(--danger)"; btn.style.borderColor = "var(--danger)"; });
-            
-            bukaPage('page-dashboard', document.querySelectorAll('.owner-menu')[0]); showToast('Akses Owner Dibuka', 'success');
-        } else { showToast("PIN Keamanan Salah!", "error"); document.getElementById('input-pin').value = ''; }
-    }
-    
-    function logoutOwner() {
-        localStorage.removeItem('boluSakinah_isOwner');
-        document.querySelectorAll('.owner-menu').forEach(menu => menu.style.display = 'none');
-        
-        let btnUI = '<i class="fas fa-lock"></i> <span class="hide-mobile">Area Owner</span>'; 
-        document.querySelectorAll('.btn-gembok').forEach(btn => { btn.innerHTML = btnUI; btn.style.background = "var(--surface)"; btn.style.color = "var(--primary)"; btn.style.borderColor = "var(--border)"; });
-        bukaPage('page-hpp', document.querySelectorAll('.nav-item')[0]); showToast('Sistem dikembalikan ke Mode Pegawai');
-    }
-
-
-
     function getFilteredKasForExport() {
         let fMonth = document.getElementById('filter-bulan').value; let fStart = document.getElementById('filter-start').value; let fEnd = document.getElementById('filter-end').value; let fSearch = document.getElementById('filter-search').value.toLowerCase();
         return kas.filter(k => { let pass = true; if(fMonth && !k.t.startsWith(fMonth)) pass = false; if(fStart && k.t < fStart) pass = false; if(fEnd && k.t > fEnd) pass = false; if(fSearch && !k.k.toLowerCase().includes(fSearch)) pass = false; return pass; }).sort((a, b) => a.t.localeCompare(b.t));
@@ -4142,6 +4131,8 @@
 
     function buatSesiAktif(userObj) {
         sesiAktif = userObj;
+        sessionStorage.setItem('bs_session_user', userObj.username);
+        
         document.getElementById('auth-screen').style.display = 'none';
         document.getElementById('main-header').style.display = 'flex';
         
@@ -4156,14 +4147,16 @@
         if (userObj.role === "owner") {
             document.body.classList.remove('pegawai-mode');
             document.body.classList.add('owner-mode');
-            ownerMenu.style.display = 'flex';
-            if(bottomNav) bottomNav.style.display = 'flex';
+            if (ownerMenu) ownerMenu.style.display = 'flex';
+            if (bottomNav) bottomNav.style.display = 'flex';
         } else {
             document.body.classList.add('pegawai-mode');
-            ownerMenu.style.display = 'none';
-            if(bottomNav) bottomNav.style.display = 'flex';
+            if (ownerMenu) ownerMenu.style.display = 'none';
+            if (bottomNav) bottomNav.style.display = 'flex';
         }
-        bukaPage('page-home', document.querySelectorAll('.bottom-nav-item, .nav-item')[0]);
+        
+        let lastPage = localStorage.getItem('activePageBoluSakinah') || 'page-home';
+        bukaPage('page-home', document.querySelector('[onclick*="page-home"]'));
         renderHomeMenu();
         
         updateAutoNoAdonan();
@@ -4204,11 +4197,10 @@
     }
 
     function cekSesiLogin() {
-       
+        localStorage.removeItem('bs_session_user');
+        sessionStorage.removeItem('bs_session_user');
         document.getElementById('auth-screen').style.display = 'flex';
         document.getElementById('main-header').style.display = 'none';
-        localStorage.removeItem('bs_session_user');
-        localStorage.removeItem('bs_session_time');
     }
     function bukaProfileMenu() {
         if (!sesiAktif) return;
@@ -4219,19 +4211,18 @@
         requestAnimationFrame(() => modal.classList.add('show'));
     }
     function logoutUser() {
-        localStorage.removeItem('bs_session_user');
-        localStorage.removeItem('bs_session_time');
         sesiAktif = null;
-        
+        localStorage.removeItem('activePageBoluSakinah'); 
+        document.getElementById('auth-screen').style.display = 'flex';
+        document.getElementById('main-header').style.display = 'none';
         document.getElementById('login-user').value = '';
         document.getElementById('login-pin').value = '';
         
-        document.getElementById('auth-screen').style.display = 'flex';
-        document.getElementById('main-header').style.display = 'none';
+        tutupModal('lock-screen-modal');
+        tutupModal('modal-profile-menu');
         
-        showToast("Berhasil Logout", "success");
+        showToast("Berhasil Keluar dari Sistem", "success");
     }
-
     function bukaModalAdminAuth() {
         
         let ulCabang = document.getElementById('list-cabang-admin');
@@ -4803,7 +4794,6 @@
         let hitungSubTotal = 0;
         if(!j.items) j.items = [];
 
-
         const PCS_PER_PAK = 6;
         const PAK_PER_KRESEK = 5;
 
@@ -4812,6 +4802,7 @@
             
             let pObj = produkBolu.find(x => x.nama === item.prodNama);
             if (!pObj) return;
+            
             let pcsPerLoyang = pObj.rPcs || 12; 
             let getPcsMultiplier = (unit) => {
                 if (unit === 'Pcs') return 1;
@@ -4823,12 +4814,9 @@
 
             let totalPcsJual = item.qtyJual * getPcsMultiplier(item.unitJual || "Pak");
             let totalPcsRetur = item.qtyRetur * getPcsMultiplier(item.unitRetur || "Pcs");
-            let hargaPerPcs = item.harga / PCS_PER_PAK;
-
-            let grossJual = totalPcsJual * hargaPerPcs;
-            let grossRetur = totalPcsRetur * hargaPerPcs;
-
-            item.totalItem = grossJual - grossRetur;
+            let totalPcsBersih = totalPcsJual - totalPcsRetur;
+            item.totalItem = Math.round((totalPcsBersih * item.harga) / PCS_PER_PAK);
+            
             hitungSubTotal += item.totalItem;
         });
 
@@ -4849,11 +4837,12 @@
         let newSale = {
             id: "pen_" + Date.now(), n: "", tgl: filterDate, tglJatuhTempo: filterDate, cabang: filterCabang,
             isPpn: false, diskon: 0, ppn: 0, subTotal: 0, total: 0, dibayar: 0, sisaBayar: 0, timestamp: Date.now(),
-            items: [{ prodNama: "", tier: "Konsumen", harga: 0, qtyJual: 1, unitJual: "Pak", qtyRetur: 0, unitRetur: "Pcs", totalItem: 0 }]
+            items: [] 
         };
         penjualan.unshift(newSale);
-        recalcPenjualan(0);
-        showToast("Faktur penjualan berhasil dibuat!", "success");
+        renderPenjualan();
+        scrollKeFormBaru('tabel-penjualan-body'); 
+        showToast("Faktur baru dibuat!", "success");
     }
 
     function tambahItemPenjualan(invIdx) {
@@ -4990,16 +4979,17 @@
     function terimaPembayaranPenjualan(idx) {
         let j = penjualan[idx];
         let inputBayar = prompt(`RINCIAN FAKTUR:\nTotal Tagihan : ${rp(j.total)}\nSudah Dibayar : ${rp(j.dibayar)}\nSisa Piutang  : ${rp(j.sisaBayar)}\n\nMasukkan jumlah setoran bayar (Rp):`, j.sisaBayar);
-        
-        if (inputBayar === null) return; 
-        let nominalBayar = parseFloat(inputBayar) || 0;
-        if (nominalBayar <= 0) return showToast("Nominal tidak valid!", "error");
+        if (inputBayar === null || inputBayar.trim() === "") return; 
+        let cleanInput = inputBayar.replace(/[^0-9]/g, "");
+        let nominalBayar = parseFloat(cleanInput);
+        if (isNaN(nominalBayar) || nominalBayar <= 0) {
+            return showToast("Nominal pembayaran tidak valid! Hanya gunakan angka bulat.", "error");
+        }
 
         j.dibayar += nominalBayar;
         recalcPenjualan(idx);
         showToast(`Pembayaran senilai ${rp(nominalBayar)} diterima!`, "success");
     }
-
     function renderPenjualan() {
         let filterDate = document.getElementById('filter-date-penjualan') ? document.getElementById('filter-date-penjualan').value : "";
         if(!filterDate) {
@@ -5080,9 +5070,10 @@
                         </select>
                         
                         <div style="display: flex; gap: 8px; align-items: center;">
-                            <select onchange="penjualan[${realIdx}].items[${itemIdx}].tier=this.value; let pObj=produkBolu.find(x=>x.nama===penjualan[${realIdx}].items[${itemIdx}].prodNama); if(pObj){ penjualan[${realIdx}].items[${itemIdx}].harga = this.value==='Agen'?(pObj.hAgen||0):(this.value==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0)); } recalcPenjualan(${realIdx});" style="flex: 1.2; border: 1px solid #cbd5e1; background: var(--accent); color: var(--primary); font-weight: 800; font-size: 13.5px; height: 42px; border-radius: 8px;">
+                            <select onchange="penjualan[${realIdx}].items[${itemIdx}].tier=this.value; let pObj=produkBolu.find(x=>x.nama===penjualan[${realIdx}].items[${itemIdx}].prodNama); if(pObj){ penjualan[${realIdx}].items[${itemIdx}].harga = this.value==='Agen'?(pObj.hAgen||0):(this.value==='Sub-Agen'?(pObj.hSubAgen||0):(this.value==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0))); } recalcPenjualan(${realIdx});" style="flex: 1.2; border: 1px solid #cbd5e1; background: var(--accent); color: var(--primary); font-weight: 800; font-size: 13.5px; height: 42px; border-radius: 8px;">
                                 <option value="Konsumen" ${item.tier === 'Konsumen' ? 'selected' : ''}>[Konsumen]</option>
                                 <option value="Toko" ${item.tier === 'Toko' ? 'selected' : ''}>[Mitra Toko]</option>
+                                <option value="Sub-Agen" ${item.tier === 'Sub-Agen' ? 'selected' : ''}>[Sub-Agen]</option>
                                 <option value="Agen" ${item.tier === 'Agen' ? 'selected' : ''}>[Agen Besar]</option>
                             </select>
                             
@@ -5280,25 +5271,45 @@
         logActivity("INTEGRATION", `Sinkronisasi omset harian kasir senilai ${rp(totalOmset)} ke Buku Kas`);
     }
     function isiReleaseNotes() {
-                        const daftarUpdate = [
-            "Release Note V23.5",
-            
-            "Optimalisasi sistem penyimpanan data transaksi agar aplikasi lebih stabil saat digunakan dalam jangka panjang.",
-            
-            "Penerapan pengelolaan histori transaksi untuk menjaga performa aplikasi tetap ringan dan responsif.",
-            
-            "Pemisahan logika autocomplete pelanggan dengan data Pesanan untuk menghindari konflik dan kesalahan data.",
-            
-            "Penambahan kategori pelanggan untuk mendukung sistem harga otomatis pada Kasir Penjualan.",
-            
-            "Kasir Penjualan kini dapat mendeteksi harga Konsumen, Toko, dan Agen secara otomatis berdasarkan data pelanggan.",
-            
-            "Peningkatan performa aplikasi agar lebih smooth, stabil, dan ringan digunakan."
-        ];
+            const daftarUpdate = [
+                "Release Note V24.0",
+                
+                "Penerapan redirect otomatis ke halaman Beranda setelah login berhasil.",
+                
+                "Penambahan auto-scroll pada form baru untuk meningkatkan kenyamanan navigasi.",
+                
+                "Form baru kini otomatis dimulai dalam kondisi kosong.",
+                
+                "Penambahan kategori pelanggan baru: Sub Agen.",
+                
+                "Optimalisasi performa aplikasi untuk mengurangi DOM Thrashing.",
+                
+                "Penyempurnaan perhitungan sisa pcs pada Kasir Penjualan.",
+                
+                "Peningkatan validasi pada fitur Terima Pembayaran.",
+                
+                "Peningkatan keamanan sistem otorisasi Owner.",
+                
+                "Stok bahan baku kini terpotong otomatis berdasarkan laporan produksi.",
+                
+                "Optimalisasi notifikasi autocomplete agar lebih stabil dan tidak berulang.",
+                
+                "Penyesuaian Bottom Navigation agar lebih selaras dengan Floating Action Button (FAB).",
+                
+                "Peningkatan stabilitas, responsivitas, dan kenyamanan penggunaan aplikasi secara keseluruhan."
+            ];
         const ul = document.getElementById('release-notes-list');
         if (ul) {
             ul.innerHTML = daftarUpdate.map(text => `<li>${text}</li>`).join('');
         }
+    }
+    function scrollKeFormBaru(idContainer) {
+        setTimeout(() => {
+            const container = document.getElementById(idContainer);
+            if (container && container.firstElementChild) {
+                container.firstElementChild.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }, 100);
     }
 </script>
 <nav id="bottom-nav-pegawai" class="bottom-nav">
