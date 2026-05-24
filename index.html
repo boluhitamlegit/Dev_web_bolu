@@ -1149,19 +1149,25 @@
         <button class="btn-close" onclick="tutupModal('modal-manajemen-pelanggan')">&times;</button>
         <h2><i class="fas fa-address-book" style="color:#0ea5e9;"></i> Database Pelanggan Tetap</h2>
         <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">
-            Daftar ini akan muncul sebagai saran otomatis saat Anda mengetik nama di halaman input pesanan.
+            Atur jenis pelanggan. Harga di Kasir akan otomatis menyesuaikan kategori mereka.
         </p>
         
         <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px;">
-                     <input type="text" id="db-cust-nama" placeholder="Nama Pelanggan..." style="background: #fff; width: 100%;">
-                     <input type="text" id="db-cust-alamat" placeholder="Daerah/Alamat (Cth: Garut)..." style="background: #fff; width: 100%;">
-                     <button class="btn btn-primary" onclick="tambahPelangganKeDB()" style="width: 100%; justify-content: center; height: 48px;"><i class="fas fa-user-plus"></i> Tambah</button>
-                 </div>
+            <input type="text" id="db-cust-nama" placeholder="Nama Pelanggan..." style="background: #fff; width: 100%;">
+            <select id="db-cust-kategori" style="background: #fff; width: 100%; border: 1px solid var(--border); border-radius: 8px; font-weight: 800; font-size: 14px; padding: 12px 15px;">
+                <option value="Konsumen">Konsumen / Umum</option>
+                <option value="Toko">Mitra Toko</option>
+                <option value="Agen">Agen Besar</option>
+            </select>
+            <input type="text" id="db-cust-alamat" placeholder="Daerah/Alamat (Cth: Garut)..." style="background: #fff; width: 100%;">
+            <button class="btn btn-primary" onclick="tambahPelangganKeDB()" style="width: 100%; justify-content: center; height: 48px;"><i class="fas fa-user-plus"></i> Tambah Pelanggan</button>
+        </div>
         <div style="max-height: 40vh; overflow-y: auto; background: #fff; border-radius: 12px; border: 2px solid var(--border);">
             <table style="width: 100%; font-size: 13px;">
                 <thead style="position: sticky; top: 0; background: #f8fafc; z-index: 1;">
                     <tr>
                         <th style="padding: 12px;">Nama</th>
+                        <th style="padding: 12px;">Kategori</th>
                         <th style="padding: 12px;">Daerah</th>
                         <th style="padding: 12px; text-align: center;">Hapus</th>
                     </tr>
@@ -1316,7 +1322,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v23.4
+                    Sistem Bolu Sakinah • v23.5
                 </span>
             </div>
 
@@ -2098,7 +2104,8 @@
             basicClean.pelanggan = basicClean.pelanggan.map(c => ({
                 id: Schema.str(c.id, "cust_" + Date.now()),
                 nama: Schema.str(c.nama),
-                alamat: Schema.str(c.alamat)
+                alamat: Schema.str(c.alamat),
+                kategori: Schema.str(c.kategori, "Konsumen") 
             }));
         }
         if (basicClean.penjualan) {
@@ -2146,9 +2153,11 @@
         datalist.innerHTML = '';
 
         pelanggan.sort((a,b) => a.nama.localeCompare(b.nama)).forEach((c, i) => {
+            let catColor = c.kategori === 'Agen' ? '#ef4444' : (c.kategori === 'Toko' ? '#f59e0b' : '#3b82f6');
             tbody.innerHTML += `
                 <tr>
                     <td style="padding:10px; font-weight:800;">${escapeHTML(c.nama)}</td>
+                    <td style="padding:10px;"><span style="background: ${catColor}15; color: ${catColor}; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; border: 1px solid ${catColor}40;">${escapeHTML(c.kategori || 'Konsumen')}</span></td>
                     <td style="padding:10px;">${escapeHTML(c.alamat || '-')}</td>
                     <td style="padding:10px; text-align:center;">
                         <button class="btn-danger" style="padding:5px 8px; font-size:10px;" onclick="hapusPelangganDariDB(${i})">
@@ -2162,18 +2171,19 @@
 
     function tambahPelangganKeDB() {
         let n = document.getElementById('db-cust-nama').value.trim();
+        let k = document.getElementById('db-cust-kategori').value;
         let a = document.getElementById('db-cust-alamat').value.trim();
         
         if(!n) return showToast("Nama pelanggan tidak boleh kosong!", "error");
         if(pelanggan.some(p => p.nama.toLowerCase() === n.toLowerCase())) return showToast("Nama sudah ada di database!", "error");
 
-        pelanggan.push({ id: "cust_" + Date.now(), nama: n, alamat: a });
+        pelanggan.push({ id: "cust_" + Date.now(), nama: n, kategori: k, alamat: a });
         document.getElementById('db-cust-nama').value = '';
         document.getElementById('db-cust-alamat').value = '';
         
         saveData();
         renderPelangganList();
-        showToast("Pelanggan berhasil disimpan ke database!");
+        showToast("Pelanggan " + k + " berhasil disimpan!");
     }
 
     function hapusPelangganDariDB(idx) {
@@ -2192,10 +2202,27 @@
             overlay.classList.toggle('open');
         }
     }
-    function saveToLocal() { 
+    function saveToLocal() {
+        
+        let safePesanan = pesanan.slice(0, 150);     
+        let safePenjualan = penjualan.slice(0, 150); 
+        let safeKas = kas.slice(-200);             
+        let safeLaporan = laporanPenggunaan.slice(-100); 
+        let safeChecklist = checklistHistory.slice(-100);
+
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ 
-            produkBolu, bahanBaku, pesanan, kas, ownerBeban, laporanPenggunaan, checklistHistory,
-            daftarUser, daftarCabang, daftarToken, pelanggan, penjualan
+            produkBolu, 
+            bahanBaku, 
+            pesanan: safePesanan, 
+            kas: safeKas, 
+            ownerBeban, 
+            laporanPenggunaan: safeLaporan, 
+            checklistHistory: safeChecklist,
+            daftarUser, 
+            daftarCabang, 
+            daftarToken, 
+            pelanggan, 
+            penjualan: safePenjualan
         })); 
     }
 
@@ -2502,9 +2529,9 @@
    function simpanLaporanPenggunaan(cetakLangsung = false) {
         let tgl = document.getElementById('log-tanggal').value;
         let petugas = document.getElementById('log-petugas').value;
-
         let validItems = hppInputItems.filter(x => x.prod !== "" && getVal(x.qty) > 0);
         if(!tgl || validItems.length === 0 || !petugas) return showToast("Harap isi semua data produksi dengan benar!", "error");
+        
         let maxUrutan = 0;
         laporanPenggunaan.forEach(lap => {
             if (lap.no && lap.no.startsWith("PROD-")) {
@@ -2515,6 +2542,31 @@
             }
         });
         let noUrutOtomatis = "PROD-" + (maxUrutan + 1);
+        let totalPcsSemua = 0;
+        validItems.forEach(item => {
+            let p = produkBolu.find(x => x.nama === item.prod);
+            if(p) totalPcsSemua += (getVal(item.qty) * (p.rPcs || 12));
+        });
+        bahanBaku.forEach(b => {
+            let totalButuh = 0;
+            if (b.isMikaS) { 
+                totalButuh = totalPcsSemua / 6; 
+            } else { 
+                validItems.forEach(item => {
+                    let p = produkBolu.find(x => x.nama === item.prod);
+                    if(p) {
+                        let rasioAdonan = getVal(item.qty) / (p.rAdonan || 1);
+                        let gram = rasioAdonan * (b.resep[p.id] || 0);
+                        totalButuh += b.isKg ? (gram / 1000) : gram; 
+                    }
+                });
+            }
+            if (totalButuh > 0) {
+                let stokAwal = getVal(b.sedia);
+                let sisaStok = stokAwal - totalButuh;
+                b.sedia = sisaStok < 0 ? 0 : parseFloat(sisaStok.toFixed(3)); 
+            }
+        });
 
         laporanPenggunaan.push({
             id: "lap_" + Date.now(),
@@ -2528,13 +2580,14 @@
         
         saveData();
         renderLaporanPenggunaan();
-        updateHPPFromLaporan();
+        updateHPPFromLaporan(); 
         
-        showToast("Laporan Pembelian & Produksi Berhasil Disimpan", "success");
+        showToast("Laporan Produksi Disimpan & Stok Gudang Terpotong!", "success");
         
         if (cetakLangsung) {
             cetakLaporanPDF(laporanPenggunaan.length - 1);
         }
+        
         hppInputItems = [{ prod: "", qty: "" }];
         renderHppInput();
     }
@@ -3358,8 +3411,8 @@
                     <td data-label="Info Pemesan">
                         <div class="autocomplete-wrapper">
                             <input type="text" id="input-nama-${realIdx}" class="wide" value="${escapeHTML(p.n)}" placeholder="Ketik/Pilih Nama..." 
-                            oninput="filterPelanggan(this, ${realIdx})" 
-                            onfocus="filterPelanggan(this, ${realIdx})"
+                            oninput="filterPelanggan(this, ${realIdx}, 'pesanan')" 
+                            onfocus="filterPelanggan(this, ${realIdx}, 'pesanan')"
                             onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-${realIdx}'); if(el) el.style.display='none'; }, 200)"
                             style="margin-bottom: 0; font-weight: 800; color: var(--primary); background: #ffffff; border: 2px solid var(--border); border-radius: 8px;">
                             
@@ -3478,9 +3531,10 @@
         }
     }
 
-    function filterPelanggan(inputEl, realIdx) {
+    function filterPelanggan(inputEl, realIdx, type) {
         let val = inputEl.value.toLowerCase();
-        pesanan[realIdx].n = inputEl.value; 
+        if (type === 'pesanan') pesanan[realIdx].n = inputEl.value; 
+        if (type === 'penjualan') penjualan[realIdx].n = inputEl.value; 
         
         let listEl = document.getElementById('list-pelanggan-' + realIdx);
         listEl.innerHTML = '';
@@ -3490,29 +3544,44 @@
         if(matches.length > 0) {
             matches.forEach(c => {
                 let li = document.createElement('li');
-                li.innerHTML = `<strong><i class="fas fa-user-circle" style="color:var(--secondary); margin-right:5px;"></i> ${escapeHTML(c.nama)}</strong> <small><i class="fas fa-map-marker-alt" style="margin-right:5px;"></i> ${escapeHTML(c.alamat || 'Tidak ada alamat')}</small>`;
+                let catBadge = c.kategori ? `[${c.kategori}]` : `[Konsumen]`;
+                li.innerHTML = `<strong><i class="fas fa-user-circle" style="color:var(--secondary); margin-right:5px;"></i> ${escapeHTML(c.nama)} <span style="font-size:11px; color:var(--text-muted); font-weight:600; margin-left:4px;">${catBadge}</span></strong> <small><i class="fas fa-map-marker-alt" style="margin-right:5px;"></i> ${escapeHTML(c.alamat || 'Tidak ada alamat')}</small>`;
                 
                 li.onmousedown = function(e) { 
                     e.preventDefault(); 
-                    pilihPelanggan(realIdx, c.nama, c.alamat);
+                    pilihPelanggan(realIdx, c.nama, c.alamat, c.kategori || 'Konsumen', type);
                 };
                 listEl.appendChild(li);
             });
             listEl.style.display = 'block';
         } else {
-            listEl.innerHTML = `<li style="text-align:center; color:var(--danger);"><small>Pelanggan tidak ditemukan (Pelanggan Baru)</small></li>`;
+            listEl.innerHTML = `<li style="text-align:center; color:var(--danger);"><small>Pelanggan Baru (Belum ada di Database)</small></li>`;
             listEl.style.display = 'block';
         }
         saveData();
     }
 
-    function pilihPelanggan(realIdx, nama, alamat) {
-        pesanan[realIdx].n = nama;
-        pesanan[realIdx].al = alamat; 
-        
+    function pilihPelanggan(realIdx, nama, alamat, kategori, type) {
+        if (type === 'pesanan') {
+            pesanan[realIdx].n = nama;
+            pesanan[realIdx].al = alamat; 
+            renderPesanan(); 
+            showToast("Data Pemesan " + nama + " ditarik!", "success");
+        } else if (type === 'penjualan') {
+            penjualan[realIdx].n = nama;
+            if(penjualan[realIdx].items) {
+                penjualan[realIdx].items.forEach(item => {
+                    item.tier = kategori;
+                    let pObj = produkBolu.find(x => x.nama === item.prodNama);
+                    if(pObj) {
+                        item.harga = kategori === 'Agen' ? (pObj.hAgen||0) : (kategori === 'Toko' ? (pObj.hToko||0) : (pObj.hKonsumen||0));
+                    }
+                });
+            }
+            recalcPenjualan(realIdx);
+            showToast(`Harga otomatis disesuaikan ke Tarif ${kategori}!`, "success");
+        }
         saveData();
-        renderPesanan(); 
-        showToast("Data Pelanggan " + nama + " ditarik!", "success");
     }
     function tambahPesananItem(pesIdx) {
         if (!pesanan[pesIdx].items) pesanan[pesIdx].items = [];
@@ -4788,7 +4857,14 @@
     }
 
     function tambahItemPenjualan(invIdx) {
-        penjualan[invIdx].items.push({ prodNama: "", tier: "Konsumen", harga: 0, qtyJual: 1, unitJual: "Pak", qtyRetur: 0, unitRetur: "Pcs", totalItem: 0 });
+        let j = penjualan[invIdx];
+        let currentTier = "Konsumen";
+        if (j.n) {
+            let match = pelanggan.find(c => c.nama.toLowerCase() === j.n.toLowerCase());
+            if (match && match.kategori) currentTier = match.kategori;
+        }
+
+        j.items.push({ prodNama: "", tier: currentTier, harga: 0, qtyJual: 1, unitJual: "Pak", qtyRetur: 0, unitRetur: "Pcs", totalItem: 0 });
         recalcPenjualan(invIdx);
         showToast("Baris produk ditambahkan!");
     }
@@ -4799,8 +4875,6 @@
             recalcPenjualan(invIdx);
         } else { showToast("Faktur harus memiliki minimal 1 produk.", "error"); }
     }
-
-    // --- FUNGSI CETAK STRUK KASIR (THERMAL 58mm) FORMAT BARU ---
     async function cetakStrukPenjualan(idx) {
         let j = penjualan[idx];
         let ready = await initPdfModules();
@@ -5072,7 +5146,8 @@
                         <div class="autocomplete-wrapper" style="margin-bottom: 12px; width:100%;">
                             <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.5px;">Pelanggan / Pemesan</label>
                             <input type="text" class="wide" id="input-nama-${realIdx}" value="${escapeHTML(j.n)}" placeholder="Ketik nama pelanggan..." 
-                                oninput="filterPelanggan(this, ${realIdx})" onfocus="filterPelanggan(this, ${realIdx})"
+                                oninput="filterPelanggan(this, ${realIdx}, 'penjualan')" 
+                                onfocus="filterPelanggan(this, ${realIdx}, 'penjualan')"
                                 onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-${realIdx}'); if(el) el.style.display='none'; }, 200)"
                                 style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-weight: 800; font-size: 15px; padding: 0 15px; height: 48px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
                             <ul id="list-pelanggan-${realIdx}" class="autocomplete-list"></ul>
@@ -5205,14 +5280,20 @@
         logActivity("INTEGRATION", `Sinkronisasi omset harian kasir senilai ${rp(totalOmset)} ke Buku Kas`);
     }
     function isiReleaseNotes() {
-                const daftarUpdate = [
-            "Perbaikan tampilan Profile di bagian kanan atas agar lebih rapi dan responsif.",
+                        const daftarUpdate = [
+            "Release Note V23.5",
             
-            "Penyempurnaan rumus pada fitur Kasir Penjualan untuk meningkatkan akurasi transaksi.",
+            "Optimalisasi sistem penyimpanan data transaksi agar aplikasi lebih stabil saat digunakan dalam jangka panjang.",
             
-            "Penyesuaian perhitungan jumlah pesanan, total pak, dan total kresek.",
+            "Penerapan pengelolaan histori transaksi untuk menjaga performa aplikasi tetap ringan dan responsif.",
             
-            "Peningkatan performa aplikasi agar lebih smooth dan ringan digunakan."
+            "Pemisahan logika autocomplete pelanggan dengan data Pesanan untuk menghindari konflik dan kesalahan data.",
+            
+            "Penambahan kategori pelanggan untuk mendukung sistem harga otomatis pada Kasir Penjualan.",
+            
+            "Kasir Penjualan kini dapat mendeteksi harga Konsumen, Toko, dan Agen secara otomatis berdasarkan data pelanggan.",
+            
+            "Peningkatan performa aplikasi agar lebih smooth, stabil, dan ringan digunakan."
         ];
         const ul = document.getElementById('release-notes-list');
         if (ul) {
