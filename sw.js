@@ -1,7 +1,9 @@
-const CACHE_NAME = 'bolu-sakinah-v27.0';
+const CACHE_NAME = 'bolu-sakinah-v27.5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
+  '/css/style.css',
+  '/js/firebase-config.js',
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css',
   'https://cdn.jsdelivr.net/npm/chart.js',
