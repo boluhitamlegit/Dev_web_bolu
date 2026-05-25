@@ -744,12 +744,12 @@
                 border: 1px solid #cbd5e1 !important;
             }
         }
-        .autocomplete-wrapper { position: relative; width: 100%; margin-bottom: 8px; }
+        .autocomplete-wrapper { position: relative; width: 100%; margin-bottom: 8px; z-index: 50; }
         .autocomplete-list { 
             position: absolute; top: 100%; left: 0; right: 0; 
             background: #ffffff; border: 2px solid var(--primary); border-radius: 12px; 
-            max-height: 200px; overflow-y: auto; z-index: 9999; 
-            box-shadow: 0 8px 20px rgba(0,0,0,0.15); display: none; 
+            max-height: 220px; overflow-y: auto; z-index: 99999 !important; 
+            box-shadow: 0 12px 25px rgba(0,0,0,0.2); display: none; 
             margin-top: 5px; padding: 0; list-style: none; 
         }
         .autocomplete-list li { 
@@ -1385,7 +1385,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v26.5
+                    Sistem Bolu Sakinah • v27.0
                 </span>
             </div>
 
@@ -3492,7 +3492,7 @@
                             </select>
                             
                             <div class="input-group" style="display: flex !important; flex-direction: row !important; gap: 8px !important; width: 100% !important; max-width: 200px !important; margin: 0 !important;">
-                                <input type="number" class="text-right" value="${item.qty}" onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'qty', this)" onfocus="this.select()" style="width: 50% !important; height: 48px !important; border-radius: 8px !important; border: 1px solid var(--border) !important; font-weight: 800 !important; font-size: 15px !important; background: #ffffff !important; padding: 0 10px !important; box-shadow: none !important;">
+                               <input type="number" inputmode="numeric" pattern="[0-9]*" class="text-right" value="${item.qty}" onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'qty', this)" onfocus="this.select()" style="width: 50% !important; height: 48px !important; border-radius: 8px !important; border: 1px solid var(--border) !important; font-weight: 800 !important; font-size: 15px !important; background: #ffffff !important; padding: 0 10px !important; box-shadow: none !important;">
                                 
                                 <select onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'unit', this)" style="width: 50% !important; height: 48px !important; border-radius: 8px !important; border: 1px solid var(--border) !important; background-color: #f8fafc !important; font-weight: 800 !important; font-size: 14px !important; padding: 0 20px 0 10px !important; background-position: right 8px center !important; box-shadow: none !important;">
                                     <option value="Pak" ${(!item.unit || item.unit === 'Pak') ? 'selected' : ''}>Pak</option>
@@ -3585,17 +3585,20 @@
     let filterPelangganTimer;
     function filterPelanggan(inputEl, realIdx, type) {
         clearTimeout(filterPelangganTimer);
+
         filterPelangganTimer = setTimeout(() => {
             let val = inputEl.value.toLowerCase();
             if (type === 'pesanan') pesanan[realIdx].n = inputEl.value; 
             if (type === 'penjualan') penjualan[realIdx].n = inputEl.value; 
+            
             let listEl = document.getElementById(`list-pelanggan-${type}-${realIdx}`);
             if(!listEl) return;
             
             listEl.innerHTML = '';
-            let matches = pelanggan.filter(c => c.nama.toLowerCase().includes(val));
+            let matches = val === '' ? pelanggan : pelanggan.filter(c => c.nama.toLowerCase().includes(val));
+            matches.sort((a, b) => a.nama.localeCompare(b.nama));
             
-            if(matches.length > 0 && val !== '') {
+            if(matches.length > 0) {
                 matches.forEach(c => {
                     let li = document.createElement('li');
                     let catBadge = c.kategori ? `[${c.kategori}]` : `[Konsumen]`;
@@ -3603,6 +3606,7 @@
                     
                     li.onmousedown = function(e) { 
                         e.preventDefault(); 
+                        inputEl.value = c.nama; 
                         pilihPelanggan(realIdx, c.nama, c.alamat, c.kategori || 'Konsumen', type);
                         listEl.style.display = 'none';
                     };
@@ -3616,7 +3620,7 @@
                 listEl.style.display = 'none';
             }
             saveData();
-        }, 300); 
+        }, 100); 
     }
     function pilihPelanggan(realIdx, nama, alamat, kategori, type) {
         if (type === 'pesanan') {
@@ -4890,13 +4894,17 @@ function mulaiSinkronisasiRealtime() {
             hitungSubTotal += item.totalItem;
         });
 
-        j.subTotal = hitungSubTotal;
+        j.subTotal = hitungSubTotal || 0;
+        let amanDiskon = parseFloat(j.diskon);
+        if (isNaN(amanDiskon)) amanDiskon = 0;
+        j.diskon = amanDiskon;
+
         let basisPajak = j.subTotal - j.diskon;
         if (basisPajak < 0) basisPajak = 0;
         
         j.ppn = j.isPpn ? Math.round(basisPajak * 0.11) : 0;
-        j.total = j.subTotal - j.diskon + j.ppn;
-        j.sisaBayar = j.total - j.dibayar;
+        j.total = Math.round(j.subTotal - j.diskon + j.ppn); 
+        j.sisaBayar = Math.round(j.total - j.dibayar);
 
         saveData();
         renderPenjualan();
@@ -5186,7 +5194,7 @@ function mulaiSinkronisasiRealtime() {
                         <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
                             <span style="font-size: 10px; font-weight: 800; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">Barang Terjual</span>
                             <div style="display: flex; gap: 4px;">
-                                <input type="number" value="${item.qtyJual}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyJual=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #86efac; font-weight: 800; font-size: 16px; padding: 0;">
+                               <input type="number" inputmode="numeric" pattern="[0-9]*" value="${item.qtyJual}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyJual=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #86efac; font-weight: 800; font-size: 16px; padding: 0;">
                                 <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitJual=this.value; recalcPenjualan(${realIdx});" style="width: 60%; height: 38px; border-radius: 6px; border: 1px solid #86efac; font-weight: 800; font-size: 13.5px; padding: 0 4px; background: #fff;">
                                     <option value="Pak" ${item.unitJual === 'Pak' ? 'selected' : ''}>Pak</option>
                                     <option value="Lyg" ${item.unitJual === 'Lyg' ? 'selected' : ''}>Lyg</option>
@@ -5199,7 +5207,7 @@ function mulaiSinkronisasiRealtime() {
                         <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
                             <span style="font-size: 10px; font-weight: 800; color: #991b1b; text-transform: uppercase; letter-spacing: 0.5px;">Barang Diretur</span>
                             <div style="display: flex; gap: 4px;">
-                                <input type="number" value="${item.qtyRetur}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyRetur=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #fca5a5; font-weight: 800; font-size: 16px; padding: 0; color: var(--danger);">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" value="${item.qtyRetur}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyRetur=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #fca5a5; font-weight: 800; font-size: 16px; padding: 0; color: var(--danger);">
                                 <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitRetur=this.value; recalcPenjualan(${realIdx});" style="width: 60%; height: 38px; border-radius: 6px; border: 1px solid #fca5a5; font-weight: 800; font-size: 13.5px; padding: 0 4px; background: #fff; color: var(--danger);">
                                     <option value="Pak" ${item.unitRetur === 'Pak' ? 'selected' : ''}>Pak</option>
                                     <option value="Lyg" ${item.unitRetur === 'Lyg' ? 'selected' : ''}>Lyg</option>
