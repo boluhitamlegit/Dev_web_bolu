@@ -1,6 +1,6 @@
 # 🎂 Sistem Operasional Bolu 
 
-![Version](https://img.shields.io/badge/Version-22.5%20Beta-blue)
+![Version](https://img.shields.io/badge/Version-27.0%20Beta-blue)
 ![Status](https://img.shields.io/badge/Status-Active_Development-success)
 ![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20PWA-orange)
 
