@@ -1,0 +1,432 @@
+   function tambahPenjualan() {
+        let filterDate = document.getElementById('filter-date-penjualan').value || getTanggalLokal().slice(0,10);
+        let filterCabang = document.getElementById('filter-cabang-penjualan').value || "Pusat";
+        let newSale = {
+            id: "pen_" + Date.now(), n: "", tgl: filterDate, tglJatuhTempo: filterDate, cabang: filterCabang,
+            isPpn: false, diskon: 0, ppn: 0, subTotal: 0, total: 0, dibayar: 0, sisaBayar: 0, timestamp: Date.now(),
+            items: [] 
+        };
+        penjualan.unshift(newSale);
+        saveData();
+        renderPenjualan();
+        scrollKeFormBaru('tabel-penjualan-body'); 
+        showToast("Faktur baru dibuat!", "success");
+    }
+        function hapusPenjualan(idx) {
+        confirmDelete("Hapus keseluruhan faktur transaksi ini?", () => {
+            let deletedId = penjualan[idx].id; penjualan.splice(idx, 1);
+            renderPenjualan(); saveData();
+            if(isFirebaseReady) { db.collection('penjualan').doc(deletedId).delete(); delete lastPenjualanHash[deletedId]; }
+        });
+    }
+    function tambahItemPenjualan(invIdx) {
+        let j = penjualan[invIdx];
+        let currentTier = "Konsumen";
+        if (j.n) {
+            let match = pelanggan.find(c => c.nama.toLowerCase() === j.n.toLowerCase());
+            if (match && match.kategori) currentTier = match.kategori;
+        }
+
+        j.items.push({ prodNama: "", tier: currentTier, harga: 0, qtyJual: 1, unitJual: "Pak", qtyRetur: 0, unitRetur: "Pcs", totalItem: 0 });
+        recalcPenjualan(invIdx);
+        showToast("Baris produk ditambahkan!");
+    }
+    function hapusItemPenjualan(invIdx, itemIdx) {
+        if(penjualan[invIdx].items.length > 1) {
+            penjualan[invIdx].items.splice(itemIdx, 1);
+            recalcPenjualan(invIdx);
+        } else { showToast("Faktur harus memiliki minimal 1 produk.", "error"); }
+    }
+    function recalcPenjualan(idx) {
+        let j = penjualan[idx];
+        if (!j) return;
+        let hitungSubTotal = 0;
+        if(!j.items) j.items = [];
+
+        const PCS_PER_PAK = 6;
+        const PAK_PER_KRESEK = 5;
+
+        j.items.forEach(item => {
+            if (!item.prodNama) return;
+            
+            let pObj = produkBolu.find(x => x.nama === item.prodNama);
+            if (!pObj) return;
+            
+            let pcsPerLoyang = pObj.rPcs || 12; 
+            let getPcsMultiplier = (unit) => {
+                if (unit === 'Pcs') return 1;
+                if (unit === 'Pak') return PCS_PER_PAK; 
+                if (unit === 'Lyg') return pcsPerLoyang; 
+                if (unit === 'Ksk') return PCS_PER_PAK * PAK_PER_KRESEK; 
+                return PCS_PER_PAK;
+            };
+
+            let totalPcsJual = item.qtyJual * getPcsMultiplier(item.unitJual || "Pak");
+            let totalPcsRetur = item.qtyRetur * getPcsMultiplier(item.unitRetur || "Pcs");
+            let totalPcsBersih = totalPcsJual - totalPcsRetur;
+            item.totalItem = Math.round((totalPcsBersih * item.harga) / PCS_PER_PAK);
+            
+            hitungSubTotal += item.totalItem;
+        });
+
+        j.subTotal = hitungSubTotal || 0;
+        let amanDiskon = parseFloat(j.diskon);
+        if (isNaN(amanDiskon)) amanDiskon = 0;
+        j.diskon = amanDiskon;
+
+        let basisPajak = j.subTotal - j.diskon;
+        if (basisPajak < 0) basisPajak = 0;
+        
+        j.ppn = j.isPpn ? Math.round(basisPajak * 0.11) : 0;
+        j.total = Math.round(j.subTotal - j.diskon + j.ppn); 
+        j.sisaBayar = Math.round(j.total - j.dibayar);
+
+        saveData();
+        renderPenjualan();
+    }
+     function renderPenjualan() {
+        let filterDateEl = document.getElementById('filter-date-penjualan');
+        let filterDate = filterDateEl ? filterDateEl.value : "";
+
+        let selectCabang = document.getElementById('filter-cabang-penjualan');
+        if(selectCabang) {
+            let nilaiTerpilih = selectCabang.value;
+            selectCabang.innerHTML = '';
+            daftarCabang.forEach(c => selectCabang.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+            if(nilaiTerpilih) selectCabang.value = nilaiTerpilih;
+        }
+
+        let filterCabang = selectCabang ? selectCabang.value : "";
+        let filtered = penjualan.filter(j => {
+            let matchDate = filterDate ? (j.tgl === filterDate) : true;
+            let matchCabang = !filterCabang || j.cabang === filterCabang;
+            return matchDate && matchCabang;
+        });
+        filtered.sort((a,b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+        let tbody = document.getElementById('tabel-penjualan-body');
+        let totalOmsetEl = document.getElementById('total-omset-penjualan');
+        if(!tbody) return;
+
+        let grandTotalOmset = 0;
+        let tbodyHtml = ''; 
+
+        if(filtered.length === 0) {
+            tbodyHtml = `<div class="empty-state" style="background: #fff; border-radius: 16px;"><i class="fas fa-receipt"></i><br>Belum ada faktur transaksi di rentang waktu ini.</div>`;
+            if(totalOmsetEl) totalOmsetEl.innerText = rp(0);
+        } else {
+            filtered.forEach(j => {
+                let realIdx = penjualan.findIndex(orig => orig.id === j.id);
+                grandTotalOmset += (j.total || 0);
+
+                let isLunas = j.sisaBayar <= 0 && j.total > 0;
+                let statusText = "BELUM LUNAS"; 
+                let statusColor = "#ef4444"; 
+                let watermarkColor = "rgba(239, 68, 68, 0.06)"; 
+
+                if (isLunas) {
+                    statusText = "LUNAS (SELESAI)"; 
+                    statusColor = "#10b981"; 
+                    watermarkColor = "rgba(16, 185, 129, 0.08)"; 
+                } else if (j.dibayar > 0) {
+                    statusText = "DIBAYAR SEBAGIAN (CICIL)"; 
+                    statusColor = "#f59e0b"; 
+                    watermarkColor = "rgba(245, 158, 11, 0.08)"; 
+                }
+
+                let statusWatermark = `<div style="position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-25deg); font-size: 55px; font-weight: 900; color: ${watermarkColor}; pointer-events: none; z-index: 0; white-space: nowrap; border: 8px solid ${watermarkColor}; padding: 15px 30px; border-radius: 20px; letter-spacing: 6px; text-transform: uppercase;">${statusText.split(' ')[0]}</div>`;
+
+                let actionButton = '';
+                if (isLunas) {
+                    actionButton = `
+                    <button class="btn btn-primary" style="width: 100%; margin-top: 15px; height: 50px; font-size: 15px; border-radius: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3); background: #0ea5e9; border: none; color: white; letter-spacing: 0.5px;" onclick="cetakStrukPenjualan(${realIdx})">
+                        <i class="fas fa-print"></i> Cetak Struk Kasir
+                    </button>`;
+                } else {
+                    actionButton = `
+                    <button class="btn btn-success" style="width: 100%; margin-top: 15px; height: 50px; font-size: 15px; border-radius: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(185, 255, 102, 0.3); border: none; letter-spacing: 0.5px;" onclick="terimaPembayaranPenjualan(${realIdx})">
+                        <i class="fas fa-hand-holding-usd"></i> Terima Pembayaran
+                    </button>`;
+                }
+                let innerItemsHtml = '';
+                j.items.forEach((item, itemIdx) => {
+                    let prodOptions = `<option value="">-- Pilih Varian Bolu --</option>`;
+                    produkBolu.forEach(prod => { prodOptions += `<option value="${escapeHTML(prod.nama)}" ${item.prodNama === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)}</option>`; });
+
+                    innerItemsHtml += `
+                    <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 15px; margin-bottom: 12px; position: relative; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 10px;">
+                            <span style="font-size: 11px; font-weight: 800; color: var(--primary); background: #f1f5f9; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.5px;">PRODUK #${itemIdx + 1}</span>
+                            <button onclick="hapusItemPenjualan(${realIdx}, ${itemIdx})" style="background: #fee2e2; border: 1px solid #fca5a5; color: var(--danger); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;"><i class="fas fa-times"></i></button>
+                        </div>
+                        
+                        <div style="margin-bottom: 15px;">
+                            <select onchange="penjualan[${realIdx}].items[${itemIdx}].prodNama=this.value; let pObj=produkBolu.find(x=>x.nama===this.value); if(pObj){ let t=penjualan[${realIdx}].items[${itemIdx}].tier; penjualan[${realIdx}].items[${itemIdx}].harga = t==='Agen'?(pObj.hAgen||0):(t==='Sub-Agen'?(pObj.hSubAgen||0):(t==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0))); } recalcPenjualan(${realIdx});" style="width: 100%; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px; height: 44px; border-radius: 8px; margin-bottom: 10px;">
+                                ${prodOptions}
+                            </select>
+                            
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <select onchange="penjualan[${realIdx}].items[${itemIdx}].tier=this.value; let pObj=produkBolu.find(x=>x.nama===penjualan[${realIdx}].items[${itemIdx}].prodNama); if(pObj){ penjualan[${realIdx}].items[${itemIdx}].harga = this.value==='Agen'?(pObj.hAgen||0):(this.value==='Sub-Agen'?(pObj.hSubAgen||0):(this.value==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0))); } recalcPenjualan(${realIdx});" style="flex: 1.2; border: 1px solid #cbd5e1; background: var(--accent); color: var(--primary); font-weight: 800; font-size: 13.5px; height: 42px; border-radius: 8px;">
+                                    <option value="Konsumen" ${item.tier === 'Konsumen' ? 'selected' : ''}>[Konsumen]</option>
+                                    <option value="Toko" ${item.tier === 'Toko' ? 'selected' : ''}>[Mitra Toko]</option>
+                                    <option value="Sub-Agen" ${item.tier === 'Sub-Agen' ? 'selected' : ''}>[Sub-Agen]</option>
+                                    <option value="Agen" ${item.tier === 'Agen' ? 'selected' : ''}>[Agen Besar]</option>
+                                </select>
+                                
+                                <div style="flex: 1; background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 8px; height: 42px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--text-muted); font-size: 12.5px;">
+                                    ${rp(item.harga || 0)} / Pak
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+                            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
+                                <span style="font-size: 10px; font-weight: 800; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">Barang Terjual</span>
+                                <div style="display: flex; gap: 4px;">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" value="${item.qtyJual}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyJual=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #86efac; font-weight: 800; font-size: 16px; padding: 0;">
+                                    <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitJual=this.value; recalcPenjualan(${realIdx});" style="width: 60%; height: 38px; border-radius: 6px; border: 1px solid #86efac; font-weight: 800; font-size: 13.5px; padding: 0 4px; background: #fff;">
+                                        <option value="Pak" ${item.unitJual === 'Pak' ? 'selected' : ''}>Pak</option>
+                                        <option value="Lyg" ${item.unitJual === 'Lyg' ? 'selected' : ''}>Lyg</option>
+                                        <option value="Ksk" ${item.unitJual === 'Ksk' ? 'selected' : ''}>Ksk</option>
+                                        <option value="Pcs" ${item.unitJual === 'Pcs' ? 'selected' : ''}>Pcs</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
+                                <span style="font-size: 10px; font-weight: 800; color: #991b1b; text-transform: uppercase; letter-spacing: 0.5px;">Barang Diretur</span>
+                                <div style="display: flex; gap: 4px;">
+                                    <input type="number" inputmode="numeric" pattern="[0-9]*" value="${item.qtyRetur}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyRetur=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #fca5a5; font-weight: 800; font-size: 16px; padding: 0; color: var(--danger);">
+                                    <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitRetur=this.value; recalcPenjualan(${realIdx});" style="width: 60%; height: 38px; border-radius: 6px; border: 1px solid #fca5a5; font-weight: 800; font-size: 13.5px; padding: 0 4px; background: #fff; color: var(--danger);">
+                                        <option value="Pak" ${item.unitRetur === 'Pak' ? 'selected' : ''}>Pak</option>
+                                        <option value="Lyg" ${item.unitRetur === 'Lyg' ? 'selected' : ''}>Lyg</option>
+                                        <option value="Ksk" ${item.unitRetur === 'Ksk' ? 'selected' : ''}>Ksk</option>
+                                        <option value="Pcs" ${item.unitRetur === 'Pcs' ? 'selected' : ''}>Pcs</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed #cbd5e1; padding-top: 12px;">
+                            <span style="color: var(--text-muted); font-weight: 700; font-size: 12.5px;">Subtotal Item:</span>
+                            <div style="font-weight: 900; color: var(--primary); font-size: 16px;">${rp(item.totalItem || 0)}</div>
+                        </div>
+                    </div>`;
+                });
+                tbodyHtml += `
+                <div style="background: #ffffff; border-radius: 18px; border: 1px solid #cbd5e1; box-shadow: 0 6px 20px rgba(0,0,0,0.05); margin-bottom: 20px; position: relative;">
+                    <div style="position: absolute; inset: 0; border-radius: 18px; overflow: hidden; pointer-events: none; z-index: 0;">
+                        ${statusWatermark}
+                    </div>
+                    <div style="background: #f8fafc; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; position: relative; z-index: 2;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="width: 12px; height: 12px; border-radius: 50%; background: ${statusColor}; border: 2px solid #fff; box-shadow: 0 0 0 1px ${statusColor};"></div>
+                            <span style="font-size: 12.5px; font-weight: 900; color: var(--primary); letter-spacing: 0.5px;">${statusText}</span>
+                        </div>
+                        <button onclick="hapusPenjualan(${realIdx})" style="background: transparent; border: none; color: #94a3b8; font-size: 16px; padding: 0; cursor: pointer; transition: 0.2s;"><i class="fas fa-trash-alt"></i></button>
+                    </div>
+                    <div style="padding: 20px; position: relative; z-index: 10;">
+                        <div style="margin-bottom: 25px;">
+                            <div class="autocomplete-wrapper" style="margin-bottom: 12px; width:100%;">
+                                <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.5px;">Pelanggan / Pemesan</label>
+                                <input type="text" class="wide" id="input-nama-penjualan-${realIdx}" value="${escapeHTML(j.n)}" placeholder="Ketik nama pelanggan..." 
+                                oninput="filterPelanggan(this, ${realIdx}, 'penjualan')" 
+                                onfocus="filterPelanggan(this, ${realIdx}, 'penjualan')"
+                                onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-penjualan-${realIdx}'); if(el) el.style.display='none'; }, 200)"
+                                style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-weight: 800; font-size: 15px; padding: 0 15px; height: 48px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                            <ul id="list-pelanggan-penjualan-${realIdx}" class="autocomplete-list"></ul>
+                            </div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+                                <div>
+                                    <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block;">Transaksi</label>
+                                    <input type="date" value="${j.tgl}" onchange="penjualan[${realIdx}].tgl=this.value; saveData(); renderPenjualan();" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-weight: 800; font-size: 13.5px; padding: 0 10px; height: 42px;">
+                                </div>
+                                <div>
+                                    <label style="font-size: 10px; color: var(--danger); font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block;">Jatuh Tempo</label>
+                                    <input type="date" value="${j.tglJatuhTempo || j.tgl}" onchange="penjualan[${realIdx}].tglJatuhTempo=this.value; saveData();" style="width: 100%; border: 1px solid #fca5a5; border-radius: 8px; background: #fff5f5; font-weight: 800; font-size: 13.5px; padding: 0 10px; height: 42px; color: var(--danger);">
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-bottom: 25px;">
+                            <div style="display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--primary); font-size: 14px; margin-bottom: 15px; border-bottom: 2px solid var(--primary); padding-bottom: 8px; display: inline-flex;">
+                                <i class="fas fa-boxes" style="color: var(--secondary);"></i> Daftar Produk
+                            </div>
+                            ${innerItemsHtml}
+                            <button class="btn" style="padding: 12px; font-size: 13px; background: #f8fafc; color: var(--text-muted); width: 100%; border: 2px dashed #cbd5e1; font-weight: 800; border-radius: 10px; box-shadow: none; margin-top: 5px;" onclick="tambahItemPenjualan(${realIdx})">
+                                <i class="fas fa-plus-circle"></i> Tambah Item / Varian Lain
+                            </button>
+                        </div>
+                        <div style="background: #f8fafc; padding: 18px; border-radius: 12px; border: 1px solid #cbd5e1;">
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; color: #475569;">
+                                <span>Subtotal</span><span>${rp(j.subTotal || 0)}</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; color: #475569;">
+                                <span>Diskon</span>
+                                <div class="input-group" style="width: 110px; margin: 0;">
+                                    <input type="number" value="${j.diskon || 0}" onchange="penjualan[${realIdx}].diskon=parseFloat(this.value)||0; recalcPenjualan(${realIdx});" onfocus="this.select()" style="height: 32px; min-height:auto; font-size: 13px; font-weight: 800; text-align: right; border-radius: 6px; border:1px solid #cbd5e1; background: #fff;">
+                                </div>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; color: #475569;">
+                                <label style="display:flex; align-items:center; gap: 8px; cursor:pointer;">
+                                    <input type="checkbox" ${j.isPpn ? 'checked' : ''} onchange="penjualan[${realIdx}].isPpn=this.checked; recalcPenjualan(${realIdx})" style="width: 18px; height: 18px; margin:0; min-height:auto;"> 
+                                    PPN (11%)
+                                </label>
+                                <span style="${j.isPpn ? 'color:var(--danger);' : 'color:#94a3b8;'}">${rp(j.ppn || 0)}</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 15px; font-weight: 800; color: var(--primary); border-top: 1px dashed #cbd5e1; padding-top: 10px;">
+                                <span>Total Tagihan</span><span>${rp(j.total || 0)}</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; color: #10b981;">
+                                <span>Sudah Dibayar</span><span>${rp(j.dibayar || 0)}</span>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding-top: 15px; border-top: 2px solid #cbd5e1; font-size: 16px;">
+                                <span style="font-weight: 800; color: var(--primary);">Sisa / Piutang</span>
+                                <span style="font-weight: 900; ${j.sisaBayar > 0 ? 'color: var(--danger);' : 'color: #10b981;'}">${rp(j.sisaBayar || 0)}</span>
+                            </div>
+                        </div>
+                        ${actionButton}
+                    </div>
+                </div>`;
+            });
+        }
+        tbody.innerHTML = tbodyHtml;
+
+        if(totalOmsetEl) totalOmsetEl.innerText = rp(grandTotalOmset);
+        
+        if(document.getElementById('own-penjualan') && filterDate === getTanggalLokal().slice(0,10)) {
+            document.getElementById('own-penjualan').value = grandTotalOmset;
+            ownerBeban.jual = grandTotalOmset;
+            hitungOwner(true); 
+        }
+    }
+    let _idxFakturAktif = null;
+
+    function terimaPembayaranPenjualan(idx) {
+        let j = penjualan[idx];
+        if (!j) return;
+
+        _idxFakturAktif = idx;
+        document.getElementById('bayar-info-total').innerText = rp(j.total);
+        document.getElementById('bayar-info-dibayar').innerText = rp(j.dibayar);
+        document.getElementById('bayar-info-sisa').innerText = rp(j.sisaBayar);
+        const inputNominal = document.getElementById('input-nominal-bayar');
+        inputNominal.value = j.sisaBayar > 0 ? j.sisaBayar : '';
+        const modal = document.getElementById('modal-terima-bayar');
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => {
+            modal.classList.add('show');
+            setTimeout(() => { inputNominal.focus(); inputNominal.select(); }, 350);
+        });
+    }
+    async function cetakStrukPenjualan(idx) {
+        let j = penjualan[idx];
+        let ready = await initPdfModules();
+        if (!ready) return;
+
+        showLoading('Menyiapkan Struk Kasir...');
+        setTimeout(() => {
+            const { jsPDF } = window.jspdf;
+            let baseHeight = 115; 
+            let itemHeight = j.items.length * 15; 
+            let totalHeight = baseHeight + itemHeight;
+            if(totalHeight < 120) totalHeight = 120;
+
+            const doc = new jsPDF('p', 'mm', [58, totalHeight]);
+            doc.setFontSize(12); doc.setFont("helvetica", "bold");
+            doc.text("BOLU SAKINAH", 29, 10, {align: 'center'});
+            doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
+            doc.text("Pusat Bolu & Kue Basah", 29, 14, {align: 'center'});
+            
+            doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1], 0);
+            doc.line(3, 18, 55, 18);
+
+            doc.setFontSize(8.5);
+            doc.text(`Tgl : ${j.tgl}`, 3, 23);
+            doc.text(`Plg : ${j.n || 'Umum / Walk-in'}`, 3, 27);
+            doc.text(`Ksr : ${sesiAktif ? sesiAktif.username : 'Kasir'}`, 3, 31);
+            
+            doc.line(3, 34, 55, 34);
+            
+            let currentY = 39;
+            let globalJual = 0;
+            let globalRetur = 0;
+
+            doc.setFont("helvetica", "bold");
+            doc.text("Penjualan", 3, currentY);
+            currentY += 5;
+
+            j.items.forEach(item => {
+                let pObj = produkBolu.find(x => x.nama === item.prodNama);
+                let rPcs = pObj ? pObj.rPcs : 12;
+
+                let getMult = (u) => {
+                if (u === 'Lyg') return rPcs / 6;   
+                if (u === 'Ksk') return 5;          
+                if (u === 'Pcs') return 1 / 6;     
+                return 1; 
+            };
+
+                let multJual = getMult(item.unitJual);
+                let multRetur = getMult(item.unitRetur);
+                
+                let hrgSatuanJual = item.harga * multJual;
+                let totJual = item.harga * item.qtyJual * multJual;
+                let totRetur = item.harga * item.qtyRetur * multRetur;
+                
+                globalJual += totJual;
+                globalRetur += totRetur;
+
+                if (totJual > 0) { 
+                    doc.setFont("helvetica", "bold");
+                    let namaBolu = item.prodNama || "Bolu";
+                    if(namaBolu.length > 20) namaBolu = namaBolu.substring(0,20)+'...';
+                    doc.text(namaBolu, 3, currentY);
+                    currentY += 4.5;
+                    
+                    doc.setFont("helvetica", "normal");
+                    doc.text(`${item.qtyJual} ${item.unitJual} x ${rp(hrgSatuanJual)}`, 3, currentY);
+                    doc.text(`${rp(totJual)}`, 55, currentY, {align: 'right'});
+                    currentY += 5;
+                }
+            });
+            
+            doc.setLineWidth(0.2); doc.setLineDashPattern([1, 1], 0);
+            doc.line(3, currentY, 55, currentY);
+            currentY += 5;
+
+            doc.setFont("helvetica", "normal");
+            doc.text("Sub total", 3, currentY); doc.text(rp(globalJual), 55, currentY, {align: 'right'}); currentY += 5;
+            
+            if(globalRetur > 0) {
+                doc.text("Retur", 3, currentY); doc.text(`-${rp(globalRetur)}`, 55, currentY, {align: 'right'}); currentY += 5;
+            }
+
+            if(j.diskon > 0) { doc.text("Diskon", 3, currentY); doc.text("-" + rp(j.diskon), 55, currentY, {align: 'right'}); currentY += 5; }
+            if(j.ppn > 0) { doc.text("PPN 11%", 3, currentY); doc.text(rp(j.ppn), 55, currentY, {align: 'right'}); currentY += 5; }
+            
+            doc.setLineWidth(0.3); doc.setLineDashPattern([], 0);
+            doc.line(3, currentY-2, 55, currentY-2);
+
+            doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
+            doc.text("Total bayar", 3, currentY + 3); doc.text(rp(j.total), 55, currentY + 3, {align: 'right'}); currentY += 9;
+            
+            doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+            doc.text("Tunai", 3, currentY); doc.text(rp(j.dibayar), 55, currentY, {align: 'right'}); currentY += 5;
+            
+            let kembali = j.dibayar - j.total;
+            if (kembali >= 0) {
+                doc.text("Kembali", 3, currentY); doc.text(rp(kembali), 55, currentY, {align: 'right'});
+            } else {
+                doc.setFont("helvetica", "bold");
+                doc.text("Sisa / Piutang", 3, currentY); doc.text(rp(Math.abs(kembali)), 55, currentY, {align: 'right'});
+            }
+            currentY += 8;
+
+            doc.setFont("helvetica", "italic"); doc.setFontSize(8);
+            doc.text("Terima kasih telah berbelanja", 29, currentY, {align: 'center'});
+            doc.text("di Bolu Sakinah!", 29, currentY + 4, {align: 'center'});
+            
+            doc.save(`Struk_${j.tgl}_${j.n || 'Umum'}.pdf`);
+            hideLoading(); showToast('Struk Kasir Berhasil Dicetak!', 'success');
+        }, 800);
+    }
