@@ -1385,7 +1385,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v26.0
+                    Sistem Bolu Sakinah • v26.5
                 </span>
             </div>
 
@@ -2235,7 +2235,7 @@
                 
                 return {
                     id: Schema.str(j.id, "pen_" + Date.now()),
-                    n: Schema.str(j.n, "Tanpa Nama"),
+                    n: Schema.str(j.n, ""),
                     tgl: Schema.str(j.tgl),
                     tglJatuhTempo: Schema.str(j.tglJatuhTempo, j.tgl), 
                     cabang: Schema.str(j.cabang, daftarCabang[0] || "Pusat"),
@@ -3073,7 +3073,8 @@
         checklistHistory.push(currentChecklistData);
         saveData();
         renderChecklistHistory();
-        cetakChecklistStrukPDF(checklistHistory.length - 1, 'open');
+        cetakChecklistStrukPDF(checklistHistory.length - 1, 'download');
+        
         document.getElementById('chk-produk').value = '';
         document.getElementById('chk-qty').value = '';
         document.getElementById('preview-checklist-card').style.display = 'none';
@@ -3353,28 +3354,22 @@
     function simpanPerubahanResep() {
         let boluId = document.getElementById('select-edit-bolu').value;
         let pIndex = produkBolu.findIndex(x => x.id === boluId);
-        
         if(pIndex === -1) return showToast("Pilih bolu terlebih dahulu!", "error");
 
-        let loyangBaru = parseFloat(document.getElementById('edit-r-loyang').value) || 1;
-        let pcsBaru = parseFloat(document.getElementById('edit-r-pcs').value) || 1;
-        produkBolu[pIndex].rAdonan = loyangBaru;
-        produkBolu[pIndex].rPcs = pcsBaru;
+        produkBolu[pIndex].rAdonan = parseFloat(document.getElementById('edit-r-loyang').value) || 1;
+        produkBolu[pIndex].rPcs = parseFloat(document.getElementById('edit-r-pcs').value) || 1;
         produkBolu[pIndex].hKonsumen = parseFloat(document.getElementById('edit-r-hkons').value) || 0;
         produkBolu[pIndex].hToko = parseFloat(document.getElementById('edit-r-htoko').value) || 0;
         produkBolu[pIndex].hSubAgen = parseFloat(document.getElementById('edit-r-hsubagen').value) || 0; 
         produkBolu[pIndex].hAgen = parseFloat(document.getElementById('edit-r-hagen').value) || 0;
         
         bahanBaku.forEach(b => {
-            if(!b.isMikaS) {
-                let val = parseFloat(document.getElementById(`edit-bahan-${b.id}`).value) || 0;
-                b.resep[boluId] = val;
-            }
+            let val = parseFloat(document.getElementById(`edit-bahan-${b.id}`).value) || 0;
+            b.resep[boluId] = val;
         });
 
         tutupModal('manajemen-resep-modal');
-        calcHPP(); 
-        saveData();
+        calcHPP(); saveData();
         logActivity("UPDATE", `Mengubah resep & takaran untuk ${produkBolu[pIndex].nama}`);
         showToast("Resep & takaran berhasil diperbarui!", "success");
     }
@@ -3466,13 +3461,13 @@
                 let tr = `<tr>
                     <td data-label="Info Pemesan">
                         <div class="autocomplete-wrapper">
-                            <input type="text" id="input-nama-${realIdx}" class="wide" value="${escapeHTML(p.n)}" placeholder="Ketik/Pilih Nama..." 
+                           <input type="text" id="input-nama-pesanan-${realIdx}" class="wide" value="${escapeHTML(p.n)}" placeholder="Ketik/Pilih Nama..." 
                             oninput="filterPelanggan(this, ${realIdx}, 'pesanan')" 
                             onfocus="filterPelanggan(this, ${realIdx}, 'pesanan')"
-                            onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-${realIdx}'); if(el) el.style.display='none'; }, 200)"
+                            onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-pesanan-${realIdx}'); if(el) el.style.display='none'; }, 200)"
                             style="margin-bottom: 0; font-weight: 800; color: var(--primary); background: #ffffff; border: 2px solid var(--border); border-radius: 8px;">
-                            
-                            <ul id="list-pelanggan-${realIdx}" class="autocomplete-list"></ul>
+
+                        <ul id="list-pelanggan-pesanan-${realIdx}" class="autocomplete-list"></ul>
                         </div>
                         
                         <input type="text" class="wide" value="${escapeHTML(p.al || '')}" placeholder="Ketik Alamat Lengkap..." 
@@ -3594,13 +3589,13 @@
             let val = inputEl.value.toLowerCase();
             if (type === 'pesanan') pesanan[realIdx].n = inputEl.value; 
             if (type === 'penjualan') penjualan[realIdx].n = inputEl.value; 
+            let listEl = document.getElementById(`list-pelanggan-${type}-${realIdx}`);
+            if(!listEl) return;
             
-            let listEl = document.getElementById('list-pelanggan-' + realIdx);
             listEl.innerHTML = '';
-            
             let matches = pelanggan.filter(c => c.nama.toLowerCase().includes(val));
             
-            if(matches.length > 0) {
+            if(matches.length > 0 && val !== '') {
                 matches.forEach(c => {
                     let li = document.createElement('li');
                     let catBadge = c.kategori ? `[${c.kategori}]` : `[Konsumen]`;
@@ -3609,13 +3604,16 @@
                     li.onmousedown = function(e) { 
                         e.preventDefault(); 
                         pilihPelanggan(realIdx, c.nama, c.alamat, c.kategori || 'Konsumen', type);
+                        listEl.style.display = 'none';
                     };
                     listEl.appendChild(li);
                 });
                 listEl.style.display = 'block';
-            } else {
-                listEl.innerHTML = `<li style="text-align:center; color:var(--danger);"><small>Pelanggan Baru (Belum ada di Database)</small></li>`;
+            } else if (val !== '') {
+                listEl.innerHTML = `<li style="text-align:center; color:var(--danger);"><small>Pelanggan Baru (Belum ada di DB)</small></li>`;
                 listEl.style.display = 'block';
+            } else {
+                listEl.style.display = 'none';
             }
             saveData();
         }, 300); 
@@ -4015,9 +4013,20 @@ function mulaiSinkronisasiRealtime() {
     function bukaModalProduk() { 
         const container = document.getElementById('form-resep-dinamis'); 
         container.innerHTML = ''; 
-        bahanBaku.forEach(b => { 
-            container.innerHTML += `<div class="form-group"><label>${b.nama}</label><div class="input-group full-width"><input type="number" id="new-res-${b.id}" value="0" class="has-unit text-right" style="padding-right: 85px;"><span class="input-unit">${unt(b)}/adonan</span></div></div>`; 
-        }); 
+        bahanBaku.forEach(b => {
+                        let butuh = 0;
+                        butuh = b.isKg ? ((rasioAdonan * (b.resep[p.id] || 0)) / 1000) : (rasioAdonan * (b.resep[p.id] || 0));
+
+                        if (butuh > 0) {
+                            if (!akumulasiBahan[b.id]) {
+                                akumulasiBahan[b.id] = { 
+                                    nama: b.nama, harga: b.harga, butuh: 0, 
+                                    tersedia: getVal(b.sedia), unit: b.isKg ? 'kg' : 'pcs' 
+                                };
+                            }
+                            akumulasiBahan[b.id].butuh += butuh;
+                        }
+                    });
         document.getElementById('produk-modal').style.display = 'flex'; 
         requestAnimationFrame(() => document.getElementById('produk-modal').classList.add('show')); 
     }
@@ -4131,9 +4140,9 @@ function mulaiSinkronisasiRealtime() {
         let todayStrObj = waktuLokal.slice(0,10);
         
         if(document.getElementById('filter-bulan')) document.getElementById('filter-bulan').value = currentMonthStr; 
-        if(document.getElementById('filter-date-pesanan')) document.getElementById('filter-date-pesanan').value = '';
-        if(document.getElementById('filter-date-penjualan')) document.getElementById('filter-date-penjualan').value = '';
-        if(document.getElementById('filter-date-checklist')) document.getElementById('filter-date-checklist').value = '';
+        if(document.getElementById('filter-date-pesanan')) document.getElementById('filter-date-pesanan').value = todayStrObj;
+        if(document.getElementById('filter-date-penjualan')) document.getElementById('filter-date-penjualan').value = todayStrObj;
+        if(document.getElementById('filter-date-checklist')) document.getElementById('filter-date-checklist').value = todayStrObj;
         if(document.getElementById('log-tanggal')) document.getElementById('log-tanggal').value = todayStrObj;
         if(document.getElementById('chk-tanggal')) document.getElementById('chk-tanggal').value = todayStrObj;
 
@@ -5209,10 +5218,13 @@ function mulaiSinkronisasiRealtime() {
             });
 
             tbody.innerHTML += `
-            <div style="background: #ffffff; border-radius: 18px; border: 1px solid #cbd5e1; box-shadow: 0 6px 20px rgba(0,0,0,0.05); overflow: hidden; margin-bottom: 20px; position: relative;">
-                ${statusWatermark}
+            <div style="background: #ffffff; border-radius: 18px; border: 1px solid #cbd5e1; box-shadow: 0 6px 20px rgba(0,0,0,0.05); margin-bottom: 20px; position: relative;">
                 
-                <div style="background: #f8fafc; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; position: relative; z-index: 1;">
+                <div style="position: absolute; inset: 0; border-radius: 18px; overflow: hidden; pointer-events: none; z-index: 0;">
+                    ${statusWatermark}
+                </div>
+                
+                <div style="background: #f8fafc; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; position: relative; z-index: 2;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         <div style="width: 12px; height: 12px; border-radius: 50%; background: ${statusColor}; border: 2px solid #fff; box-shadow: 0 0 0 1px ${statusColor};"></div>
                         <span style="font-size: 12.5px; font-weight: 900; color: var(--primary); letter-spacing: 0.5px;">${statusText}</span>
@@ -5220,17 +5232,17 @@ function mulaiSinkronisasiRealtime() {
                     <button onclick="hapusPenjualan(${realIdx})" style="background: transparent; border: none; color: #94a3b8; font-size: 16px; padding: 0; cursor: pointer; transition: 0.2s;"><i class="fas fa-trash-alt"></i></button>
                 </div>
 
-                <div style="padding: 20px; position: relative; z-index: 1;">
+                <div style="padding: 20px; position: relative; z-index: 10;">
                     
                     <div style="margin-bottom: 25px;">
                         <div class="autocomplete-wrapper" style="margin-bottom: 12px; width:100%;">
                             <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.5px;">Pelanggan / Pemesan</label>
-                            <input type="text" class="wide" id="input-nama-${realIdx}" value="${escapeHTML(j.n)}" placeholder="Ketik nama pelanggan..." 
-                                oninput="filterPelanggan(this, ${realIdx}, 'penjualan')" 
-                                onfocus="filterPelanggan(this, ${realIdx}, 'penjualan')"
-                                onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-${realIdx}'); if(el) el.style.display='none'; }, 200)"
-                                style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-weight: 800; font-size: 15px; padding: 0 15px; height: 48px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
-                            <ul id="list-pelanggan-${realIdx}" class="autocomplete-list"></ul>
+                            <input type="text" class="wide" id="input-nama-penjualan-${realIdx}" value="${escapeHTML(j.n)}" placeholder="Ketik nama pelanggan..." 
+                            oninput="filterPelanggan(this, ${realIdx}, 'penjualan')" 
+                            onfocus="filterPelanggan(this, ${realIdx}, 'penjualan')"
+                            onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-penjualan-${realIdx}'); if(el) el.style.display='none'; }, 200)"
+                            style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-weight: 800; font-size: 15px; padding: 0 15px; height: 48px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                        <ul id="list-pelanggan-penjualan-${realIdx}" class="autocomplete-list"></ul>
                         </div>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
                             <div>
@@ -5257,7 +5269,6 @@ function mulaiSinkronisasiRealtime() {
                     </div>
 
                     <div style="background: #f8fafc; padding: 18px; border-radius: 12px; border: 1px solid #cbd5e1;">
-                        
                         <div style="display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13.5px; font-weight: 700; color: #475569;">
                             <span>Subtotal</span>
                             <span>${rp(j.subTotal || 0)}</span>
@@ -5293,9 +5304,7 @@ function mulaiSinkronisasiRealtime() {
                             <span style="font-weight: 900; ${j.sisaBayar > 0 ? 'color: var(--danger);' : 'color: #10b981;'}">${rp(j.sisaBayar || 0)}</span>
                         </div>
                     </div>
-
                     ${actionButton}
-
                 </div>
             </div>`;
         });
