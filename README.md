@@ -6,7 +6,6 @@
 ![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20PWA-orange)
 ![Performance](https://img.shields.io/badge/Performance-Optimized-success)
 ![Responsive](https://img.shields.io/badge/Responsive-Mobile--Friendly-blue)
-![License](https://img.shields.io/badge/License-MIT-purple)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES6-yellow)
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white)
 ![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white)
