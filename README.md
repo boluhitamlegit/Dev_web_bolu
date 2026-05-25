@@ -2,7 +2,21 @@
 
 ![Version](https://img.shields.io/badge/Version-27.0%20Beta-blue)
 ![Status](https://img.shields.io/badge/Status-Active_Development-success)
+![Maintenance](https://img.shields.io/badge/Maintained-Yes-success)
 ![Platform](https://img.shields.io/badge/Platform-Web%20%7C%20PWA-orange)
+![Performance](https://img.shields.io/badge/Performance-Optimized-success)
+![Responsive](https://img.shields.io/badge/Responsive-Mobile--Friendly-blue)
+![License](https://img.shields.io/badge/License-MIT-purple)
+![JavaScript](https://img.shields.io/badge/JavaScript-ES6-yellow)
+![HTML5](https://img.shields.io/badge/HTML5-E34F26?logo=html5&logoColor=white)
+![CSS3](https://img.shields.io/badge/CSS3-1572B6?logo=css3&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![TailwindCSS](https://img.shields.io/badge/TailwindCSS-06B6D4?logo=tailwindcss&logoColor=white)
+![Vue](https://img.shields.io/badge/Vue.js-4FC08D?logo=vuedotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![Offline Support](https://img.shields.io/badge/Offline-Supported-orange)
+![Installable](https://img.shields.io/badge/PWA-Installable-blueviolet)
+![Security](https://img.shields.io/badge/Security-Enhanced-success)
 
 Aplikasi Web Manajemen Operasional yang dirancang khusus untuk bisnis *bakery* (Bolu Sakinah). Sistem ini memfasilitasi manajemen pesanan, kalkulasi HPP (Harga Pokok Penjualan), pelacakan stok bahan baku, pencatatan buku kas, hingga pembuatan struk kasir/laporan PDF secara dinamis.
 
