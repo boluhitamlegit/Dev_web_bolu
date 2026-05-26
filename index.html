@@ -466,7 +466,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v27.0
+                    Sistem Bolu Sakinah • v28.5
                 </span>
             </div>
 
@@ -857,8 +857,27 @@
             <i class="fas fa-wallet" style="font-size: 65px; color: rgba(255,255,255,0.04); position: absolute; right: -5px; bottom: -15px; z-index: 1; transform: rotate(-10deg);"></i>
         </div>
 
-        <div id="tabel-penjualan-body" style="display: flex; flex-direction: column; gap: 20px;">
+        <div id="penjualan-aktif-wrapper" style="margin-bottom: 25px;">
             </div>
+
+        <div id="card-history-penjualan" style="margin-bottom: 25px; display: none;">
+
+            <div style="display: flex; align-items: center; margin: 35px 0 25px 0; cursor: pointer; transition: 0.2s;" onclick="toggleHistoryPenjualan()">
+                <div style="flex: 1; height: 3px; background: var(--primary); border-radius: 5px; opacity: 0.8;"></div>
+                
+                <div style="padding: 12px 25px; background: var(--primary); color: white; border-radius: 30px; font-weight: 800; font-size: 14px; display: flex; align-items: center; gap: 10px; box-shadow: 0 4px 12px rgba(25, 26, 35, 0.25); margin: 0 15px; border: 2px solid var(--primary);">
+                    <i class="fas fa-history"></i> Buka Riwayat Transaksi 
+                    <i class="fas fa-chevron-down" id="icon-toggle-history-penjualan" style="transition: transform 0.3s; margin-left: 5px;"></i>
+                </div>
+                
+                <div style="flex: 1; height: 3px; background: var(--primary); border-radius: 5px; opacity: 0.8;"></div>
+            </div>
+
+            <div id="area-history-penjualan" style="display: none; padding-top: 5px;">
+                <div id="tabel-penjualan-body" style="display: flex; flex-direction: column; gap: 15px;"></div>
+            </div>
+
+        </div>
 
         <button class="fab-tambah-pesanan" onclick="tambahPenjualan()" title="Buat Transaksi Baru">
             <i class="fas fa-plus"></i>
