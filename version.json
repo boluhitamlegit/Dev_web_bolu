@@ -2,9 +2,12 @@
   "versi": "V28.0",
   "tanggal": "Mei 2026",
   "fitur": [
-    "Sistem sekarang 100% Modular, super ringan dan anti lag.",
-    "Buku Kas dan Dashboard sudah dipisah untuk performa maksimal.",
-    "Perbaikan logika dropdown pelanggan (tidak bentrok lagi).",
-    "Peningkatan keamanan (Anti-Bruteforce PIN Kasir)."
-  ]
+    "PIN Owner & Pegawai menggunakan sistem hashing.",
+    "Form transaksi dan riwayat penjualan dipisahkan.",
+    "Riwayat transaksi dapat disembunyikan.",
+    "Sistem modular untuk performa lebih optimal.",
+    "Auto-Pricing berdasarkan kategori pelanggan.",
+    "Optimalisasi dropdown pelanggan.",
+    "Proteksi Anti-Bruteforce PIN Kasir."
+]
 }
