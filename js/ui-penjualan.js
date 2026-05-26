@@ -9,7 +9,7 @@
         penjualan.unshift(newSale);
         saveData();
         renderPenjualan();
-        scrollKeFormBaru('tabel-penjualan-body'); 
+        scrollKeFormBaru('penjualan-aktif-wrapper');
         showToast("Faktur baru dibuat!", "success");
     }
         function hapusPenjualan(idx) {
@@ -298,6 +298,7 @@
             ownerBeban.jual = grandTotalOmset;
             hitungOwner(true); 
         }
+        splitPenjualanView();
     }
     let _idxFakturAktif = null;
 
@@ -430,3 +431,93 @@
             hideLoading(); showToast('Struk Kasir Berhasil Dicetak!', 'success');
         }, 800);
     }
+
+window.addEventListener('scroll', () => {
+
+    if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 500) {
+        loadMorePenjualan();
+    }
+});
+
+window.isPenjualanDataHabis = false; 
+window.isFetching = false; 
+
+window.addEventListener('scroll', () => {
+    if (window.isFetching || window.isPenjualanDataHabis) return;
+    if (Math.ceil(window.innerHeight + window.scrollY) >= document.body.offsetHeight - 150) {
+        loadMorePenjualan();
+    }
+});
+
+async function loadMorePenjualan() {
+    if (window.isFetching || window.isPenjualanDataHabis) return; 
+    window.isFetching = true;
+    let loaderDiv = document.getElementById('scroll-loader-penjualan');
+    if (!loaderDiv) {
+        const tableContainer = document.querySelector('#tabel-penjualan-body').closest('.table-responsive') || document.querySelector('#tabel-penjualan-body').parentElement;
+        
+        loaderDiv = document.createElement('div');
+        loaderDiv.id = 'scroll-loader-penjualan';
+        loaderDiv.style.textAlign = 'center';
+        loaderDiv.style.padding = '15px';
+        loaderDiv.style.color = 'var(--text-muted)';
+        loaderDiv.style.fontSize = '13px';
+        tableContainer.parentNode.insertBefore(loaderDiv, tableContainer.nextSibling);
+    }
+    loaderDiv.innerHTML = '<i class="fas fa-circle-notch fa-spin" style="color: var(--secondary); margin-right: 8px;"></i> Menarik riwayat lama...';
+    loaderDiv.style.display = 'block';
+
+    try {
+        let nextData = await loadDataPaginated('penjualan', false);
+        
+        if (nextData && nextData.length > 0) {
+            penjualan = [...penjualan, ...nextData]; 
+            renderPenjualan(); 
+            loaderDiv.style.display = 'none'; 
+        } else {
+            window.isPenjualanDataHabis = true;
+            loaderDiv.style.display = 'none'; 
+        }
+    } catch (e) {
+        console.error("Gagal menarik data:", e);
+        loaderDiv.style.display = 'none';
+    }
+    setTimeout(() => {
+        window.isFetching = false;
+    }, 500);
+}
+
+function splitPenjualanView() {
+    const aktifWrapper = document.getElementById('penjualan-aktif-wrapper');
+    const historyBody = document.getElementById('tabel-penjualan-body');
+    const historyCard = document.getElementById('card-history-penjualan');
+
+    if (!aktifWrapper || !historyBody) return;
+    aktifWrapper.innerHTML = '';
+    if (historyBody.children.length === 0) {
+        historyCard.style.display = 'none';
+        return;
+    }
+    const firstForm = historyBody.firstElementChild;
+    if (firstForm) {
+        aktifWrapper.appendChild(firstForm);
+    }
+    if (historyBody.children.length > 0) {
+        historyCard.style.display = 'block';
+    } else {
+        historyCard.style.display = 'none';
+    }
+}
+
+function toggleHistoryPenjualan() {
+    const area = document.getElementById('area-history-penjualan');
+    const icon = document.getElementById('icon-toggle-history-penjualan');
+    
+    if (area.style.display === 'none') {
+        area.style.display = 'block';
+        icon.style.transform = 'rotate(180deg)';
+    } else {
+        area.style.display = 'none';
+        icon.style.transform = 'rotate(0deg)';
+    }
+}
