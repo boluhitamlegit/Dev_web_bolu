@@ -21,7 +21,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="js/firebase-config.js"></script>
     <script src="js/data-utils.js" defer></script>
-    <script src="js/auth.js" defer></script>
+    <script src="js/auth.min.js" defer></script>
     <script src="js/ui-pesanan.js" defer></script>
     <script src="js/ui-penjualan.js" defer></script>
     <script src="js/ui-produksi.js" defer></script>
@@ -79,26 +79,25 @@
     </div>
     <div id="mobile-overlay" class="mobile-overlay-menu" onclick="toggleMobileMenu()"></div>
 
-    <header class="header" id="main-header" style="display:none;">
-        <div class="brand" onclick="goHome()" style="cursor: pointer;" title="Kembali ke Beranda">
+    <header class="header" id="main-header" style="display:none; padding: 0 30px;">
+        <div class="brand" onclick="goHome()" style="cursor: pointer; z-index: 10;" title="Kembali ke Beranda">
             <i class="fas fa-cookie-bite"></i> <span>Bolu Sakinah</span>
         </div>
 
-        <div class="nav-menu hide-mobile" id="nav-menu-container">
-            <button class="nav-item active" onclick="bukaPage('page-home', this)"><i class="fas fa-home"></i> <span>Beranda</span></button>
-            <button class="nav-item" onclick="bukaPage('page-pesanan', this)"><i class="fas fa-clipboard-list"></i> <span>Pesanan</span></button>
-            <button class="nav-item" onclick="bukaPage('page-checklist', this)"><i class="fas fa-clipboard-check"></i> <span>Checklist Bahan</span></button>
-            <button class="nav-item" onclick="bukaPage('page-penjualan', this)"><i class="fas fa-cash-register"></i> <span>Penjualan</span></button>
-            
-            <div class="owner-menu" id="owner-menu">
-                <button class="nav-item" onclick="bukaPage('page-hpp', this)"><i class="fas fa-calculator"></i> <span>Stok & Produksi</span></button>
-                <button class="nav-item" onclick="bukaPage('page-dashboard', this)"><i class="fas fa-chart-pie"></i> <span>Dashboard</span></button>
-                <button class="nav-item" onclick="bukaPage('page-kas', this)"><i class="fas fa-wallet"></i> <span>Buku Kas</span></button>
-                <button class="nav-item" onclick="bukaPage('page-pengaturan', this)"><i class="fas fa-database"></i> <span>Database</span></button>
-            </div>
+        <div class="nav-menu hide-mobile" id="nav-menu-container" style="position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 15px; z-index: 5;">
+            <button class="nav-item active" onclick="bukaPage('page-home', this)">
+                <i class="fas fa-home"></i> <span>Beranda</span>
+            </button>
+            <button class="nav-item" onclick="bukaPage('page-penjualan', this)">
+                <i class="fas fa-cash-register"></i> <span>Kasir</span>
+            </button>
+            <button class="nav-item" onclick="bukaPage('page-pesanan', this)">
+                <i class="fas fa-clipboard-list"></i> <span>Pesanan</span>
+            </button>
+            <div class="owner-menu" id="owner-menu" style="display: none !important;"></div>
         </div>
 
-        <div class="header-right-actions" style="display: flex; align-items: center; gap: 12px;">
+        <div class="header-right-actions" style="display: flex; align-items: center; justify-content: flex-end; gap: 12px; z-index: 10; margin-left: auto;">
             <div id="sync-indicator" style="font-size: 22px; color: var(--success); display: flex; align-items: center; cursor: help;" title="Tersinkron ke Cloud">
                 <i class="fas fa-cloud"></i>
             </div>
@@ -106,7 +105,7 @@
                 <div style="background: var(--secondary); border-radius: 50%; width: 28px; height: 28px; min-width: 28px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border);">
                     <i class="fas fa-user" style="color: var(--primary); font-size: 13px;"></i>
                 </div>
-                <span id="display-user-name" style="font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px;">User</span>
+                <span id="display-user-name" style="font-size: 13.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">User</span>
                 <i class="fas fa-chevron-down" style="font-size: 11px; color: var(--text-muted); margin-left: 2px;"></i>
             </div>
         </div>
