@@ -466,7 +466,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v28.6
+                    Sistem Bolu Sakinah • v29.0
                 </span>
             </div>
 
@@ -522,46 +522,63 @@
     </div>
 
     <div id="page-hpp" class="page-container">
-        
-        <div class="card form-input-card">
+        <div class="card form-input-card" style="margin-bottom: 25px;">
             <div class="card-header" style="border-bottom: none; margin-bottom: 10px;">
-                <h2><i class="fas fa-shopping-cart"></i> Form Pembelian Bahan</h2>
-                <span style="font-size: 12px; color: var(--text-muted); font-weight: 600; display: inline-block; margin-top: 5px;">Input data produksi & pembelian harian.</span>
+                <h2><i class="fas fa-shopping-cart"></i> Form Pembelian Bahan (Restock)</h2>
+                <span style="font-size: 12px; color: var(--text-muted); font-weight: 600; display: inline-block; margin-top: 5px;">Input belanja bahan baku harian untuk menambah stok.</span>
             </div>
-            <div class="form-grid">
-                <div class="form-group"><label>Tanggal</label><input type="date" id="log-tanggal" style="font-weight: 800;" onchange="updateAutoNoAdonan()"></div>
-                
-                <div style="grid-column: 1 / -1; background: #f7fcf0; padding: 15px; border-radius: var(--radius-md); border: 1px dashed var(--border);">
-                    <label style="display:block; font-weight:800; margin-bottom:10px; font-size:12.5px; color:var(--primary); text-transform:uppercase;">Daftar Produk & Jumlah Produksi (Loyang)</label>
-                    
-                    <div id="hpp-bolu-container" style="display: flex; flex-direction: column; gap: 10px;">
-                        </div>
-                    
-                    <button class="btn" style="margin-top: 15px; width: 100%; border: 2px dashed var(--border); background: var(--surface); color: var(--primary);" onclick="tambahItemHpp()">
-                        <i class="fas fa-plus"></i> Tambah Varian Bolu
-                    </button>
-                </div>
-
-                <div class="form-group"><label>Nama Petugas </label><input type="text" id="log-petugas" readonly style="font-weight: 800; background: var(--accent); color: var(--primary);"></div>
+            <div class="form-grid" style="margin-bottom: 15px;">
+                <div class="form-group"><label>Tanggal</label><input type="date" id="restock-tanggal" style="font-weight: 800; background: #fff;"></div>
+                <div class="form-group"><label>Nama Petugas</label><input type="text" id="restock-petugas" readonly style="font-weight: 800; background: var(--accent); color: var(--primary);"></div>
             </div>
-            
-            <div style="margin-top: 25px;">
-                <button class="btn btn-success" style="width: 100%; font-size: 15px; height: 55px;" onclick="simpanLaporanPenggunaan(true)">
-                    <i class="fas fa-print"></i> Simpan Data & Cetak Laporan PDF
-                </button>
+            <div class="table-responsive" style="margin-bottom: 15px; max-height: 400px; overflow-y: auto; border: 2px solid var(--border);">
+                <table class="table" style="width: 100%; margin: 0;">
+                    <thead style="position: sticky; top: 0; z-index: 2;">
+                        <tr>
+                            <th style="width: 50%;">Nama Bahan</th>
+                            <th style="width: 50%;" class="text-right">Jumlah Belanja</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabel-beli-bahan-body">
+                    </tbody>
+                </table>
+            </div>
+            <button class="btn btn-success" style="width: 100%; height: 52px; font-size: 15px; font-weight: 900; border-radius: 12px; box-shadow: 0 4px 15px rgba(185, 255, 102, 0.3); border: none;" onclick="simpanPembelianBahan()">
+                <i class="fas fa-print"></i> Simpan Data & Print Laporan Struk
+            </button>
+        </div>
+        <div class="card" style="margin-bottom: 25px;">
+            <div class="card-header" style="border-bottom: 2px dashed var(--border); padding-bottom: 15px; margin-bottom: 15px;">
+                <h2 style="margin: 0; font-size: 18px; color: var(--primary);"><i class="fas fa-boxes"></i> Stok Gudang Bahan Baku</h2>
+            </div>
+            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
+                <table class="table" style="width: 100%;">
+                    <thead style="position: sticky; top: 0; z-index: 2;">
+                        <tr>
+                            <th>Nama Bahan</th>
+                            <th>Harga Satuan</th>
+                            <th class="text-right">Sisa Stok Tersedia</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabel-stok-bahan-body">
+                    </tbody>
+                </table>
             </div>
         </div>
-
         <div class="card">
             <div class="card-header" style="cursor: pointer; border-bottom: none; padding-bottom: 0;" onclick="toggleHistoryHPP()">
                 <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin: 0;">
                     <h2 style="margin: 0;"><i class="fas fa-file-signature"></i> Laporan Penggunaan Bahan</h2>
                     <i class="fas fa-chevron-down" id="icon-toggle-hpp" style="transition: transform 0.3s; font-size: 18px; color: var(--primary);"></i>
                 </div>
-                <span style="font-size: 11px; color: var(--primary); background: var(--secondary); padding: 4px 10px; border-radius: 30px; font-weight: 800; border: 1px solid var(--primary); display: inline-block; margin-top: 10px;"><i class="fas fa-sync-alt"></i> HPP Terintegrasi Otomatis</span>
             </div>
             
             <div id="area-history-hpp" style="display: none; margin-top: 20px; border-top: 2px dashed var(--border); padding-top: 20px;">
+                <div style="display: flex; justify-content: flex-end; margin-bottom: 15px;">
+                    <button class="btn btn-gold" style="height: 44px; font-size: 13.5px; border-radius: 8px; border: 2px solid var(--border);" onclick="cetakLaporanPenggunaanHarian()">
+                        <i class="fas fa-file-pdf" style="color: #ef4444; font-size: 16px;"></i> Download Laporan Harian
+                    </button>
+                </div>
                 <div class="table-responsive">
                     <table>
                         <thead>
@@ -578,42 +595,6 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="card-header" style="cursor: pointer; border-bottom: none; padding-bottom: 0;" onclick="toggleKalkulasiHPP()">
-                <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin: 0;">
-                    <div>
-                        <h2 style="margin: 0;"><i class="fas fa-boxes"></i> Kalkulasi Kebutuhan & HPP</h2>
-                        <span style="font-size: 11px; color: var(--text-muted); font-weight: 600; display: inline-block; margin-top: 5px;">Klik untuk melihat rincian bahan baku.</span>
-                    </div>
-                    <i class="fas fa-chevron-down" id="icon-toggle-kalkulasi" style="transition: transform 0.3s; font-size: 18px; color: var(--primary);"></i>
-                </div>
-            </div>
-            
-            <div id="area-kalkulasi-detail" style="display: none; margin-top: 20px; border-top: 2px dashed var(--border); padding-top: 20px;">
-                <div class="table-responsive">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Nama Bahan</th>
-                                <th class="text-right">Harga Satuan</th>
-                                <th class="text-right">Butuh/Adonan</th>
-                                <th class="text-right">Tersedia</th>
-                                <th class="text-right">Sisa</th>
-                                <th class="text-right">Jml Butuh</th>
-                                <th class="text-right">Jml Belanja</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tabel-bahan-body"></tbody> 
-                    </table>
-                </div>
-            </div>
-
-            <div style="margin-top: 20px; padding-top: 15px; border-top: 2px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-weight: 800; font-size: 14px; text-transform: uppercase;">Total Belanja:</span>
-                <span id="tot-pembelanjaan-ringkasan" style="font-size: 20px; color: var(--primary); font-weight: 800; background: var(--secondary); padding: 4px 12px; border-radius: 8px; border: 2px solid var(--primary); box-shadow: 3px 3px 0 var(--primary);">Rp 0</span>
             </div>
         </div>
     </div>
@@ -804,9 +785,14 @@
                 <div style="width: 100%; display: flex; flex-direction: column; gap: 15px;">
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                         <h2 style="margin: 0; font-size: 22px;"><i class="fas fa-cash-register"></i> Kasir Penjualan</h2>
-                        <button class="btn btn-success" style="height: 42px; font-size: 13.5px; box-shadow: 2px 2px 0 var(--primary);" onclick="syncPenjualanToKas()">
+                        <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
+                        <button class="btn btn-danger" style="height: 42px; font-size: 13.5px; box-shadow: 2px 2px 0 var(--danger); padding: 0 15px;" onclick="resetSemuaStok()">
+                            <i class="fas fa-power-off"></i> Reset Stok
+                        </button>
+                        <button class="btn btn-success" style="height: 42px; font-size: 13.5px; box-shadow: 2px 2px 0 var(--primary); padding: 0 15px;" onclick="syncPenjualanToKas()">
                             <i class="fas fa-exchange-alt"></i> Pindahkan Omset
                         </button>
+                    </div>
                     </div>
                     
                     <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 5px;">
