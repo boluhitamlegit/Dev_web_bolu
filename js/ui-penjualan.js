@@ -556,10 +556,10 @@ window.addEventListener('scroll', () => {
 async function loadMorePenjualan() {
     if (window.isFetching || window.isPenjualanDataHabis) return; 
     window.isFetching = true;
+
     let loaderDiv = document.getElementById('scroll-loader-penjualan');
     if (!loaderDiv) {
         const tableContainer = document.querySelector('#tabel-penjualan-body').closest('.table-responsive') || document.querySelector('#tabel-penjualan-body').parentElement;
-        
         loaderDiv = document.createElement('div');
         loaderDiv.id = 'scroll-loader-penjualan';
         loaderDiv.style.textAlign = 'center';
@@ -570,7 +570,13 @@ async function loadMorePenjualan() {
     }
     loaderDiv.innerHTML = '<i class="fas fa-circle-notch fa-spin" style="color: var(--secondary); margin-right: 8px;"></i> Menarik riwayat lama...';
     loaderDiv.style.display = 'block';
-
+    if (typeof loadDataPaginated !== 'function') {
+        console.warn("Fungsi penarik data riwayat belum tersedia. Menghentikan scroll dengan aman.");
+        window.isPenjualanDataHabis = true;
+        window.isFetching = false;
+        loaderDiv.style.display = 'none';
+        return; 
+    }
     try {
         let nextData = await loadDataPaginated('penjualan', false);
         
@@ -586,6 +592,7 @@ async function loadMorePenjualan() {
         console.error("Gagal menarik data:", e);
         loaderDiv.style.display = 'none';
     }
+    
     setTimeout(() => {
         window.isFetching = false;
     }, 500);
