@@ -36,7 +36,8 @@ function initTabelHPP() {
     function calcHPP() { return true; } function updateHPPFromLaporan() { return true; }
 
     async function simpanPembelianBahan() {
-        let tgl = document.getElementById('restock-tanggal').value;
+        let tglEl = document.getElementById('restock-tanggal');
+        let tgl = tglEl ? tglEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
         let petugas = document.getElementById('restock-petugas').value || "Admin";
 
         let adaPembelian = false; let keranjangBeli = []; let totalBelanja = 0;
@@ -59,8 +60,22 @@ function initTabelHPP() {
         });
 
         if (!adaPembelian) return showToast("Isi minimal 1 bahan baku yang dibeli.", "warning");
+        let itemsMasuk = keranjangBeli.map(k => ({
+            prod: `${k.nama} (${k.unit})`,
+            qty: k.qty
+        }));
+        laporanPenggunaan.push({
+            id: "lap_" + Date.now(),
+            no: "IN-" + Date.now().toString().slice(-6),
+            tgl: tgl,
+            prod: "RESTOCK BAHAN", 
+            qty: keranjangBeli.length,
+            petugas: petugas,
+            items: itemsMasuk
+        });
 
-        saveData(); initTabelHPP(); 
+        saveData(); initTabelHPP(); renderLaporanPenggunaan();
+
         let ready = await initPdfModules();
         if (!ready) return;
 
@@ -104,33 +119,120 @@ function initTabelHPP() {
     function renderLaporanPenggunaan() {
         let tbody = document.getElementById('tabel-laporan-penggunaan');
         if(!tbody) return;
+        
         let filterDateEl = document.getElementById('restock-tanggal');
         let filterDate = filterDateEl && filterDateEl.value ? filterDateEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
+        
         let dataHarian = laporanPenggunaan.filter(l => l.tgl === filterDate);
         
         if(dataHarian.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada penggunaan bahan di tanggal ini.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada pergerakan bahan di tanggal ini.</td></tr>`;
             return;
         }
         
         let htmlContent = ''; 
+        let rekapMasuk = {};
+        let rekapKeluar = {};
+
         let reversedLaporan = [...dataHarian].reverse();
+        
         reversedLaporan.forEach((l) => {
             let realIdx = laporanPenggunaan.findIndex(orig => orig.id === l.id); 
-            htmlContent += `<tr>
-                <td data-label="No. Adonan" style="font-weight:800;">${escapeHTML(l.no)}</td>
+            
+            let isRestock = l.prod === "RESTOCK BAHAN";
+            let rowColor = isRestock ? 'background-color: rgba(34, 197, 94, 0.05);' : '';
+            let icon = isRestock ? '<i class="fas fa-arrow-down" style="color:#22c55e;" title="Bahan Masuk"></i>' : '<i class="fas fa-arrow-up" style="color:#ef4444;" title="Bahan Keluar"></i>';
+            let qtyText = isRestock ? `<b>${l.qty}</b> Jenis` : `<b>${l.qty}</b> Lyg`;
+            let detailItemsHtml = '';
+            if (l.items && l.items.length > 0) {
+                detailItemsHtml = `<div style="margin-top: 8px; font-size: 11.5px; color: var(--text-muted); display: flex; flex-direction: column; gap: 5px; width: 100%;">`;
+                l.items.forEach(it => {
+                    let displayQty = Number.isInteger(it.qty) ? it.qty : parseFloat(it.qty).toFixed(2);
+                    detailItemsHtml += `
+                    <div style="display: flex; justify-content: flex-end; gap: 8px; width: 100%;">
+                        <span style="text-align: right;">${it.prod}</span> 
+                        <b style="white-space: nowrap;">${displayQty}</b>
+                    </div>`;
+
+                    if (isRestock) {
+                        if (!rekapMasuk[it.prod]) rekapMasuk[it.prod] = 0;
+                        rekapMasuk[it.prod] += parseFloat(it.qty) || 0;
+                    } else {
+                        if (!rekapKeluar[it.prod]) rekapKeluar[it.prod] = 0;
+                        rekapKeluar[it.prod] += parseFloat(it.qty) || 0;
+                    }
+                });
+                detailItemsHtml += `</div>`;
+            }
+
+            let judulKeterangan = isRestock ? `<b>RESTOCK BAHAN</b>` : `<b>${escapeHTML(l.prod)}</b>`;
+
+            htmlContent += `<tr style="${rowColor}">
+                <td data-label="No. Data" style="font-weight:800;">${icon} ${escapeHTML(l.no)}</td>
                 <td data-label="Tanggal">${escapeHTML(l.tgl)}</td>
-                <td data-label="Nama Produk">${escapeHTML(l.prod)}</td>
-                <td data-label="Qty (loyang)" class="text-right"><b>${escapeHTML(l.qty)}</b> loyang</td>
-                <td data-label="Nama Petugas">${escapeHTML(l.petugas)}</td>
-                <td data-label="Aksi" class="text-center">
-                    <button class="btn-danger" onclick="hapusLaporanPenggunaan(${realIdx})" title="Hapus Data"><i class="fas fa-trash"></i></button>
+                <td data-label="Keterangan & Rincian">
+                    <div style="display: flex; flex-direction: column; align-items: flex-end; width: 100%;">
+                        <div style="color: ${isRestock ? 'var(--success)' : 'var(--primary)'}; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid ${isRestock ? 'var(--success)' : 'var(--primary)'}; padding-bottom: 4px; margin-bottom: 2px;">
+                            ${judulKeterangan}
+                        </div>
+                        ${detailItemsHtml}
+                    </div>
+                </td>
+                <td data-label="Jumlah" class="text-right">${qtyText}</td>
+                <td data-label="Petugas">${escapeHTML(l.petugas)}</td>
+                <td style="display: block; text-align: center; border-top: 1px dashed #cbd5e1; padding: 12px!important; position: static!important; width: 100%;">
+                    <button type="button" onclick="hapusLaporanPenggunaan(${realIdx})" style="background: #fee2e2; border: 1px solid #fca5a5; color: #ef4444; padding: 8px 15px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: 0.2s; font-size: 13px; font-weight: 800; width: auto;" title="Hapus Riwayat">
+                        <i class="fas fa-trash-alt"></i> Hapus Data Laporan
+                    </button>
                 </td>
             </tr>`;
         });
+        let totalMasukHtml = Object.keys(rekapMasuk).length > 0 ? Object.keys(rekapMasuk).map(k => `
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1px dashed #e2e8f0; padding: 6px 0; font-size: 11px; line-height: 1.4;">
+                <span style="flex: 1; text-align: left;">${k}</span>
+                <b style="white-space: nowrap; text-align: right;">${Number.isInteger(rekapMasuk[k]) ? rekapMasuk[k] : rekapMasuk[k].toFixed(2)}</b>
+            </div>`).join('') : '<div style="color:#a1a1aa; font-style: italic; margin-top:10px; font-size: 11px; text-align: center;">Tidak ada bahan masuk</div>';
+        
+        let totalKeluarHtml = Object.keys(rekapKeluar).length > 0 ? Object.keys(rekapKeluar).map(k => `
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1px dashed #e2e8f0; padding: 6px 0; font-size: 11px; line-height: 1.4;">
+                <span style="flex: 1; text-align: left;">${k}</span>
+                <b style="white-space: nowrap; text-align: right;">${Number.isInteger(rekapKeluar[k]) ? rekapKeluar[k] : rekapKeluar[k].toFixed(2)}</b>
+            </div>`).join('') : '<div style="color:#a1a1aa; font-style: italic; margin-top:10px; font-size: 11px; text-align: center;">Tidak ada bahan keluar</div>';
+
+        htmlContent += `
+        <tr style="background: transparent; border: none;">
+            <td colspan="6" style="padding: 25px 0 0 0;">
+                <div style="background: #f8fafc; border-radius: 16px; border: 2px solid var(--primary); padding: 25px 15px; box-shadow: 4px 4px 0 var(--primary);">
+                    <div style="text-align: center; margin-bottom: 25px;">
+                        <h4 style="margin: 0 0 12px 0; color: var(--primary); font-size: 16px; text-transform: uppercase; letter-spacing: 1px; font-weight: 900;">
+                            <i class="fas fa-chart-pie" style="color: var(--secondary);"></i> Ringkasan Bahan
+                        </h4>
+                        <span style="font-size: 12px; color: #fff; font-weight: 800; background: var(--primary); padding: 6px 18px; border-radius: 20px; letter-spacing: 1px;">
+                            TANGGAL: ${filterDate}
+                        </span>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
+                        <div style="flex: 1; min-width: 0; background: #fff; padding: 12px 10px; border-radius: 12px; border: 2px solid #22c55e; box-shadow: 2px 2px 0 #22c55e;">
+                            <strong style="color: #22c55e; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; font-size: 11.5px; border-bottom: 2px solid #22c55e; padding-bottom: 8px; text-transform: uppercase;">
+                                <i class="fas fa-arrow-down"></i> <span>Masuk</span>
+                            </strong>
+                            <div style="color: var(--primary);">${totalMasukHtml}</div>
+                        </div>
+
+                        <div style="flex: 1; min-width: 0; background: #fff; padding: 12px 10px; border-radius: 12px; border: 2px solid #ef4444; box-shadow: 2px 2px 0 #ef4444;">
+                            <strong style="color: #ef4444; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; font-size: 11.5px; border-bottom: 2px solid #ef4444; padding-bottom: 8px; text-transform: uppercase;">
+                                <span>Keluar</span> <i class="fas fa-arrow-up"></i> 
+                            </strong>
+                            <div style="color: var(--primary);">${totalKeluarHtml}</div>
+                        </div>
+                    </div>
+                </div>
+            </td>
+        </tr>`;
+
         tbody.innerHTML = htmlContent; 
     }
-
     function hapusLaporanPenggunaan(idx) {
         confirmDelete("Hapus baris laporan penggunaan ini?", () => {
             laporanPenggunaan.splice(idx, 1);
@@ -140,26 +242,80 @@ function initTabelHPP() {
 
     async function cetakLaporanPenggunaanHarian() {
         let filterDateEl = document.getElementById('restock-tanggal');
-        let tgl = filterDateEl && filterDateEl.value ? filterDateEl.value : getTanggalLokal().slice(0,10);
+        let tgl = filterDateEl && filterDateEl.value ? filterDateEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
         
         let dataHarian = laporanPenggunaan.filter(l => l.tgl === tgl);
-        if(dataHarian.length === 0) return showToast("Tidak ada penggunaan bahan tercatat di tanggal ini.", "error");
+        if(dataHarian.length === 0) return showToast("Tidak ada pergerakan bahan tercatat di tanggal ini.", "error");
 
+        let rekapMasuk = {}; let rekapKeluar = {};
+        let pdfLines = [];
+        const formatNum = (num) => Number.isInteger(num) ? num.toString() : parseFloat(num).toFixed(2);
+
+        pdfLines.push({ t: "[ BAHAN MASUK / RESTOCK ]", align: 'center', bold: true });
+        let adaMasuk = false;
+        dataHarian.forEach(lap => {
+            if (lap.prod === "RESTOCK BAHAN") {
+                adaMasuk = true;
+                pdfLines.push({ t: `ID: ${lap.no} (${lap.petugas})`, bold: true });
+                if (lap.items) {
+                    lap.items.forEach(it => {
+                        pdfLines.push({ t: `- ${it.prod}`, val: `+ ${formatNum(it.qty)}` });
+                        if (!rekapMasuk[it.prod]) rekapMasuk[it.prod] = 0;
+                        rekapMasuk[it.prod] += parseFloat(it.qty) || 0;
+                    });
+                }
+            }
+        });
+        if (!adaMasuk) pdfLines.push({ t: "- Tidak ada data masuk", italic: true });
+
+        pdfLines.push({ t: "----------------------------------------", align: 'center' });
+        
+        pdfLines.push({ t: "[ BAHAN KELUAR / PRODUKSI ]", align: 'center', bold: true });
+        let adaKeluar = false;
+        dataHarian.forEach(lap => {
+            if (lap.prod !== "RESTOCK BAHAN") {
+                adaKeluar = true;
+                pdfLines.push({ t: `${lap.no} - ${lap.prod} (${lap.qty} Lyg)`, bold: true });
+                if (lap.items) {
+                    lap.items.forEach(it => {
+                        pdfLines.push({ t: `  * ${it.prod}`, val: `- ${formatNum(it.qty)}` });
+                        if (!rekapKeluar[it.prod]) rekapKeluar[it.prod] = 0;
+                        rekapKeluar[it.prod] += parseFloat(it.qty) || 0;
+                    });
+                }
+            }
+        });
+        if (!adaKeluar) pdfLines.push({ t: "- Tidak ada data keluar", italic: true });
+
+        pdfLines.push({ t: "=======================", align: 'center' });
+        pdfLines.push({ t: "GRAND TOTAL HARIAN", align: 'center', bold: true });
+        pdfLines.push({ t: "=======================", align: 'center' });
+
+        pdfLines.push({ t: "TOTAL BAHAN MASUK:", bold: true });
+        let arrMasuk = Object.keys(rekapMasuk);
+        if (arrMasuk.length === 0) pdfLines.push({ t: "- Kosong", italic: true });
+        arrMasuk.forEach(k => pdfLines.push({ t: `+ ${k}`, val: formatNum(rekapMasuk[k]) }));
+
+        pdfLines.push({ t: "----------------------------------------", align: 'center' });
+        
+        pdfLines.push({ t: "TOTAL BAHAN KELUAR:", bold: true });
+        let arrKeluar = Object.keys(rekapKeluar);
+        if (arrKeluar.length === 0) pdfLines.push({ t: "- Kosong", italic: true });
+        arrKeluar.forEach(k => pdfLines.push({ t: `- ${k}`, val: formatNum(rekapKeluar[k]) }));
         let ready = await initPdfModules();
         if (!ready) return;
 
-        showLoading('Mencetak Laporan...');
+        showLoading('Menyusun PDF Logistik...');
         setTimeout(() => {
             const { jsPDF } = window.jspdf;
-            let totalHeight = 55 + (dataHarian.length * 15);
+            let totalHeight = 45 + (pdfLines.length * 4.5);
             if (totalHeight < 90) totalHeight = 90;
 
             const doc = new jsPDF('p', 'mm', [58, totalHeight]);
-            
             doc.setFontSize(11); doc.setFont("helvetica", "bold"); 
-            doc.text("LAPORAN PENGGUNAAN", 29, 10, {align: 'center'});
+            doc.text("LOGISTIK & BAHAN BAKU", 29, 10, {align: 'center'});
             doc.setFontSize(9); doc.setFont("helvetica", "normal"); 
-            doc.text("Bahan Baku", 29, 14, {align: 'center'});
+            doc.text("Bolu Sakinah", 29, 14, {align: 'center'});
             
             doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1], 0); doc.line(3, 18, 55, 18);
 
@@ -170,31 +326,34 @@ function initTabelHPP() {
             doc.line(3, 30, 55, 30);
             
             let currentY = 35;
-            
-            dataHarian.forEach((lap, i) => {
-                doc.setFont("helvetica", "bold");
-                let nm = lap.prod; if(nm.length > 20) nm = nm.substring(0,20)+'...';
-                doc.text(`${i+1}. ${nm}`, 3, currentY); currentY += 4.5;
-                
-                doc.setFont("helvetica", "normal");
-                doc.text(`No: ${lap.no}`, 5, currentY);
-                doc.text(`${lap.qty} Lyg`, 55, currentY, {align: 'right'});
-                currentY += 4.5;
-                
-                doc.setFontSize(7.5);
-                doc.text(`(Petugas: ${lap.petugas})`, 5, currentY);
+            pdfLines.forEach(line => {
                 doc.setFontSize(8.5);
-                currentY += 6;
+                if (line.bold) doc.setFont("helvetica", "bold");
+                else if (line.italic) doc.setFont("helvetica", "italic");
+                else doc.setFont("helvetica", "normal");
+
+                if (line.align === 'center') {
+                    doc.text(line.t, 29, currentY, {align: 'center'});
+                } else {
+                    let textLeft = line.t;
+                    if(textLeft.length > 22) textLeft = textLeft.substring(0,22)+'.';
+                    doc.text(textLeft, 3, currentY);
+                    if (line.val) {
+                        doc.text(line.val, 55, currentY, {align: 'right'});
+                    }
+                }
+                currentY += 4.5;
             });
             
+            currentY += 2;
             doc.setLineWidth(0.2); doc.setLineDashPattern([], 0); doc.line(3, currentY, 55, currentY); currentY += 5;
             
             doc.setFontSize(8); doc.setFont("helvetica", "italic");
-            doc.text("Bolu Sakinah - Internal System", 29, currentY, {align: 'center'});
+            doc.text("Sistem Audit - Bolu Sakinah", 29, currentY, {align: 'center'});
             
-            doc.save(`Penggunaan_${tgl}.pdf`); 
-            hideLoading(); showToast('Laporan Penggunaan Berhasil Diunduh!', 'success');
-        }, 800);
+            doc.save(`AuditBahan_${tgl}.pdf`); 
+            hideLoading(); showToast('Laporan Audit Harian Selesai Diunduh!', 'success');
+        }, 1000);
     }
     function updateAutoNoAdonan() {
         let tglChk = document.getElementById('chk-tanggal') ? document.getElementById('chk-tanggal').value : null;
@@ -289,8 +448,11 @@ function initTabelHPP() {
         if (!currentChecklistData) return showToast("Tidak ada data!", "error");
         let checkboxes = document.querySelectorAll('#preview-checklist-content input[type="checkbox"]');
         
+        let bahanDigunakan = []; 
+
         currentChecklistData.items.forEach((item, index) => {
             if(checkboxes[index]) item.checked = checkboxes[index].checked; 
+            
             let bObj = bahanBaku.find(x => x.nama === item.nama);
             if (bObj) {
                 let nilaiButuh = parseFloat(item.rawButuh || item.butuh) || 0;
@@ -303,6 +465,10 @@ function initTabelHPP() {
                 }
                 
                 bObj.stok = (bObj.stok || 0) - nilaiButuh;
+                bahanDigunakan.push({
+                    prod: `${bObj.nama} (${unitGudang})`,
+                    qty: nilaiButuh
+                });
             }
         });
 
@@ -311,19 +477,21 @@ function initTabelHPP() {
             id: "lap_" + Date.now(),
             no: currentChecklistData.no, 
             tgl: currentChecklistData.tgl,
-            items: [{ prod: currentChecklistData.prod, qty: currentChecklistData.qty }],
             prod: currentChecklistData.prod,
             qty: currentChecklistData.qty,
-            petugas: currentChecklistData.petugas
+            petugas: currentChecklistData.petugas,
+            items: bahanDigunakan.length > 0 ? bahanDigunakan : [{ prod: currentChecklistData.prod, qty: currentChecklistData.qty }]
         });
 
         saveData();
         renderChecklistHistory();
         renderLaporanPenggunaan(); 
         cetakChecklistStrukPDF(checklistHistory.length - 1, 'download');
+        
         if (typeof selesaiProduksiTambahStok === 'function') {
             selesaiProduksiTambahStok(currentChecklistData.prod, currentChecklistData.qty);
         }
+
         document.getElementById('chk-produk').value = '';
         document.getElementById('chk-qty').value = '';
         document.getElementById('preview-checklist-card').style.display = 'none';
