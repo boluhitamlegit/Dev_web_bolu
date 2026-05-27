@@ -1,13 +1,7 @@
 {
-  "versi": "V28.5",
+  "versi": "V28.6",
   "tanggal": "Mei 2026",
   "fitur": [
-    "PIN Owner & Pegawai menggunakan sistem hashing.",
-    "Form transaksi dan riwayat penjualan dipisahkan.",
-    "Riwayat transaksi dapat disembunyikan.",
-    "Sistem modular untuk performa lebih optimal.",
-    "Auto-Pricing berdasarkan kategori pelanggan.",
-    "Optimalisasi dropdown pelanggan.",
-    "Proteksi Anti-Bruteforce PIN Kasir."
+    "Update terbaru."
 ]
 }
