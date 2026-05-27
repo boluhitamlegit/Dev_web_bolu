@@ -139,8 +139,6 @@ setInterval(() => {
             let totalPcsJual = item.qtyJual * getPcsMultiplier(item.unitJual || "Pak");
             let totalPcsRetur = item.qtyRetur * getPcsMultiplier(item.unitRetur || "Pcs");
             let totalPcsBersih = totalPcsJual - totalPcsRetur;
-            
-            // LOGIKA STOK CERDAS (SMART DIFF)
             if (item._recordedProd && item._recordedProd !== item.prodNama) {
                 let oldObj = produkBolu.find(x => x.nama === item._recordedProd);
                 if (oldObj) oldObj.stokPcs = (oldObj.stokPcs || 0) + (item._recordedPcs || 0);
@@ -542,61 +540,73 @@ window.addEventListener('scroll', () => {
         loadMorePenjualan();
     }
 });
+    window.isPenjualanDataHabis = false; 
+    window.isFetching = false; 
 
-window.isPenjualanDataHabis = false; 
-window.isFetching = false; 
-
-window.addEventListener('scroll', () => {
-    if (window.isFetching || window.isPenjualanDataHabis) return;
-    if (Math.ceil(window.innerHeight + window.scrollY) >= document.body.offsetHeight - 150) {
-        loadMorePenjualan();
-    }
-});
-
-async function loadMorePenjualan() {
-    if (window.isFetching || window.isPenjualanDataHabis) return; 
-    window.isFetching = true;
-
-    let loaderDiv = document.getElementById('scroll-loader-penjualan');
-    if (!loaderDiv) {
-        const tableContainer = document.querySelector('#tabel-penjualan-body').closest('.table-responsive') || document.querySelector('#tabel-penjualan-body').parentElement;
-        loaderDiv = document.createElement('div');
-        loaderDiv.id = 'scroll-loader-penjualan';
-        loaderDiv.style.textAlign = 'center';
-        loaderDiv.style.padding = '15px';
-        loaderDiv.style.color = 'var(--text-muted)';
-        loaderDiv.style.fontSize = '13px';
-        tableContainer.parentNode.insertBefore(loaderDiv, tableContainer.nextSibling);
-    }
-    loaderDiv.innerHTML = '<i class="fas fa-circle-notch fa-spin" style="color: var(--secondary); margin-right: 8px;"></i> Menarik riwayat lama...';
-    loaderDiv.style.display = 'block';
-    if (typeof loadDataPaginated !== 'function') {
-        console.warn("Fungsi penarik data riwayat belum tersedia. Menghentikan scroll dengan aman.");
-        window.isPenjualanDataHabis = true;
-        window.isFetching = false;
-        loaderDiv.style.display = 'none';
-        return; 
-    }
-    try {
-        let nextData = await loadDataPaginated('penjualan', false);
-        
-        if (nextData && nextData.length > 0) {
-            penjualan = [...penjualan, ...nextData]; 
-            renderPenjualan(); 
-            loaderDiv.style.display = 'none'; 
-        } else {
-            window.isPenjualanDataHabis = true;
-            loaderDiv.style.display = 'none'; 
+    window.addEventListener('scroll', () => {
+        if (window.isFetching || window.isPenjualanDataHabis) return;
+        let pagePenjualan = document.getElementById('page-penjualan');
+        if (pagePenjualan && pagePenjualan.classList.contains('active')) {
+            if (Math.ceil(window.innerHeight + window.scrollY) >= document.body.offsetHeight - 250) {
+                loadMorePenjualan();
+            }
         }
-    } catch (e) {
-        console.error("Gagal menarik data:", e);
-        loaderDiv.style.display = 'none';
+    });
+
+    async function loadMorePenjualan() {
+        if (window.isFetching || window.isPenjualanDataHabis) return; 
+        window.isFetching = true;
+
+        let loaderDiv = document.getElementById('scroll-loader-penjualan');
+        if (!loaderDiv) {
+            const tbody = document.getElementById('tabel-penjualan-body');
+            if(!tbody) { window.isFetching = false; return; }
+            
+            const tableContainer = tbody.closest('.table-responsive') || tbody.parentElement;
+            loaderDiv = document.createElement('div');
+            loaderDiv.id = 'scroll-loader-penjualan';
+            loaderDiv.style.textAlign = 'center';
+            loaderDiv.style.padding = '15px';
+            loaderDiv.style.color = 'var(--text-muted)';
+            loaderDiv.style.fontSize = '13px';
+            tableContainer.parentNode.insertBefore(loaderDiv, tableContainer.nextSibling);
+        }
+        loaderDiv.innerHTML = '<i class="fas fa-circle-notch fa-spin" style="color: var(--secondary); margin-right: 8px;"></i> Menarik riwayat lama...';
+        loaderDiv.style.display = 'block';
+
+        if (typeof loadDataPaginated !== 'function') {
+            window.isPenjualanDataHabis = true;
+            window.isFetching = false;
+            loaderDiv.style.display = 'none';
+            return; 
+        }
+
+        try {
+            let nextData = await loadDataPaginated('penjualan', false);
+            
+            if (nextData && nextData.length > 0) {
+                let uniqueData = nextData.filter(nd => !penjualan.some(p => p.id === nd.id));
+                
+                if (uniqueData.length > 0) {
+                    penjualan = [...penjualan, ...uniqueData]; 
+                    renderPenjualan(); 
+                } else {
+                    window.isPenjualanDataHabis = true; 
+                }
+                loaderDiv.style.display = 'none'; 
+            } else {
+                window.isPenjualanDataHabis = true;
+                loaderDiv.style.display = 'none'; 
+            }
+        } catch (e) {
+            console.error("Gagal menarik data:", e);
+            loaderDiv.style.display = 'none';
+        }
+        
+        setTimeout(() => {
+            window.isFetching = false;
+        }, 500);
     }
-    
-    setTimeout(() => {
-        window.isFetching = false;
-    }, 500);
-}
 
 function splitPenjualanView() {
     const aktifWrapper = document.getElementById('penjualan-aktif-wrapper');
