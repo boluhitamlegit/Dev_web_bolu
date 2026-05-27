@@ -1,11 +1,11 @@
 {
-  "versi": "V29.0",
-  "tanggal": "27 Mei 2026",
+  "versi": "V29.1",
+  "tanggal": "28 Mei 2026",
   "fitur": [
-    "Sistem supply chain terintegrasi.",
-    "Manajemen pembelian dan stok bahan baku.",
-    "Checklist produksi terhubung ke operasional.",
-    "Pemotongan stok bahan otomatis saat produksi.",
-    "Sinkronisasi stok bolu jadi ke etalase kasir."
+    "Cetak laporan kini mendukung thermal 58mm.",
+    "Perbaikan sinkronisasi tanggal dan riwayat stok.",
+    "Perbaikan error load data saat scroll kasir.",
+    "Perbaikan Reference Error pada app.js.",
+    "Peningkatan stabilitas pemuatan data."
 ]
 }
