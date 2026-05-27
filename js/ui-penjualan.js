@@ -137,16 +137,24 @@
                 let statusWatermark = `<div style="position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-25deg); font-size: 55px; font-weight: 900; color: ${watermarkColor}; pointer-events: none; z-index: 0; white-space: nowrap; border: 8px solid ${watermarkColor}; padding: 15px 30px; border-radius: 20px; letter-spacing: 6px; text-transform: uppercase;">${statusText.split(' ')[0]}</div>`;
 
                 let actionButton = '';
+                let btnPrint = `
+                    <button class="btn btn-primary" style="flex: 1; height: 50px; font-size: 14.5px; border-radius: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3); background: #0ea5e9; border: none; color: white; letter-spacing: 0.5px;" onclick="cetakStrukPenjualan(${realIdx})">
+                        <i class="fas fa-print"></i> Cetak Struk
+                    </button>`;
+
                 if (isLunas) {
                     actionButton = `
-                    <button class="btn btn-primary" style="width: 100%; margin-top: 15px; height: 50px; font-size: 15px; border-radius: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(14, 165, 233, 0.3); background: #0ea5e9; border: none; color: white; letter-spacing: 0.5px;" onclick="cetakStrukPenjualan(${realIdx})">
-                        <i class="fas fa-print"></i> Cetak Struk Kasir
-                    </button>`;
+                    <div style="display: flex; margin-top: 15px;">
+                        ${btnPrint}
+                    </div>`;
                 } else {
                     actionButton = `
-                    <button class="btn btn-success" style="width: 100%; margin-top: 15px; height: 50px; font-size: 15px; border-radius: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(185, 255, 102, 0.3); border: none; letter-spacing: 0.5px;" onclick="terimaPembayaranPenjualan(${realIdx})">
-                        <i class="fas fa-hand-holding-usd"></i> Terima Pembayaran
-                    </button>`;
+                    <div style="display: flex; gap: 10px; margin-top: 15px;">
+                        <button class="btn btn-success" style="flex: 1; height: 50px; font-size: 14px; border-radius: 12px; font-weight: 900; box-shadow: 0 4px 15px rgba(34, 197, 94, 0.2); border: none; letter-spacing: 0.5px; background: #22c55e; color: white;" onclick="terimaPembayaranPenjualan(${realIdx})">
+                            <i class="fas fa-hand-holding-usd"></i> Terima Bayaran
+                        </button>
+                        ${btnPrint}
+                    </div>`;
                 }
                 let innerItemsHtml = '';
                 j.items.forEach((item, itemIdx) => {
