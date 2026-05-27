@@ -1,7 +1,11 @@
 {
-  "versi": "V28.6",
-  "tanggal": "Mei 2026",
+  "versi": "V29.0",
+  "tanggal": "27 Mei 2026",
   "fitur": [
-    "Update terbaru."
+    "Sistem supply chain terintegrasi.",
+    "Manajemen pembelian dan stok bahan baku.",
+    "Checklist produksi terhubung ke operasional.",
+    "Pemotongan stok bahan otomatis saat produksi.",
+    "Sinkronisasi stok bolu jadi ke etalase kasir."
 ]
 }
