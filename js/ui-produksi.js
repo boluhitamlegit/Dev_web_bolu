@@ -104,15 +104,19 @@ function initTabelHPP() {
     function renderLaporanPenggunaan() {
         let tbody = document.getElementById('tabel-laporan-penggunaan');
         if(!tbody) return;
+        let filterDateEl = document.getElementById('restock-tanggal');
+        let filterDate = filterDateEl && filterDateEl.value ? filterDateEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
+        let dataHarian = laporanPenggunaan.filter(l => l.tgl === filterDate);
         
-        if(laporanPenggunaan.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada laporan penggunaan.</td></tr>`;
+        if(dataHarian.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada penggunaan bahan di tanggal ini.</td></tr>`;
             return;
         }
+        
         let htmlContent = ''; 
-        let reversedLaporan = [...laporanPenggunaan].reverse();
+        let reversedLaporan = [...dataHarian].reverse();
         reversedLaporan.forEach((l) => {
-            let realIdx = laporanPenggunaan.findIndex(orig => orig.id === l.id);
+            let realIdx = laporanPenggunaan.findIndex(orig => orig.id === l.id); 
             htmlContent += `<tr>
                 <td data-label="No. Adonan" style="font-weight:800;">${escapeHTML(l.no)}</td>
                 <td data-label="Tanggal">${escapeHTML(l.tgl)}</td>
@@ -135,32 +139,61 @@ function initTabelHPP() {
     }
 
     async function cetakLaporanPenggunaanHarian() {
-        let tgl = getTanggalLokal().slice(0,10);
+        let filterDateEl = document.getElementById('restock-tanggal');
+        let tgl = filterDateEl && filterDateEl.value ? filterDateEl.value : getTanggalLokal().slice(0,10);
+        
         let dataHarian = laporanPenggunaan.filter(l => l.tgl === tgl);
-        if(dataHarian.length === 0) return showToast("Tidak ada penggunaan bahan tercatat hari ini.", "error");
+        if(dataHarian.length === 0) return showToast("Tidak ada penggunaan bahan tercatat di tanggal ini.", "error");
 
         let ready = await initPdfModules();
         if (!ready) return;
 
-        showLoading('Menyiapkan Laporan Penggunaan...');
+        showLoading('Mencetak Laporan...');
         setTimeout(() => {
             const { jsPDF } = window.jspdf;
-            const doc = new jsPDF('p', 'mm', 'a4'); 
+            let totalHeight = 55 + (dataHarian.length * 15);
+            if (totalHeight < 90) totalHeight = 90;
+
+            const doc = new jsPDF('p', 'mm', [58, totalHeight]);
             
-            doc.setFontSize(16); doc.setFont("helvetica", "bold"); doc.text("LAPORAN PENGGUNAAN BAHAN HARIAN", 105, 15, { align: 'center' });
-            doc.setFontSize(11); doc.setFont("helvetica", "normal");
-            doc.text(`Tanggal : ${tgl}`, 14, 25); doc.text(`Dicetak : ${new Date().toLocaleString('id-ID')}`, 14, 30);
+            doc.setFontSize(11); doc.setFont("helvetica", "bold"); 
+            doc.text("LAPORAN PENGGUNAAN", 29, 10, {align: 'center'});
+            doc.setFontSize(9); doc.setFont("helvetica", "normal"); 
+            doc.text("Bahan Baku", 29, 14, {align: 'center'});
+            
+            doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1], 0); doc.line(3, 18, 55, 18);
 
-            let tableData = [];
-            dataHarian.forEach((lap, i) => { tableData.push([ i + 1, lap.no, lap.prod, `${lap.qty} Loyang`, lap.petugas ]); });
-
-            doc.autoTable({ 
-                startY: 35, head: [['No', 'No. Produksi', 'Varian Bolu', 'Jumlah Produksi', 'Petugas']], body: tableData, 
-                theme: 'grid', headStyles: { fillColor: [25, 26, 35], textColor: [255, 255, 255] }
+            doc.setFontSize(8.5); 
+            doc.text(`Tgl : ${tgl}`, 3, 23); 
+            let waktuCetak = new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'});
+            doc.text(`Jam : ${waktuCetak}`, 3, 27);
+            doc.line(3, 30, 55, 30);
+            
+            let currentY = 35;
+            
+            dataHarian.forEach((lap, i) => {
+                doc.setFont("helvetica", "bold");
+                let nm = lap.prod; if(nm.length > 20) nm = nm.substring(0,20)+'...';
+                doc.text(`${i+1}. ${nm}`, 3, currentY); currentY += 4.5;
+                
+                doc.setFont("helvetica", "normal");
+                doc.text(`No: ${lap.no}`, 5, currentY);
+                doc.text(`${lap.qty} Lyg`, 55, currentY, {align: 'right'});
+                currentY += 4.5;
+                
+                doc.setFontSize(7.5);
+                doc.text(`(Petugas: ${lap.petugas})`, 5, currentY);
+                doc.setFontSize(8.5);
+                currentY += 6;
             });
-
-            doc.save(`Laporan_Penggunaan_${tgl}.pdf`); 
-            hideLoading(); showToast('Laporan Harian Berhasil Diunduh!', 'success');
+            
+            doc.setLineWidth(0.2); doc.setLineDashPattern([], 0); doc.line(3, currentY, 55, currentY); currentY += 5;
+            
+            doc.setFontSize(8); doc.setFont("helvetica", "italic");
+            doc.text("Bolu Sakinah - Internal System", 29, currentY, {align: 'center'});
+            
+            doc.save(`Penggunaan_${tgl}.pdf`); 
+            hideLoading(); showToast('Laporan Penggunaan Berhasil Diunduh!', 'success');
         }, 800);
     }
     function updateAutoNoAdonan() {
@@ -432,3 +465,9 @@ function initTabelHPP() {
     function updateHPPFromLaporan() { 
         if (typeof initTabelHPP === 'function') initTabelHPP(); 
     }
+    setInterval(() => {
+        let petEl = document.getElementById('restock-petugas');
+        if(petEl && !petEl.value && typeof sesiAktif !== 'undefined' && sesiAktif) {
+            petEl.value = sesiAktif.username;
+        }
+    }, 1000);
