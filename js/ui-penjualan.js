@@ -1,3 +1,25 @@
+
+setInterval(() => {
+    if (typeof penjualan !== 'undefined' && typeof produkBolu !== 'undefined') {
+        penjualan.forEach(j => {
+            if (j.items) {
+                j.items.forEach(item => {
+                    if (typeof item._recordedPcs === 'undefined' && item.prodNama) {
+                        let pObj = produkBolu.find(x => x.nama === item.prodNama);
+                        let pcsPerLoyang = pObj ? (pObj.rPcs || 12) : 12;
+                        let mult = 6;
+                        if (item.unitJual === 'Pcs') mult = 1;
+                        else if (item.unitJual === 'Pak') mult = 6;
+                        else if (item.unitJual === 'Lyg') mult = pcsPerLoyang;
+                        else if (item.unitJual === 'Ksk') mult = 30;
+                        item._recordedPcs = (item.qtyJual || 0) * mult;
+                        item._recordedProd = item.prodNama;
+                    }
+                });
+            }
+        });
+    }
+}, 1500);
    function tambahPenjualan() {
         let filterDate = document.getElementById('filter-date-penjualan').value || getTanggalLokal().slice(0,10);
         let filterCabang = document.getElementById('filter-cabang-penjualan').value || "Pusat";
@@ -12,13 +34,41 @@
         scrollKeFormBaru('penjualan-aktif-wrapper');
         showToast("Faktur baru dibuat!", "success");
     }
-        function hapusPenjualan(idx) {
+    function hapusPenjualan(idx) {
         confirmDelete("Hapus keseluruhan faktur transaksi ini?", () => {
-            let deletedId = penjualan[idx].id; penjualan.splice(idx, 1);
+            let deletedId = penjualan[idx].id; 
+            const PCS_PER_PAK = 6;
+            const PAK_PER_KRESEK = 5;
+
+            if (penjualan[idx].items) {
+                penjualan[idx].items.forEach(item => {
+                    if (item.prodNama) {
+                        let pObj = produkBolu.find(x => x.nama === item.prodNama);
+                        if (pObj) {
+                            let pcsPerLoyang = pObj.rPcs || 12; 
+                            let getPcsMultiplier = (unit) => {
+                                if (unit === 'Pcs') return 1;
+                                if (unit === 'Pak') return PCS_PER_PAK; 
+                                if (unit === 'Lyg') return pcsPerLoyang; 
+                                if (unit === 'Ksk') return PCS_PER_PAK * PAK_PER_KRESEK; 
+                                return PCS_PER_PAK;
+                            };
+                            let totalPcsJual = (item.qtyJual || 0) * getPcsMultiplier(item.unitJual || "Pak");
+                            let totalPcsRetur = (item.qtyRetur || 0) * getPcsMultiplier(item.unitRetur || "Pcs");
+                            let totalPcsBersih = totalPcsJual - totalPcsRetur;
+                            pObj.stokPcs = (pObj.stokPcs || 0) + totalPcsBersih;
+                        }
+                    }
+                });
+            }
+
+            penjualan.splice(idx, 1);
             renderPenjualan(); saveData();
             if(isFirebaseReady) { db.collection('penjualan').doc(deletedId).delete(); delete lastPenjualanHash[deletedId]; }
+            showToast("Faktur dihapus & Stok Gudang telah dikembalikan!", "success");
         });
     }
+
     function tambahItemPenjualan(invIdx) {
         let j = penjualan[invIdx];
         let currentTier = "Konsumen";
@@ -27,21 +77,46 @@
             if (match && match.kategori) currentTier = match.kategori;
         }
 
-        j.items.push({ prodNama: "", tier: currentTier, harga: 0, qtyJual: 1, unitJual: "Pak", qtyRetur: 0, unitRetur: "Pcs", totalItem: 0 });
+       j.items.push({ prodNama: "", tier: currentTier, harga: 0, qtyJual: 1, unitJual: "Pak", qtyRetur: 0, unitRetur: "Pcs", totalItem: 0, _recordedPcs: 0 });
         recalcPenjualan(invIdx);
         showToast("Baris produk ditambahkan!");
     }
+
     function hapusItemPenjualan(invIdx, itemIdx) {
         if(penjualan[invIdx].items.length > 1) {
+            let deletedItem = penjualan[invIdx].items[itemIdx];
+            if (deletedItem && deletedItem.prodNama) {
+                let pObj = produkBolu.find(x => x.nama === deletedItem.prodNama);
+                if (pObj) {
+                    const PCS_PER_PAK = 6;
+                    const PAK_PER_KRESEK = 5;
+                    let pcsPerLoyang = pObj.rPcs || 12; 
+                    let getPcsMultiplier = (unit) => {
+                        if (unit === 'Pcs') return 1;
+                        if (unit === 'Pak') return PCS_PER_PAK; 
+                        if (unit === 'Lyg') return pcsPerLoyang; 
+                        if (unit === 'Ksk') return PCS_PER_PAK * PAK_PER_KRESEK; 
+                        return PCS_PER_PAK;
+                    };
+                    
+                    let totalPcsJual = (deletedItem.qtyJual || 0) * getPcsMultiplier(deletedItem.unitJual || "Pak");
+                    let totalPcsRetur = (deletedItem.qtyRetur || 0) * getPcsMultiplier(deletedItem.unitRetur || "Pcs");
+                    let totalPcsBersih = totalPcsJual - totalPcsRetur;
+                    pObj.stokPcs = (pObj.stokPcs || 0) + totalPcsBersih;
+                }
+            }
+
             penjualan[invIdx].items.splice(itemIdx, 1);
             recalcPenjualan(invIdx);
-        } else { showToast("Faktur harus memiliki minimal 1 produk.", "error"); }
+            showToast("Item dihapus & Stok Gudang telah dikembalikan!", "success");
+        } else { 
+            showToast("Faktur harus memiliki minimal 1 produk.", "error"); 
+        }
     }
     function recalcPenjualan(idx) {
         let j = penjualan[idx];
         if (!j) return;
         let hitungSubTotal = 0;
-        if(!j.items) j.items = [];
 
         const PCS_PER_PAK = 6;
         const PAK_PER_KRESEK = 5;
@@ -64,8 +139,24 @@
             let totalPcsJual = item.qtyJual * getPcsMultiplier(item.unitJual || "Pak");
             let totalPcsRetur = item.qtyRetur * getPcsMultiplier(item.unitRetur || "Pcs");
             let totalPcsBersih = totalPcsJual - totalPcsRetur;
-            item.totalItem = Math.round((totalPcsBersih * item.harga) / PCS_PER_PAK);
             
+            // LOGIKA STOK CERDAS (SMART DIFF)
+            if (item._recordedProd && item._recordedProd !== item.prodNama) {
+                let oldObj = produkBolu.find(x => x.nama === item._recordedProd);
+                if (oldObj) oldObj.stokPcs = (oldObj.stokPcs || 0) + (item._recordedPcs || 0);
+                item._recordedPcs = 0; 
+            }
+            
+            item._recordedProd = item.prodNama; 
+            let oldPcs = item._recordedPcs || 0; 
+            let diff = totalPcsBersih - oldPcs;  
+            
+            if (diff !== 0) {
+                pObj.stokPcs = (pObj.stokPcs || 0) - diff;
+                item._recordedPcs = totalPcsBersih; 
+            }
+
+            item.totalItem = Math.round((totalPcsBersih * item.harga) / PCS_PER_PAK);
             hitungSubTotal += item.totalItem;
         });
 
@@ -82,7 +173,6 @@
         j.sisaBayar = Math.round(j.total - j.dibayar);
 
         saveData();
-        renderPenjualan();
     }
      function renderPenjualan() {
         let filterDateEl = document.getElementById('filter-date-penjualan');
@@ -158,9 +248,15 @@
                 }
                 let innerItemsHtml = '';
                 j.items.forEach((item, itemIdx) => {
-                    let prodOptions = `<option value="">-- Pilih Varian Bolu --</option>`;
-                    produkBolu.forEach(prod => { prodOptions += `<option value="${escapeHTML(prod.nama)}" ${item.prodNama === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)}</option>`; });
-
+                   let prodOptions = `<option value="">-- Pilih Varian Bolu --</option>`;
+                    produkBolu.forEach(prod => { 
+                        let sPcs = prod.stokPcs || 0;
+                        let rPcs = prod.rPcs || 12;
+                        let sLyg = Math.floor(sPcs / rPcs);
+                        let sSisa = sPcs % rPcs;
+                        let teksStok = `${sLyg} Lyg${sSisa > 0 ? ' ' + sSisa + ' Pcs' : ''}`;
+                        prodOptions += `<option value="${escapeHTML(prod.nama)}" ${item.prodNama === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)} (Stok: ${teksStok})</option>`; 
+                    });
                     innerItemsHtml += `
                     <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 15px; margin-bottom: 12px; position: relative; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 10px;">
@@ -529,3 +625,15 @@ function toggleHistoryPenjualan() {
         icon.style.transform = 'rotate(0deg)';
     }
 }
+function resetSemuaStok() {
+    confirmDelete("YAKIN MERESET STOK? Semua sisa stok produk bolu di gudang akan dikembalikan menjadi 0. Tindakan ini tidak bisa dibatalkan.", () => {
+        if (typeof produkBolu !== 'undefined') {
+            produkBolu.forEach(p => {
+                p.stokPcs = 0;
+            });
+            saveData();
+            if (typeof renderPenjualan === 'function') renderPenjualan();
+            showToast("Semua stok bolu berhasil direset ke 0!", "success");
+        }
+    });
+}   
