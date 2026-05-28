@@ -1200,10 +1200,9 @@ function mulaiSinkronisasiRealtime() {
         bahanBaku.forEach((b, i) => {
             if (b.nama.toLowerCase().includes(searchQ)) {
                 let unit = b.isKg ? "kg" : "pcs";
-                let cleanHarga = parseFloat(b.harga.toFixed(2));
-                let cleanSedia = parseFloat((b.sedia || 0).toFixed(3));
-                let helperGram = (b.isKg && cleanSedia > 0 && cleanSedia < 1) 
-                    ? `<div style="font-size:11px; color:var(--secondary); margin-top:8px; font-weight:800; background: var(--primary); padding: 4px 8px; border-radius: 6px; display: inline-block;"><i class="fas fa-info-circle"></i> Setara ${Math.round(cleanSedia * 1000)} gram</div>` 
+                let cleanStok = parseFloat((b.stok || 0).toFixed(3));
+                let helperGram = (b.isKg && cleanStok > 0 && cleanStok < 1) 
+                    ? `<div style="font-size:11px; color:var(--secondary); margin-top:8px; font-weight:800; background: var(--primary); padding: 4px 8px; border-radius: 6px; display: inline-block;"><i class="fas fa-info-circle"></i> Setara ${Math.round(cleanStok * 1000)} gram</div>` 
                     : ``;
 
                 tbody.innerHTML += `
@@ -1214,17 +1213,9 @@ function mulaiSinkronisasiRealtime() {
 
                         <div style="display: flex; flex-direction: column; gap: 15px;">
                             <div>
-                                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Harga Satuan Terbaru</label>
+                                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Koreksi Sisa Stok Gudang</label>
                                 <div class="input-group full-width" style="margin: 0; max-width: none;">
-                                    <span class="input-prefix" style="font-size: 13px; font-weight: 800;">Rp</span>
-                                    <input type="number" id="edit-m-harga-${i}" value="${cleanHarga}" class="has-prefix text-right" style="height: 52px; font-size: 16px; font-weight: 700; width: 100%; border-color: #cbd5e1; background: #f8fafc;" onfocus="this.select()">
-                                </div>
-                            </div>
-
-                            <div>
-                                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Jumlah Stok di Gudang</label>
-                                <div class="input-group full-width" style="margin: 0; max-width: none;">
-                                    <input type="number" id="edit-m-sedia-${i}" value="${cleanSedia}" step="0.01" class="has-unit text-right" style="height: 52px; font-size: 16px; font-weight: 700; width: 100%; border-color: #cbd5e1; background: #f8fafc;" onfocus="this.select()">
+                                    <input type="number" id="edit-m-stok-${i}" value="${cleanStok}" step="0.01" class="has-unit text-right" style="height: 52px; font-size: 16px; font-weight: 700; width: 100%; border-color: #cbd5e1; background: #f8fafc;" onfocus="this.select()">
                                     <span class="input-unit" style="font-size: 13px; font-weight: 800;">${unit}</span>
                                 </div>
                                 ${helperGram}
@@ -1239,28 +1230,24 @@ function mulaiSinkronisasiRealtime() {
             tbody.innerHTML = '<div style="padding: 40px 20px; text-align: center; color: var(--text-muted); font-weight: 600;">Bahan baku tidak ditemukan.</div>';
         }
     }
-
     function simpanPerubahanBahan() {
-        showLoading("Menyimpan Perubahan Stok & Harga...");
+        showLoading("Menyimpan Koreksi Stok...");
         
         bahanBaku.forEach((b, i) => {
-            const inputHarga = document.getElementById(`edit-m-harga-${i}`);
-            const inputSedia = document.getElementById(`edit-m-sedia-${i}`);
-            if (inputHarga && inputSedia) {
-                b.harga = parseFloat(inputHarga.value) || 0;
-                b.sedia = parseFloat(inputSedia.value) || 0;
+            const inputStok = document.getElementById(`edit-m-stok-${i}`);
+            if (inputStok) {
+                b.stok = parseFloat(inputStok.value) || 0;
             }
         });
 
         saveData();
-        initTabelHPP(); 
-        calcHPP(); 
+        if(typeof initTabelHPP === 'function') initTabelHPP(); 
         
         setTimeout(() => {
             hideLoading();
             tutupModal('manajemen-bahan-modal');
-            showToast("Data Stok & Harga berhasil diperbarui!", "success");
-            logActivity("UPDATE", "Memperbarui Database Stok dan Harga Bahan Baku");
+            showToast("Stok Fisik berhasil dikoreksi!", "success");
+            logActivity("UPDATE", "Melakukan Koreksi Stok Gudang");
         }, 500);
     }
     function goHome() {
