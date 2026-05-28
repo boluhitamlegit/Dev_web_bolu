@@ -21,7 +21,7 @@
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
     <script src="js/firebase-config.js"></script>
     <script src="js/data-utils.js" defer></script>
-    <script src="js/auth.min.js" defer></script>
+    <script src="js/auth.js" defer></script>
     <script src="js/ui-pesanan.js" defer></script>
     <script src="js/ui-penjualan.js" defer></script>
     <script src="js/ui-produksi.js" defer></script>
@@ -466,7 +466,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v29.1
+                    Sistem Bolu Sakinah • v29.5
                 </span>
             </div>
 
@@ -520,48 +520,76 @@
 
         </div>
     </div>
-
     <div id="page-hpp" class="page-container">
-        <div class="card form-input-card" style="margin-bottom: 25px;">
+
+    <div class="card form-input-card" style="margin-bottom: 25px;">
             <div class="card-header" style="border-bottom: none; margin-bottom: 10px;">
                 <h2><i class="fas fa-shopping-cart"></i> Form Pembelian Bahan (Restock)</h2>
                 <span style="font-size: 12px; color: var(--text-muted); font-weight: 600; display: inline-block; margin-top: 5px;">Input belanja bahan baku harian untuk menambah stok.</span>
             </div>
             <div class="form-grid" style="margin-bottom: 15px;">
-               <div class="form-group"><label>Tanggal</label><input type="date" id="restock-tanggal" style="font-weight: 800; background: #fff;" onchange="renderLaporanPenggunaan()"></div>
+                <div class="form-group"><label>Tanggal</label><input type="date" id="restock-tanggal" style="font-weight: 800; background: #fff;"></div>
                 <div class="form-group"><label>Nama Petugas</label><input type="text" id="restock-petugas" readonly style="font-weight: 800; background: var(--accent); color: var(--primary);"></div>
             </div>
             <div class="table-responsive" style="margin-bottom: 15px; max-height: 400px; overflow-y: auto; border: 2px solid var(--border);">
                 <table class="table" style="width: 100%; margin: 0;">
-                    <thead style="position: sticky; top: 0; z-index: 2;">
+                    <thead style="position: sticky; top: 0; z-index: 2; background: #f8fafc;">
                         <tr>
-                            <th style="width: 50%;">Nama Bahan</th>
-                            <th style="width: 50%;" class="text-right">Jumlah Belanja</th>
+                            <th style="width: 55%;">Nama Bahan & Harga</th>
+                            <th style="width: 45%;" class="text-right">Jml Belanja</th>
                         </tr>
                     </thead>
                     <tbody id="tabel-beli-bahan-body">
-                    </tbody>
+                        </tbody>
                 </table>
             </div>
+            
+            <div style="background: #f8fafc; padding: 18px; border-radius: 12px; border: 1px solid #cbd5e1; margin-bottom: 20px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 13.5px; font-weight: 700; color: #475569;">
+                    <span>Jumlah Pembelian Kotor</span>
+                    <span id="restock-kotor">Rp 0</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 13.5px; font-weight: 700; color: #475569;">
+                    <span>Retur Beli (Rp)</span>
+                    <div class="input-group" style="width: 140px; margin: 0;">
+                        <input type="number" id="restock-retur" value="0" min="0" oninput="hitungTotalBeliBahan()" onfocus="this.select()" style="height: 36px; min-height: auto; text-align: right; border-radius: 8px; border: 1px solid #fca5a5; background: #fef2f2; color: var(--danger); font-weight: 800; font-size: 14px; padding: 0 10px;">
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 13.5px; font-weight: 700; color: #475569;">
+                    <span>Potongan / Diskon (Rp)</span>
+                    <div class="input-group" style="width: 140px; margin: 0;">
+                        <input type="number" id="restock-diskon" value="0" min="0" oninput="hitungTotalBeliBahan()" onfocus="this.select()" style="height: 36px; min-height: auto; text-align: right; border-radius: 8px; border: 1px solid #cbd5e1; background: #fff; font-weight: 800; font-size: 14px; padding: 0 10px;">
+                    </div>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 15px; padding-bottom: 12px; border-bottom: 1px dashed #cbd5e1; font-size: 13.5px; font-weight: 800; color: var(--danger);">
+                    <span>Total Potongan</span>
+                    <span id="restock-total-potongan">Rp 0</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; align-items: center; font-size: 16px;">
+                    <span style="font-weight: 900; color: var(--primary);">PEMBELIAN BERSIH</span>
+                    <span id="restock-bersih" style="font-weight: 900; color: #10b981; font-size: 18px;">Rp 0</span>
+                </div>
+            </div>
+
             <button class="btn btn-success" style="width: 100%; height: 52px; font-size: 15px; font-weight: 900; border-radius: 12px; box-shadow: 0 4px 15px rgba(185, 255, 102, 0.3); border: none;" onclick="simpanPembelianBahan()">
                 <i class="fas fa-print"></i> Simpan Data & Print Laporan Struk
             </button>
         </div>
+
         <div class="card" style="margin-bottom: 25px;">
             <div class="card-header" style="border-bottom: 2px dashed var(--border); padding-bottom: 15px; margin-bottom: 15px;">
                 <h2 style="margin: 0; font-size: 18px; color: var(--primary);"><i class="fas fa-boxes"></i> Stok Gudang Bahan Baku</h2>
             </div>
             <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
                 <table class="table" style="width: 100%;">
-                    <thead style="position: sticky; top: 0; z-index: 2;">
+                    <thead style="position: sticky; top: 0; z-index: 2; background: #f8fafc;">
                         <tr>
                             <th>Nama Bahan</th>
-                            <th>Harga Satuan</th>
                             <th class="text-right">Sisa Stok Tersedia</th>
                         </tr>
                     </thead>
                     <tbody id="tabel-stok-bahan-body">
-                    </tbody>
+                        </tbody>
                 </table>
             </div>
         </div>
