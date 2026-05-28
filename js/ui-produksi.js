@@ -10,28 +10,57 @@ function initTabelHPP() {
             let stok = b.stok || 0;
             let harga = Math.ceil((b.harga || 0) / 50) * 50;
             let stokTampil = Number.isInteger(stok) ? stok : parseFloat(stok).toFixed(2);
-
             htmlStok += `<tr>
                 <td style="font-weight: 800; color: var(--primary);">${escapeHTML(b.nama)}</td>
-                <td style="color: var(--text-muted); font-size: 13px;">Rp ${harga.toLocaleString('id-ID')} / ${unit}</td>
                 <td style="font-weight: 900; font-size: 15px; color: ${stok <= 0 ? 'var(--danger)' : '#22c55e'};" class="text-right">${stokTampil} ${unit}</td>
             </tr>`;
             htmlBeli += `<tr style="background: #fff;">
-                <td style="font-weight: 800; color: var(--primary); border-right: none;">${escapeHTML(b.nama)}</td>
-                <td style="border-left: none; padding-right: 0;">
+                <td style="border-right: none; padding: 12px 10px;">
+                    <div style="font-weight: 800; color: var(--primary); font-size: 13.5px; margin-bottom: 4px;">${escapeHTML(b.nama)}</div>
+                    <div style="font-size: 11px; color: var(--text-muted); font-weight: 700;"><i class="fas fa-tag"></i> Rp ${harga.toLocaleString('id-ID')} / ${unit}</div>
+                </td>
+                <td style="border-left: none; padding: 12px 10px;">
                     <div style="display: flex; align-items: center; justify-content: flex-end; width: 100%;">
-                        <input type="number" id="beli-bahan-${i}" class="text-right" value="" placeholder="0" min="0" step="0.01" style="width: 100%; max-width: 120px; padding: 10px; border-radius: 8px 0 0 8px; border: 2px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px;" onfocus="this.select()">
-                        <span style="font-size: 13px; font-weight: 800; color: var(--text-muted); background: #e2e8f0; padding: 10px; border: 2px solid #cbd5e1; border-left: none; border-radius: 0 8px 8px 0;">${unit}</span>
+                        <input type="number" id="beli-bahan-${i}" class="text-right" value="" placeholder="0" min="0" step="0.01" oninput="hitungTotalBeliBahan()" style="width: 100%; max-width: 90px; padding: 10px; border-radius: 8px 0 0 8px; border: 2px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px;" onfocus="this.select()">
+                        <span style="font-size: 12px; font-weight: 800; color: var(--text-muted); background: #e2e8f0; padding: 10px; border: 2px solid #cbd5e1; border-left: none; border-radius: 0 8px 8px 0;">${unit}</span>
                     </div>
                 </td>
             </tr>`;
         });
 
-        tbodyStok.innerHTML = htmlStok; tbodyBeli.innerHTML = htmlBeli;
+        tbodyStok.innerHTML = htmlStok; 
+        tbodyBeli.innerHTML = htmlBeli;
+
         let tglEl = document.getElementById('restock-tanggal');
         let petEl = document.getElementById('restock-petugas');
         if(tglEl && !tglEl.value && typeof getTanggalLokal === 'function') tglEl.value = getTanggalLokal().slice(0,10);
         if(petEl && typeof sesiAktif !== 'undefined' && sesiAktif) petEl.value = sesiAktif.username;
+        
+        hitungTotalBeliBahan(); 
+    }
+    function hitungTotalBeliBahan() {
+        let totalKotor = 0;
+        if (typeof bahanBaku !== 'undefined') {
+            bahanBaku.forEach((b, i) => {
+                let inputEl = document.getElementById(`beli-bahan-${i}`);
+                if (inputEl) {
+                    let qty = parseFloat(inputEl.value) || 0;
+                    let harga = Math.ceil((b.harga || 0) / 50) * 50;
+                    totalKotor += qty * harga;
+                }
+            });
+        }
+
+        let retur = parseFloat(document.getElementById('restock-retur') ? document.getElementById('restock-retur').value : 0) || 0;
+        let diskon = parseFloat(document.getElementById('restock-diskon') ? document.getElementById('restock-diskon').value : 0) || 0;
+        
+        let totalPotongan = retur + diskon;
+        let bersih = totalKotor - totalPotongan;
+        if (bersih < 0) bersih = 0; 
+
+        if(document.getElementById('restock-kotor')) document.getElementById('restock-kotor').innerText = rp(totalKotor);
+        if(document.getElementById('restock-total-potongan')) document.getElementById('restock-total-potongan').innerText = rp(totalPotongan);
+        if(document.getElementById('restock-bersih')) document.getElementById('restock-bersih').innerText = rp(bersih);
     }
     function calcHPP() { return true; } function updateHPPFromLaporan() { return true; }
 
@@ -40,7 +69,9 @@ function initTabelHPP() {
         let tgl = tglEl ? tglEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
         let petugas = document.getElementById('restock-petugas').value || "Admin";
 
-        let adaPembelian = false; let keranjangBeli = []; let totalBelanja = 0;
+        let adaPembelian = false; 
+        let keranjangBeli = []; 
+        let totalKotor = 0;
 
         bahanBaku.forEach((b, i) => {
             let inputEl = document.getElementById(`beli-bahan-${i}`);
@@ -51,7 +82,7 @@ function initTabelHPP() {
                     adaPembelian = true;
                     let harga = Math.ceil((b.harga || 0) / 50) * 50;
                     let sub = qty * harga;
-                    totalBelanja += sub;
+                    totalKotor += sub;
                     let unit = typeof unt === 'function' ? unt(b) : (b.unit || "Gram");
                     keranjangBeli.push({ nama: b.nama, qty: qty, unit: unit, harga: harga, subtotal: sub });
                     inputEl.value = ''; 
@@ -59,34 +90,54 @@ function initTabelHPP() {
             }
         });
 
-        if (!adaPembelian) return showToast("Isi minimal 1 bahan baku yang dibeli.", "warning");
-        let itemsMasuk = keranjangBeli.map(k => ({
-            prod: `${k.nama} (${k.unit})`,
-            qty: k.qty
-        }));
-        laporanPenggunaan.push({
-            id: "lap_" + Date.now(),
-            no: "IN-" + Date.now().toString().slice(-6),
-            tgl: tgl,
-            prod: "RESTOCK BAHAN", 
-            qty: keranjangBeli.length,
-            petugas: petugas,
-            items: itemsMasuk
-        });
+        let returInput = document.getElementById('restock-retur');
+        let diskonInput = document.getElementById('restock-diskon');
+        let retur = parseFloat(returInput ? returInput.value : 0) || 0;
+        let diskon = parseFloat(diskonInput ? diskonInput.value : 0) || 0;
 
-        saveData(); initTabelHPP(); renderLaporanPenggunaan();
+        if (!adaPembelian && retur === 0 && diskon === 0) return showToast("Isi minimal 1 bahan yang dibeli atau nominal retur.", "warning");
 
+        let totalPotongan = retur + diskon;
+        let bersih = totalKotor - totalPotongan;
+        if(bersih < 0) bersih = 0;
+
+        if (adaPembelian || retur > 0 || diskon > 0) {
+            let itemsMasuk = keranjangBeli.map(k => ({
+                prod: `${k.nama} (${k.unit})`,
+                qty: k.qty
+            }));
+            
+            if(itemsMasuk.length === 0) itemsMasuk.push({ prod: "Potongan / Retur Pembelian", qty: 0 });
+
+            laporanPenggunaan.push({
+                id: "lap_" + Date.now(),
+                no: "IN-" + Date.now().toString().slice(-6),
+                tgl: tgl,
+                prod: "RESTOCK BAHAN", 
+                qty: keranjangBeli.length > 0 ? keranjangBeli.length : 1,
+                petugas: petugas,
+                items: itemsMasuk
+            });
+        }
+
+        saveData(); 
+        initTabelHPP(); 
+        if (typeof renderLaporanPenggunaan === 'function') renderLaporanPenggunaan();
+
+        if(returInput) returInput.value = '0';
+        if(diskonInput) diskonInput.value = '0';
+        hitungTotalBeliBahan();
         let ready = await initPdfModules();
         if (!ready) return;
 
         showLoading('Mencetak Struk Pembelian...');
         setTimeout(() => {
             const { jsPDF } = window.jspdf;
-            let totalHeight = 65 + (keranjangBeli.length * 10);
-            if(totalHeight < 90) totalHeight = 90;
+            let totalHeight = 95 + (keranjangBeli.length * 10);
+            if(totalHeight < 120) totalHeight = 120;
 
             const doc = new jsPDF('p', 'mm', [58, totalHeight]);
-            doc.setFontSize(11); doc.setFont("helvetica", "bold"); doc.text("BUKTI RESTOCK BAHAN", 29, 10, {align: 'center'});
+            doc.setFontSize(11); doc.setFont("helvetica", "bold"); doc.text("BUKTI PEMBELIAN", 29, 10, {align: 'center'});
             doc.setFontSize(9); doc.setFont("helvetica", "normal"); doc.text("Bolu Sakinah", 29, 14, {align: 'center'});
             
             doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1], 0); doc.line(3, 18, 55, 18);
@@ -95,24 +146,40 @@ function initTabelHPP() {
             doc.line(3, 30, 55, 30);
             
             let currentY = 35;
-            keranjangBeli.forEach(item => {
-                doc.setFont("helvetica", "bold");
-                let nm = item.nama; if(nm.length > 20) nm = nm.substring(0,20)+'...';
-                doc.text(nm, 3, currentY); currentY += 4.5;
-                
-                doc.setFont("helvetica", "normal");
-                doc.text(`${item.qty} ${item.unit} x ${rp(item.harga)}`, 3, currentY);
-                doc.text(`${rp(item.subtotal)}`, 55, currentY, {align: 'right'});
-                currentY += 5;
-            });
+            
+            if (keranjangBeli.length > 0) {
+                keranjangBeli.forEach(item => {
+                    doc.setFont("helvetica", "bold");
+                    let nm = item.nama; if(nm.length > 20) nm = nm.substring(0,20)+'...';
+                    doc.text(nm, 3, currentY); currentY += 4.5;
+                    
+                    doc.setFont("helvetica", "normal");
+                    doc.text(`${item.qty} ${item.unit} x ${rp(item.harga)}`, 3, currentY);
+                    doc.text(`${rp(item.subtotal)}`, 55, currentY, {align: 'right'});
+                    currentY += 5;
+                });
+            } else {
+                doc.setFont("helvetica", "italic");
+                doc.text("- Hanya Transaksi Retur/Diskon -", 29, currentY, {align: 'center'}); currentY += 5;
+            }
             
             doc.setLineWidth(0.2); doc.setLineDashPattern([], 0); doc.line(3, currentY, 55, currentY); currentY += 5;
+            doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+            doc.text("Pembelian Kotor", 3, currentY); doc.text(rp(totalKotor), 55, currentY, {align: 'right'}); currentY += 4.5;
+            if(retur > 0) { doc.text("Retur Beli", 3, currentY); doc.text("- " + rp(retur), 55, currentY, {align: 'right'}); currentY += 4.5; }
+            if(diskon > 0) { doc.text("Potongan/Diskon", 3, currentY); doc.text("- " + rp(diskon), 55, currentY, {align: 'right'}); currentY += 4.5; }
+
+            doc.setLineDashPattern([1, 1], 0); doc.line(3, currentY, 55, currentY); currentY += 4.5;
 
             doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
-            doc.text("TOTAL BELANJA", 3, currentY); doc.text(rp(totalBelanja), 55, currentY, {align: 'right'}); 
+            doc.text("PEMBELIAN BERSIH", 3, currentY); doc.text(rp(bersih), 55, currentY, {align: 'right'}); 
             
-            doc.save(`Restock_${tgl}_${Date.now()}.pdf`);
-            hideLoading(); showToast("Bahan masuk Gudang & Struk Dicetak!", "success");
+            currentY += 8;
+            doc.setFont("helvetica", "italic"); doc.setFontSize(7.5);
+            doc.text("Bolu Sakinah - Internal System", 29, currentY, {align: 'center'});
+
+            doc.save(`Pembelian_${tgl}_${Date.now()}.pdf`);
+            hideLoading(); showToast("Data Disimpan & Struk Dicetak!", "success");
         }, 800);
     }
 
