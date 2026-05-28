@@ -2,10 +2,11 @@
   "versi": "V29.1",
   "tanggal": "28 Mei 2026",
   "fitur": [
-    "Cetak laporan kini mendukung thermal 58mm.",
-    "Perbaikan sinkronisasi tanggal dan riwayat stok.",
-    "Perbaikan error load data saat scroll kasir.",
-    "Perbaikan Reference Error pada app.js.",
-    "Peningkatan stabilitas pemuatan data."
+    "Harga bahan baku kini ditampilkan pada form Pembelian & Restock.",
+    "Penambahan kalkulasi otomatis total pembelian.",
+    "Penambahan input retur dan potongan pembelian.",
+    "Perhitungan total potongan dan pembelian bersih otomatis.",
+    "Optimalisasi tampilan form pembelian bahan.",
+    "Perubahan menu 'Stok & Produksi' menjadi 'Pembelian Bahan'."
 ]
 }
