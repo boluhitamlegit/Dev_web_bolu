@@ -1,3 +1,84 @@
+
+function loadData() {
+    if(!isFirebaseReady) { 
+        if (localStorage.getItem(STORAGE_KEY)) { isSafeToSave = true; fallbackLoadLocal(); } 
+        else { blockAppKritis(); }
+        return; 
+    }
+    showLoading('Menyiapkan Sistem (Sinkronisasi Cloud)...');
+    const BATAS_WAKTU_MS = 60 * 24 * 60 * 60 * 1000;
+    const cutoffTimestamp = Date.now() - BATAS_WAKTU_MS;
+
+    Promise.all([
+        db.collection('bolu_sakinah').doc('produksi').get(),
+        db.collection('bolu_sakinah').doc('kas').get(),
+        db.collection('bolu_sakinah').doc('laba').get(),
+        db.collection('bolu_sakinah').doc('auth_data').get(),
+        db.collection('pesanan').where('timestamp', '>=', cutoffTimestamp).get(),
+        db.collection('kas').get(), 
+        db.collection('penjualan').where('timestamp', '>=', cutoffTimestamp).get() 
+    ]).then(([prodDoc, oldKasDoc, labDoc, authDoc, pesananSnap, kasSnap, penjualanSnap]) => {
+        isSafeToSave = true; 
+        let hasData = false;
+        
+        if(prodDoc.exists) { 
+            let d = prodDoc.data(); 
+            if(d.produkBolu) produkBolu = d.produkBolu; 
+            if(d.bahanBaku) bahanBaku = d.bahanBaku; 
+            if(d.laporanPenggunaan) laporanPenggunaan = d.laporanPenggunaan; 
+            if(d.checklistHistory) checklistHistory = d.checklistHistory; 
+            if(d.pelanggan) pelanggan = d.pelanggan;
+            hasData = true; 
+        }
+        if(labDoc.exists) { let d = labDoc.data(); if(d.ownerBeban) ownerBeban = d.ownerBeban; hasData=true; }
+        if(authDoc.exists) {
+            let d = authDoc.data();
+            if(d.daftarUser) daftarUser = d.daftarUser;
+            if(d.daftarCabang) daftarCabang = d.daftarCabang;
+            if(d.daftarToken) daftarToken = d.daftarToken;
+        }
+
+        let oldPesanan = prodDoc.exists ? prodDoc.data().pesanan : null;
+        if (pesananSnap.empty && oldPesanan && oldPesanan.length > 0) {
+            pesanan = oldPesanan; hasData = true; setTimeout(saveData, 3000); 
+        } else {
+            pesanan = [];
+            pesananSnap.forEach(doc => { let pData = doc.data(); pesanan.push(pData); lastPesananHash[pData.id] = JSON.stringify(pData); });
+            if(pesanan.length > 0) hasData = true;
+        }
+
+        let oldKas = oldKasDoc.exists ? oldKasDoc.data().kas : null;
+        if (kasSnap.empty && oldKas && oldKas.length > 0) {
+            kas = oldKas; hasData = true; setTimeout(saveData, 3000); 
+        } else {
+            kas = [];
+            kasSnap.forEach(doc => { let kData = doc.data(); kas.push(kData); lastKasHash[kData.id] = JSON.stringify(kData); });
+            if(kas.length > 0) hasData = true;
+        }
+
+        penjualan = [];
+        if(penjualanSnap && !penjualanSnap.empty) {
+            penjualanSnap.forEach(doc => { let jData = doc.data(); penjualan.push(jData); lastPenjualanHash[jData.id] = JSON.stringify(jData); });
+        }
+
+        if(!hasData) saveData();
+        applyLoadedData();
+        cekSesiLogin(); 
+        hideLoading();
+        mulaiSinkronisasiRealtime();
+        
+    }).catch(e => {
+        console.error("Gagal sinkronisasi data dari Cloud:", e); 
+        if (localStorage.getItem(STORAGE_KEY)) {
+            isSafeToSave = true;
+            fallbackLoadLocal(); 
+            hideLoading(); 
+            showToast("Gagal koneksi ke server. Mode Offline Aktif.", "error");
+        } else {
+            blockAppKritis(); 
+        }
+    });
+}
 window.tutupModal = function(id) { 
         const modal = document.getElementById(id); 
         if(modal) {
@@ -191,87 +272,40 @@ window.tutupModal = function(id) {
         }, 2000); 
     }
 
-    function loadData() {
-        if(!isFirebaseReady) { 
-            if (localStorage.getItem(STORAGE_KEY)) { isSafeToSave = true; fallbackLoadLocal(); } 
-            else { blockAppKritis(); }
-            return; 
+        let lastVisible = null; 
+        const LIMIT_DATA = 20;      
+
+        async function loadDataPaginated(collectionName, isInitial = true) {
+            if (!isFirebaseReady) return [];
+            if (isInitial) lastVisible = null;
+
+            let query = db.collection(collectionName)
+                        .orderBy('timestamp', 'desc')
+                        .limit(LIMIT_DATA);
+
+            if (lastVisible) {
+                query = query.startAfter(lastVisible);
+            }
+
+            try {
+                const snapshot = await query.get();
+                if (snapshot.docs.length > 0) {
+                    lastVisible = snapshot.docs[snapshot.docs.length - 1];
+                    return snapshot.docs.map(doc => doc.data());
+                }
+                return [];
+            } catch (e) {
+                console.warn("Gagal menarik data pagination:", e);
+                return [];
+            }
         }
-        showLoading('Menyiapkan Sistem...');
-        const BATAS_WAKTU_MS = 60 * 24 * 60 * 60 * 1000;
-        const cutoffTimestamp = Date.now() - BATAS_WAKTU_MS;
-
-        Promise.all([
-            db.collection('bolu_sakinah').doc('produksi').get(),
-            db.collection('bolu_sakinah').doc('kas').get(),
-            db.collection('bolu_sakinah').doc('laba').get(),
-            db.collection('bolu_sakinah').doc('auth_data').get(),
-            db.collection('pesanan').where('timestamp', '>=', cutoffTimestamp).get(),
-            db.collection('kas').get(), 
-            
-            db.collection('penjualan').where('timestamp', '>=', cutoffTimestamp).get() 
-        ]).then(([prodDoc, oldKasDoc, labDoc, authDoc, pesananSnap, kasSnap, penjualanSnap]) => {
-            isSafeToSave = true; 
-            let hasData = false;
-            
-            if(prodDoc.exists) { 
-                let d = prodDoc.data(); 
-                if(d.produkBolu) produkBolu = d.produkBolu; 
-                if(d.bahanBaku) bahanBaku = d.bahanBaku; 
-                if(d.laporanPenggunaan) laporanPenggunaan = d.laporanPenggunaan; 
-                if(d.checklistHistory) checklistHistory = d.checklistHistory; 
-                if(d.pelanggan) pelanggan = d.pelanggan;
-                hasData = true; 
-            }
-            if(labDoc.exists) { let d = labDoc.data(); if(d.ownerBeban) ownerBeban = d.ownerBeban; hasData=true; }
-            if(authDoc.exists) {
-                let d = authDoc.data();
-                if(d.daftarUser) daftarUser = d.daftarUser;
-                if(d.daftarCabang) daftarCabang = d.daftarCabang;
-                if(d.daftarToken) daftarToken = d.daftarToken;
-            }
-
-            let oldPesanan = prodDoc.exists ? prodDoc.data().pesanan : null;
-            if (pesananSnap.empty && oldPesanan && oldPesanan.length > 0) {
-                pesanan = oldPesanan; hasData = true; setTimeout(saveData, 3000); 
-            } else {
-                pesanan = [];
-                pesananSnap.forEach(doc => { let pData = doc.data(); pesanan.push(pData); lastPesananHash[pData.id] = JSON.stringify(pData); });
-                if(pesanan.length > 0) hasData = true;
-            }
-
-            let oldKas = oldKasDoc.exists ? oldKasDoc.data().kas : null;
-            if (kasSnap.empty && oldKas && oldKas.length > 0) {
-                kas = oldKas; hasData = true; setTimeout(saveData, 3000); 
-            } else {
-                kas = [];
-                kasSnap.forEach(doc => { let kData = doc.data(); kas.push(kData); lastKasHash[kData.id] = JSON.stringify(kData); });
-                if(kas.length > 0) hasData = true;
-            }
-
-            penjualan = [];
-            if(penjualanSnap && !penjualanSnap.empty) {
-                penjualanSnap.forEach(doc => { let jData = doc.data(); penjualan.push(jData); lastPenjualanHash[jData.id] = JSON.stringify(jData); });
-            }
-
-            if(!hasData) saveData();
-            applyLoadedData();
-            cekSesiLogin(); 
-            hideLoading();
-            mulaiSinkronisasiRealtime();
-            
-        }).catch(e => {
-            console.error("Gagal sinkronisasi data dari Cloud:", e); 
-            if (localStorage.getItem(STORAGE_KEY)) {
-                isSafeToSave = true;
-                fallbackLoadLocal(); 
-                hideLoading(); 
-                showToast("Gagal koneksi ke server. Mode Offline Aktif.", "error");
-            } else {
-                blockAppKritis(); 
-            }
-        });
-    }
+function showLoading(msg = 'Memproses Data...') { 
+    document.getElementById('loading-text').innerText = msg; 
+    document.getElementById('loading-overlay').style.display = 'flex'; 
+}
+function hideLoading() { 
+    document.getElementById('loading-overlay').style.display = 'none'; 
+}
     function blockAppKritis() {
         isSafeToSave = false;
         document.getElementById('loading-text').innerHTML = "KONEKSI TERPUTUS & CACHE KOSONG.<br><br>Sistem dikunci otomatis untuk mencegah database utama terhapus.<br><span style='font-size:13px; font-weight:normal;'>Mohon periksa internet Anda dan Refresh (F5).</span>";
@@ -524,8 +558,6 @@ window.tutupModal = function(id) {
         showToast('Data berhasil dihapus', 'success'); 
     });
 
-    function showLoading(msg = 'Memproses Data...') { document.getElementById('loading-text').innerText = msg; document.getElementById('loading-overlay').style.display = 'flex'; }
-    function hideLoading() { document.getElementById('loading-overlay').style.display = 'none'; }
     function validateNumInput(element) { if(element.value === '' || isNaN(element.value)) { element.value = 0; element.classList.add('invalid'); } else { element.classList.remove('invalid'); } return getVal(element.value); }
 
     function bukaActivityLog() {
@@ -1414,4 +1446,23 @@ function mulaiSinkronisasiRealtime() {
                 container.firstElementChild.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
         }, 100);
+    }
+    const offlineBanner = document.createElement('div');
+    offlineBanner.id = 'offline-banner';
+    offlineBanner.innerHTML = '<i class="fas fa-wifi" style="text-decoration: line-through; margin-right: 8px;"></i> Tidak ada koneksi internet. Mode offline aktif.';
+    document.body.appendChild(offlineBanner);
+
+    window.addEventListener('online', () => {
+        offlineBanner.classList.remove('show');
+        document.body.classList.remove('is-offline');
+        showToast("Internet kembali terhubung. Sinkronisasi berjalan...", "success");
+    });
+
+    window.addEventListener('offline', () => {
+        offlineBanner.classList.add('show');
+        document.body.classList.add('is-offline');
+    });
+    if (!navigator.onLine) {
+        offlineBanner.classList.add('show');
+        document.body.classList.add('is-offline');
     }
