@@ -1450,19 +1450,24 @@ function mulaiSinkronisasiRealtime() {
     const offlineBanner = document.createElement('div');
     offlineBanner.id = 'offline-banner';
     offlineBanner.innerHTML = '<i class="fas fa-wifi" style="text-decoration: line-through; margin-right: 8px;"></i> Tidak ada koneksi internet. Mode offline aktif.';
+    offlineBanner.style.display = 'none'; 
     document.body.appendChild(offlineBanner);
 
     window.addEventListener('online', () => {
         offlineBanner.classList.remove('show');
+        setTimeout(() => offlineBanner.style.display = 'none', 300);
         document.body.classList.remove('is-offline');
         showToast("Internet kembali terhubung. Sinkronisasi berjalan...", "success");
     });
 
     window.addEventListener('offline', () => {
-        offlineBanner.classList.add('show');
+        offlineBanner.style.display = 'block';
+        setTimeout(() => offlineBanner.classList.add('show'), 50);
         document.body.classList.add('is-offline');
     });
+
     if (!navigator.onLine) {
-        offlineBanner.classList.add('show');
+        offlineBanner.style.display = 'block';
+        setTimeout(() => offlineBanner.classList.add('show'), 50);
         document.body.classList.add('is-offline');
     }
