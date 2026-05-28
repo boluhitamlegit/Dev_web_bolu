@@ -1,12 +1,11 @@
 {
-  "versi": "V29.6",
+  "versi": "V30.0",
   "tanggal": "28 Mei 2026",
   "fitur": [
-    "Harga bahan baku kini ditampilkan pada form Pembelian & Restock.",
-    "Penambahan kalkulasi otomatis total pembelian.",
-    "Penambahan input retur dan potongan pembelian.",
-    "Perhitungan total potongan dan pembelian bersih otomatis.",
-    "Optimalisasi tampilan form pembelian bahan.",
-    "Perubahan menu 'Stok & Produksi' menjadi 'Pembelian Bahan'."
+    "Harga bahan dapat diubah langsung dari form restock.",
+    "Penambahan total harga otomatis per bahan.",
+    "Kalkulasi total pembelian otomatis.",
+    "Manajemen stok difokuskan untuk penyesuaian stok.",
+    "Pengaturan harga dihapus dari manajemen stok."
 ]
 }
