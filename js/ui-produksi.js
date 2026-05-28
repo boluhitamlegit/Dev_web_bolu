@@ -20,7 +20,6 @@ function initTabelHPP() {
                         
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 10px;">
                             <div style="font-weight: 900; color: var(--primary); font-size: 15px;">${escapeHTML(b.nama)}</div>
-                            
                             <div style="display: flex; align-items: center; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; width: 135px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
                                 <span style="font-size: 12px; font-weight: 800; color: var(--primary); padding: 0 12px; background: #f8fafc; height: 42px; display: flex; align-items: center; border-right: 1px solid #e2e8f0;">Rp</span>
                                 <input type="number" id="beli-harga-${i}" value="${harga}" oninput="hitungTotalBeliBahan()" style="height: 42px; font-size: 15px; font-weight: 800; width: 100%; border: none; background: transparent; padding: 0 12px; outline: none; color: var(--primary); text-align: right;" onfocus="this.select()">
@@ -29,13 +28,17 @@ function initTabelHPP() {
 
                         <div style="border-top: 1px dashed #cbd5e1; margin-bottom: 15px;"></div>
 
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 20px;">
                             <div style="font-size: 14px; font-weight: 900; color: var(--text-muted); white-space: nowrap;" id="subtotal-beli-${i}">Rp 0</div>
-                            
                             <div style="display: flex; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.02); border-radius: 8px;">
                                 <input type="number" id="beli-bahan-${i}" class="text-right" value="" placeholder="0" min="0" step="0.01" oninput="hitungTotalBeliBahan()" style="width: 75px; height: 44px; padding: 0 12px; border-radius: 8px 0 0 8px; border: 1px solid #cbd5e1; background: #fff; font-weight: 900; font-size: 18px; outline: none; color: var(--primary);" onfocus="this.select()">
                                 <span style="font-size: 12px; font-weight: 800; color: var(--text-muted); background: #e2e8f0; padding: 0 12px; height: 44px; display: flex; align-items: center; border: 1px solid #cbd5e1; border-left: none; border-radius: 0 8px 8px 0; text-transform: lowercase;">${unit}</span>
                             </div>
+                        </div>
+
+                        <div style="display: flex; flex-direction: column; width: 100%;">
+                            <label style="font-size: 10px; font-weight: 900; color: #15803d; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; text-align: center;">Nama Toko / Supplier</label>
+                            <input type="text" id="beli-supp-${i}" placeholder="Ketik nama toko (opsional)..." style="width: 100%; height: 44px; font-size: 14px; border-radius: 8px; border: 1px solid #86efac; background: #f0fdf4; padding: 0 12px; font-weight: 800; color: #166534; text-align: center; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);" autocomplete="off">
                         </div>
                         
                     </div>
@@ -106,10 +109,12 @@ function initTabelHPP() {
         bahanBaku.forEach((b, i) => {
             let inputEl = document.getElementById(`beli-bahan-${i}`);
             let hargaEl = document.getElementById(`beli-harga-${i}`);
+            let suppEl = document.getElementById(`beli-supp-${i}`); 
             if (inputEl && hargaEl) {
                 let qty = parseFloat(inputEl.value);
                 if (qty > 0) {
                     let hargaBaru = parseFloat(hargaEl.value) || 0;
+                    let toko = suppEl && suppEl.value ? suppEl.value.trim() : "-";
                     
                     b.harga = hargaBaru;
                     b.stok = (b.stok || 0) + qty; 
@@ -118,8 +123,10 @@ function initTabelHPP() {
                     let sub = qty * hargaBaru;
                     totalKotor += sub;
                     let unit = typeof unt === 'function' ? unt(b) : (b.unit || "Gram");
-                    keranjangBeli.push({ nama: b.nama, qty: qty, unit: unit, harga: hargaBaru, subtotal: sub });
+                    keranjangBeli.push({ nama: b.nama, qty: qty, unit: unit, harga: hargaBaru, subtotal: sub, supplier: toko });
+                    
                     inputEl.value = ''; 
+                    if(suppEl) suppEl.value = '';
                 }
             }
         });
@@ -136,11 +143,7 @@ function initTabelHPP() {
         if(bersih < 0) bersih = 0;
 
         if (adaPembelian || retur > 0 || diskon > 0) {
-            let itemsMasuk = keranjangBeli.map(k => ({
-                prod: `${k.nama} (${k.unit})`,
-                qty: k.qty
-            }));
-            
+            let itemsMasuk = keranjangBeli.map(k => ({ prod: `${k.nama} (${k.unit})`, qty: k.qty, supplier: k.supplier }));
             if(itemsMasuk.length === 0) itemsMasuk.push({ prod: "Potongan / Retur Pembelian", qty: 0 });
 
             laporanPenggunaan.push({
@@ -167,8 +170,9 @@ function initTabelHPP() {
         showLoading('Mencetak Struk Pembelian...');
         setTimeout(() => {
             const { jsPDF } = window.jspdf;
+            
             let baseHeader = 40;
-            let itemHeight = keranjangBeli.length > 0 ? (keranjangBeli.length * 10) : 10;
+            let itemHeight = keranjangBeli.length > 0 ? (keranjangBeli.length * 15) : 10;
             let footerHeight = 45; 
             let marginBawah = 25; 
             let totalHeight = baseHeader + itemHeight + footerHeight + marginBawah;
@@ -180,7 +184,9 @@ function initTabelHPP() {
             
             doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1], 0); doc.line(3, 18, 55, 18);
 
-            doc.setFontSize(8.5); doc.text(`Tgl : ${tgl}`, 3, 23); doc.text(`Oleh: ${petugas}`, 3, 27);
+            doc.setFontSize(8.5); 
+            doc.text(`Tgl : ${tgl}`, 3, 23); 
+            doc.text(`Oleh: ${petugas}`, 3, 27);
             doc.line(3, 30, 55, 30);
             
             let currentY = 35;
@@ -190,23 +196,26 @@ function initTabelHPP() {
                     doc.setFont("helvetica", "bold");
                     let nm = item.nama; if(nm.length > 20) nm = nm.substring(0,20)+'...';
                     doc.text(nm, 3, currentY); currentY += 4.5;
-                    
-                    doc.setFont("helvetica", "normal");
+                    if (item.supplier && item.supplier !== "-") {
+                        doc.setFont("helvetica", "italic"); doc.setFontSize(7.5);
+                        doc.text(`(Toko: ${item.supplier})`, 3, currentY); currentY += 4.5;
+                    }
+
+                    doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
                     doc.text(`${item.qty} ${item.unit} x ${rp(item.harga)}`, 3, currentY);
                     doc.text(`${rp(item.subtotal)}`, 55, currentY, {align: 'right'});
-                    currentY += 5;
+                    currentY += 6; 
                 });
             } else {
-                doc.setFont("helvetica", "italic");
-                doc.text("- Hanya Transaksi Retur/Diskon -", 29, currentY, {align: 'center'}); currentY += 5;
+                doc.setFont("helvetica", "italic"); doc.text("- Transaksi Retur/Diskon -", 29, currentY, {align: 'center'}); currentY += 5;
             }
             
-            doc.setLineWidth(0.2); doc.setLineDashPattern([], 0); doc.line(3, currentY, 55, currentY); currentY += 5;
+            doc.setLineWidth(0.2); doc.setLineDashPattern([], 0); doc.line(3, currentY-2, 55, currentY-2); currentY += 3;
+
             doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
             doc.text("Pembelian Kotor", 3, currentY); doc.text(rp(totalKotor), 55, currentY, {align: 'right'}); currentY += 4.5;
             doc.text("Retur Beli", 3, currentY); doc.text("- " + rp(retur), 55, currentY, {align: 'right'}); currentY += 4.5; 
             doc.text("Potongan/Diskon", 3, currentY); doc.text("- " + rp(diskon), 55, currentY, {align: 'right'}); currentY += 5;
-
             doc.setLineDashPattern([1, 1], 0); doc.line(3, currentY, 55, currentY); currentY += 5;
 
             doc.setFont("helvetica", "bold"); doc.setFontSize(8);
@@ -214,7 +223,7 @@ function initTabelHPP() {
             
             currentY += 8;
             doc.setFont("helvetica", "italic"); doc.setFontSize(7.5);
-            doc.text("Bolu Sakinah - Internal System", 29, currentY, {align: 'center'});
+            doc.text("Bolu Sakinah - Pusat Tasikmalaya", 29, currentY, {align: 'center'});
 
             doc.save(`Pembelian_${tgl}_${Date.now()}.pdf`);
             hideLoading(); showToast("Data Disimpan & Struk Dicetak!", "success");
@@ -228,57 +237,53 @@ function initTabelHPP() {
         let filterDateEl = document.getElementById('restock-tanggal');
         let filterDate = filterDateEl && filterDateEl.value ? filterDateEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
         
-        let dataHarian = laporanPenggunaan.filter(l => l.tgl === filterDate);
+        let dataHarian = laporanPenggunaan.filter(l => l.tgl === filterDate && l.prod === "RESTOCK BAHAN");
         
         if(dataHarian.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada pergerakan bahan di tanggal ini.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada riwayat pembelian bahan di tanggal ini.</td></tr>`;
             return;
         }
         
         let htmlContent = ''; 
         let rekapMasuk = {};
-        let rekapKeluar = {};
 
         let reversedLaporan = [...dataHarian].reverse();
         
         reversedLaporan.forEach((l) => {
             let realIdx = laporanPenggunaan.findIndex(orig => orig.id === l.id); 
-            
-            let isRestock = l.prod === "RESTOCK BAHAN";
-            let rowColor = isRestock ? 'background-color: rgba(34, 197, 94, 0.05);' : '';
-            let icon = isRestock ? '<i class="fas fa-arrow-down" style="color:#22c55e;" title="Bahan Masuk"></i>' : '<i class="fas fa-arrow-up" style="color:#ef4444;" title="Bahan Keluar"></i>';
-            let qtyText = isRestock ? `<b>${l.qty}</b> Jenis` : `<b>${l.qty}</b> Lyg`;
+            let qtyText = `<b>${l.qty}</b> Jenis`;
+
             let detailItemsHtml = '';
             if (l.items && l.items.length > 0) {
-                detailItemsHtml = `<div style="margin-top: 8px; font-size: 11.5px; color: var(--text-muted); display: flex; flex-direction: column; gap: 5px; width: 100%;">`;
+                detailItemsHtml = `<div style="margin-top: 8px; font-size: 11.5px; color: var(--text-muted); display: flex; flex-direction: column; width: 100%;">`;
+                
                 l.items.forEach(it => {
                     let displayQty = Number.isInteger(it.qty) ? it.qty : parseFloat(it.qty).toFixed(2);
+                    let suppLabel = it.supplier && it.supplier !== '-' ? `<div style="color: #22c55e; font-size: 10px; font-weight: 800; margin-top: 2px;"><i class="fas fa-store"></i> Toko: ${escapeHTML(it.supplier)}</div>` : '';
+                    
                     detailItemsHtml += `
-                    <div style="display: flex; justify-content: flex-end; gap: 8px; width: 100%;">
-                        <span style="text-align: right;">${it.prod}</span> 
-                        <b style="white-space: nowrap;">${displayQty}</b>
+                    <div style="display: flex; flex-direction: column; width: 100%; border-bottom: 1px dashed #e2e8f0; padding-bottom: 6px; margin-bottom: 6px;">
+                        <div style="display: flex; justify-content: space-between; gap: 8px;">
+                            <span style="text-align: left; font-weight: 600;">${it.prod}</span> 
+                            <b style="white-space: nowrap; color: var(--primary);">${displayQty}</b>
+                        </div>
+                        ${suppLabel}
                     </div>`;
 
-                    if (isRestock) {
-                        if (!rekapMasuk[it.prod]) rekapMasuk[it.prod] = 0;
-                        rekapMasuk[it.prod] += parseFloat(it.qty) || 0;
-                    } else {
-                        if (!rekapKeluar[it.prod]) rekapKeluar[it.prod] = 0;
-                        rekapKeluar[it.prod] += parseFloat(it.qty) || 0;
-                    }
+                    let cleanName = it.prod.split(' (')[0]; 
+                    if (!rekapMasuk[cleanName]) rekapMasuk[cleanName] = 0;
+                    rekapMasuk[cleanName] += parseFloat(it.qty) || 0;
                 });
                 detailItemsHtml += `</div>`;
             }
 
-            let judulKeterangan = isRestock ? `<b>RESTOCK BAHAN</b>` : `<b>${escapeHTML(l.prod)}</b>`;
-
-            htmlContent += `<tr style="${rowColor}">
-                <td data-label="No. Data" style="font-weight:800;">${icon} ${escapeHTML(l.no)}</td>
+            htmlContent += `<tr>
+                <td data-label="No. Data" style="font-weight:800;"><i class="fas fa-arrow-down" style="color:#22c55e;"></i> ${escapeHTML(l.no)}</td>
                 <td data-label="Tanggal">${escapeHTML(l.tgl)}</td>
                 <td data-label="Keterangan & Rincian">
-                    <div style="display: flex; flex-direction: column; align-items: flex-end; width: 100%;">
-                        <div style="color: ${isRestock ? 'var(--success)' : 'var(--primary)'}; font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid ${isRestock ? 'var(--success)' : 'var(--primary)'}; padding-bottom: 4px; margin-bottom: 2px;">
-                            ${judulKeterangan}
+                    <div style="display: flex; flex-direction: column; width: 100%;">
+                        <div style="color: var(--success); font-size: 13.5px; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 1px solid var(--success); padding-bottom: 4px; margin-bottom: 2px;">
+                            <b>PEMBELIAN BAHAN</b>
                         </div>
                         ${detailItemsHtml}
                     </div>
@@ -286,51 +291,33 @@ function initTabelHPP() {
                 <td data-label="Jumlah" class="text-right">${qtyText}</td>
                 <td data-label="Petugas">${escapeHTML(l.petugas)}</td>
                 <td style="display: block; text-align: center; border-top: 1px dashed #cbd5e1; padding: 12px!important; position: static!important; width: 100%;">
-                    <button type="button" onclick="hapusLaporanPenggunaan(${realIdx})" style="background: #fee2e2; border: 1px solid #fca5a5; color: #ef4444; padding: 8px 15px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: 0.2s; font-size: 13px; font-weight: 800; width: auto;" title="Hapus Riwayat">
-                        <i class="fas fa-trash-alt"></i> Hapus Data Laporan
+                    <button type="button" onclick="hapusLaporanPenggunaan(${realIdx})" style="background: #fee2e2; border: 1px solid #fca5a5; color: #ef4444; padding: 8px 15px; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; width: auto;" title="Hapus Riwayat">
+                        <i class="fas fa-trash-alt"></i> Hapus Struk
                     </button>
                 </td>
             </tr>`;
         });
+
         let totalMasukHtml = Object.keys(rekapMasuk).length > 0 ? Object.keys(rekapMasuk).map(k => `
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1px dashed #e2e8f0; padding: 6px 0; font-size: 11px; line-height: 1.4;">
-                <span style="flex: 1; text-align: left;">${k}</span>
-                <b style="white-space: nowrap; text-align: right;">${Number.isInteger(rekapMasuk[k]) ? rekapMasuk[k] : rekapMasuk[k].toFixed(2)}</b>
-            </div>`).join('') : '<div style="color:#a1a1aa; font-style: italic; margin-top:10px; font-size: 11px; text-align: center;">Tidak ada bahan masuk</div>';
-        
-        let totalKeluarHtml = Object.keys(rekapKeluar).length > 0 ? Object.keys(rekapKeluar).map(k => `
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; border-bottom: 1px dashed #e2e8f0; padding: 6px 0; font-size: 11px; line-height: 1.4;">
-                <span style="flex: 1; text-align: left;">${k}</span>
-                <b style="white-space: nowrap; text-align: right;">${Number.isInteger(rekapKeluar[k]) ? rekapKeluar[k] : rekapKeluar[k].toFixed(2)}</b>
-            </div>`).join('') : '<div style="color:#a1a1aa; font-style: italic; margin-top:10px; font-size: 11px; text-align: center;">Tidak ada bahan keluar</div>';
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; border-bottom: 1px dashed #e2e8f0; padding: 8px 0; font-size: 12px;">
+                <span style="flex: 1; text-align: left; font-weight: 700;">${k}</span>
+                <b style="white-space: nowrap; text-align: right; color: var(--primary); font-size: 14px;">${Number.isInteger(rekapMasuk[k]) ? rekapMasuk[k] : rekapMasuk[k].toFixed(2)}</b>
+            </div>`).join('') : '';
 
         htmlContent += `
         <tr style="background: transparent; border: none;">
             <td colspan="6" style="padding: 25px 0 0 0;">
-                <div style="background: #f8fafc; border-radius: 16px; border: 2px solid var(--primary); padding: 25px 15px; box-shadow: 4px 4px 0 var(--primary);">
-                    <div style="text-align: center; margin-bottom: 25px;">
+                <div style="background: #f8fafc; border-radius: 16px; border: 2px solid var(--primary); padding: 25px 20px; box-shadow: 4px 4px 0 var(--primary);">
+                    <div style="text-align: center; margin-bottom: 20px;">
                         <h4 style="margin: 0 0 12px 0; color: var(--primary); font-size: 16px; text-transform: uppercase; letter-spacing: 1px; font-weight: 900;">
-                            <i class="fas fa-chart-pie" style="color: var(--secondary);"></i> Ringkasan Bahan
+                            <i class="fas fa-shopping-basket" style="color: var(--secondary);"></i> Ringkasan Belanja Harian
                         </h4>
-                        <span style="font-size: 12px; color: #fff; font-weight: 800; background: var(--primary); padding: 6px 18px; border-radius: 20px; letter-spacing: 1px;">
-                            TANGGAL: ${filterDate}
-                        </span>
                     </div>
-                    
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
-                        <div style="flex: 1; min-width: 0; background: #fff; padding: 12px 10px; border-radius: 12px; border: 2px solid #22c55e; box-shadow: 2px 2px 0 #22c55e;">
-                            <strong style="color: #22c55e; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; font-size: 11.5px; border-bottom: 2px solid #22c55e; padding-bottom: 8px; text-transform: uppercase;">
-                                <i class="fas fa-arrow-down"></i> <span>Masuk</span>
-                            </strong>
-                            <div style="color: var(--primary);">${totalMasukHtml}</div>
-                        </div>
-
-                        <div style="flex: 1; min-width: 0; background: #fff; padding: 12px 10px; border-radius: 12px; border: 2px solid #ef4444; box-shadow: 2px 2px 0 #ef4444;">
-                            <strong style="color: #ef4444; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; font-size: 11.5px; border-bottom: 2px solid #ef4444; padding-bottom: 8px; text-transform: uppercase;">
-                                <span>Keluar</span> <i class="fas fa-arrow-up"></i> 
-                            </strong>
-                            <div style="color: var(--primary);">${totalKeluarHtml}</div>
-                        </div>
+                    <div style="background: #fff; padding: 15px 20px; border-radius: 12px; border: 2px solid #22c55e; box-shadow: 2px 2px 0 #22c55e;">
+                        <strong style="color: #22c55e; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; font-size: 13px; border-bottom: 2px solid #22c55e; padding-bottom: 10px; text-transform: uppercase;">
+                            <span>Total Keseluruhan Dibeli</span>
+                        </strong>
+                        <div>${totalMasukHtml}</div>
                     </div>
                 </div>
             </td>
