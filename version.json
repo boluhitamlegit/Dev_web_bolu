@@ -1,11 +1,13 @@
 {
-  "versi": "V30.0",
+  "versi": "V30.5",
   "tanggal": "28 Mei 2026",
   "fitur": [
-    "Harga bahan dapat diubah langsung dari form restock.",
-    "Penambahan total harga otomatis per bahan.",
-    "Kalkulasi total pembelian otomatis.",
-    "Manajemen stok difokuskan untuk penyesuaian stok.",
-    "Pengaturan harga dihapus dari manajemen stok."
+    "Hapus log aktivitas per item.",
+    "Log stok kini menampilkan nama petugas dan waktu perubahan.",
+    "History pembelian difokuskan untuk pemasukan bahan.",
+    "Penambahan input toko dan supplier.",
+    "Manajemen stok mendukung stok bahan dan bolu.",
+    "Penambahan informasi stok saat ini.",
+    "Optimalisasi sistem penyesuaian stok."
 ]
 }
