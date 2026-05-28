@@ -562,21 +562,59 @@ function hideLoading() {
 
     function bukaActivityLog() {
         if(!isFirebaseReady) return showToast("Log aktivitas memerlukan koneksi Cloud", "error");
+        
         showLoading("Mengunduh Log...");
         db.collection('bolu_sakinah_log').orderBy('timestamp', 'desc').limit(20).get().then(snap => {
             let html = '<ul style="list-style:none; padding:0; margin:0;">';
-            if(snap.empty) html += '<li>Belum ada data aktivitas.</li>';
+            if(snap.empty) {
+                html += '<li style="text-align:center; color:var(--text-muted); padding: 30px 20px; font-weight: 600;"><i class="fas fa-folder-open" style="font-size: 30px; color: var(--border); margin-bottom: 15px; display: block;"></i>Belum ada data aktivitas.</li>';
+            }
+            
             snap.forEach(doc => {
-                let d = doc.data(); let time = d.timestamp ? new Date(d.timestamp.toDate()).toLocaleString('id-ID') : d.date;
+                let d = doc.data(); 
+                let docId = doc.id; 
+                let time = d.timestamp ? new Date(d.timestamp.toDate()).toLocaleString('id-ID') : d.date;
                 let bgColor = d.action === 'DELETE' ? 'var(--danger)' : (d.action === 'CREATE' ? 'var(--secondary)' : 'var(--primary)');
                 let txtColor = d.action === 'CREATE' ? 'var(--primary)' : 'var(--surface)';
                 if (d.action === 'INTEGRATION') txtColor = 'var(--secondary)'; 
-                
-                html += `<li style="padding: 12px 0; border-bottom: 1px solid var(--border-light);"><strong style="color:${txtColor}; background:${bgColor}; padding:2px 8px; border-radius:4px; font-size:12px;">${d.action}</strong> - ${d.note} <br><small style="color:var(--text-muted); display:inline-block; margin-top:5px;"><i class="far fa-clock"></i> ${time}</small></li>`;
-            }); html += '</ul>';
-            document.getElementById('activity-log-content').innerHTML = html; hideLoading();
-            document.getElementById('activity-modal').style.display = 'flex'; requestAnimationFrame(() => document.getElementById('activity-modal').classList.add('show'));
-        }).catch(e => { hideLoading(); showToast("Gagal memuat log", "error"); });
+                html += `
+                <li style="padding: 15px 0; border-bottom: 1px dashed var(--border); display: flex; justify-content: space-between; align-items: center; gap: 15px;">
+                    <div style="flex: 1; line-height: 1.5;">
+                        <strong style="color:${txtColor}; background:${bgColor}; padding:3px 8px; border-radius:6px; font-size:10px; letter-spacing:0.5px;">${d.action}</strong>
+                        <span style="font-size: 13px; font-weight: 600; color: var(--primary); margin-left: 8px;">${d.note}</span>
+                        <br>
+                        <small style="color:var(--text-muted); display:inline-block; margin-top:6px; font-weight:700;"><i class="far fa-clock"></i> ${time}</small>
+                    </div>
+                    <button onclick="hapusLogAktivitas('${docId}')" style="background: #fee2e2; color: #ef4444; border: 1px solid #fca5a5; padding: 10px; border-radius: 8px; cursor: pointer; flex-shrink: 0; transition: 0.2s;" title="Hapus Log Ini">
+                        <i class="fas fa-trash-alt"></i>
+                    </button>
+                </li>`;
+            }); 
+            html += '</ul>';
+            
+            document.getElementById('activity-log-content').innerHTML = html; 
+            hideLoading();
+            document.getElementById('activity-modal').style.display = 'flex'; 
+            requestAnimationFrame(() => document.getElementById('activity-modal').classList.add('show'));
+        }).catch(e => { 
+            hideLoading(); 
+            showToast("Gagal memuat log", "error"); 
+        });
+    }
+    function hapusLogAktivitas(docId) {
+        confirmDelete("Hapus baris catatan aktivitas ini secara permanen?", () => {
+            if(!isFirebaseReady) return showToast("Penghapusan memerlukan koneksi Cloud", "error");
+            
+            showLoading("Menghapus log...");
+            db.collection('bolu_sakinah_log').doc(docId).delete().then(() => {
+                bukaActivityLog(); 
+                showToast("Log aktivitas berhasil dibersihkan!", "success");
+            }).catch(e => {
+                hideLoading();
+                showToast("Gagal menghapus log dari server.", "error");
+                console.error(e);
+            });
+        });
     }
 
         
@@ -1196,29 +1234,34 @@ function mulaiSinkronisasiRealtime() {
         const tbody = document.getElementById('list-manage-bahan-body');
         const searchQ = document.getElementById('search-manage-bahan').value.toLowerCase();
         tbody.innerHTML = '';
+        let tglEl = document.getElementById('audit-tgl');
+        let petEl = document.getElementById('audit-petugas');
+        
+        if (tglEl && !tglEl.value && typeof getTanggalLokal === 'function') {
+            tglEl.value = getTanggalLokal().slice(0, 10);
+        }
+        if (petEl && (!petEl.value || petEl.value === 'Admin')) {
+            petEl.value = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : "Admin";
+        }
 
+        let htmlBahan = '';
         bahanBaku.forEach((b, i) => {
             if (b.nama.toLowerCase().includes(searchQ)) {
                 let unit = b.isKg ? "kg" : "pcs";
                 let cleanStok = parseFloat((b.stok || 0).toFixed(3));
-                let helperGram = (b.isKg && cleanStok > 0 && cleanStok < 1) 
-                    ? `<div style="font-size:11px; color:var(--secondary); margin-top:8px; font-weight:800; background: var(--primary); padding: 4px 8px; border-radius: 6px; display: inline-block;"><i class="fas fa-info-circle"></i> Setara ${Math.round(cleanStok * 1000)} gram</div>` 
-                    : ``;
-
-                tbody.innerHTML += `
-                    <div style="background: #ffffff; border: 2px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 4px 4px 0px var(--border);">
-                        <div style="font-weight: 800; font-size: 16px; color: var(--primary); margin-bottom: 15px; border-bottom: 3px solid var(--secondary); display: inline-block; padding-bottom: 2px;">
-                            ${escapeHTML(b.nama)}
+                
+                htmlBahan += `
+                    <div style="background: #ffffff; border: 2px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 4px 4px 0px var(--border); margin-bottom: 15px;">
+                        <div style="font-weight: 800; font-size: 15px; color: var(--primary); margin-bottom: 12px; border-bottom: 2px solid #22c55e; display: inline-block; padding-bottom: 2px;">
+                            <i class="fas fa-boxes" style="color: #22c55e; margin-right: 5px;"></i> ${escapeHTML(b.nama)}
                         </div>
-
-                        <div style="display: flex; flex-direction: column; gap: 15px;">
-                            <div>
-                                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted); display: block; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px;">Koreksi Sisa Stok Gudang</label>
-                                <div class="input-group full-width" style="margin: 0; max-width: none;">
-                                    <input type="number" id="edit-m-stok-${i}" value="${cleanStok}" step="0.01" class="has-unit text-right" style="height: 52px; font-size: 16px; font-weight: 700; width: 100%; border-color: #cbd5e1; background: #f8fafc;" onfocus="this.select()">
-                                    <span class="input-unit" style="font-size: 13px; font-weight: 800;">${unit}</span>
-                                </div>
-                                ${helperGram}
+                        <div style="display: flex; flex-direction: column;">
+                            <div style="display: flex; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #fff; margin-bottom: 8px;">
+                                <input type="number" id="edit-m-stok-${i}" value="${cleanStok}" step="0.01" style="height: 46px; width: 100%; border: none; text-align: right; padding-right: 15px; font-size: 17px; font-weight: 900; color: var(--primary); outline: none;" onfocus="this.select()">
+                                <span style="font-size: 12px; font-weight: 900; background: #f1f5f9; padding: 0 15px; height: 46px; display: flex; align-items: center; border-left: 1px solid #cbd5e1; color: var(--text-muted); text-transform: lowercase;">${unit}</span>
+                            </div>
+                            <div style="font-size: 11.5px; color: var(--text-muted); font-weight: 600; background: #f8fafc; padding: 8px 10px; border-radius: 6px; border: 1px dashed #cbd5e1;">
+                                <i class="fas fa-desktop"></i> Stok sistem: <span style="color: var(--primary); font-weight: 900;">${cleanStok}</span> ${unit}
                             </div>
                         </div>
                     </div>
@@ -1226,28 +1269,79 @@ function mulaiSinkronisasiRealtime() {
             }
         });
 
-        if (tbody.innerHTML === '') {
-            tbody.innerHTML = '<div style="padding: 40px 20px; text-align: center; color: var(--text-muted); font-weight: 600;">Bahan baku tidak ditemukan.</div>';
+        let htmlBolu = '';
+        produkBolu.forEach((p, i) => {
+            if (p.nama.toLowerCase().includes(searchQ)) {
+                let rPcs = p.rPcs || 12; 
+                let stokPcs = p.stokPcs || 0;
+                let stokLyg = Math.floor(stokPcs / rPcs);
+                let sisaPcs = stokPcs % rPcs;
+
+                htmlBolu += `
+                    <div style="background: #ffffff; border: 2px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 4px 4px 0px var(--border); margin-bottom: 15px;">
+                        <div style="font-weight: 800; font-size: 15px; color: var(--primary); margin-bottom: 12px; border-bottom: 2px solid #f59e0b; display: inline-block; padding-bottom: 2px;">
+                            <i class="fas fa-birthday-cake" style="color: #f59e0b; margin-right: 5px;"></i> ${escapeHTML(p.nama)}
+                        </div>
+                        <div style="display: flex; flex-direction: column;">
+                            <div style="display: flex; gap: 10px; margin-bottom: 8px;">
+                                <div style="display: flex; flex: 1; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #fff;">
+                                    <input type="number" id="edit-b-lyg-${i}" value="${stokLyg}" min="0" step="1" style="height: 46px; width: 100%; border: none; text-align: center; font-size: 17px; font-weight: 900; color: var(--primary); outline: none;" onfocus="this.select()">
+                                    <span style="font-size: 11px; font-weight: 900; background: #f1f5f9; padding: 0 10px; height: 100%; display: flex; align-items: center; border-left: 1px solid #cbd5e1; color: var(--text-muted);">LYG</span>
+                                </div>
+                                <div style="display: flex; flex: 1; align-items: center; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #fff;">
+                                    <input type="number" id="edit-b-pcs-${i}" value="${sisaPcs}" min="0" step="1" style="height: 46px; width: 100%; border: none; text-align: center; font-size: 17px; font-weight: 900; color: var(--primary); outline: none;" onfocus="this.select()">
+                                    <span style="font-size: 11px; font-weight: 900; background: #f1f5f9; padding: 0 10px; height: 100%; display: flex; align-items: center; border-left: 1px solid #cbd5e1; color: var(--text-muted);">PCS</span>
+                                </div>
+                            </div>
+                            <div style="font-size: 11.5px; color: var(--text-muted); font-weight: 600; background: #fffbeb; padding: 8px 10px; border-radius: 6px; border: 1px dashed #fcd34d;">
+                                <i class="fas fa-desktop"></i> Stok sistem: <span style="color: var(--primary); font-weight: 900;">${stokLyg}</span> Lyg, <span style="color: var(--primary); font-weight: 900;">${sisaPcs}</span> Pcs
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        });
+
+        if (htmlBahan === '' && htmlBolu === '') {
+            tbody.innerHTML = '<div style="padding: 40px 20px; text-align: center; color: var(--text-muted); font-weight: 600;">Data tidak ditemukan.</div>';
+        } else {
+            let finalHtml = '';
+            if (htmlBolu !== '') finalHtml += `<div style="margin-bottom: 30px;"><h4 style="font-size: 13px; font-weight: 900; color: var(--text-muted); margin-bottom: 10px; text-transform: uppercase;">Etalase Bolu</h4>${htmlBolu}</div>`;
+            if (htmlBahan !== '') finalHtml += `<div><h4 style="font-size: 13px; font-weight: 900; color: var(--text-muted); margin-bottom: 10px; text-transform: uppercase;">Gudang Bahan</h4>${htmlBahan}</div>`;
+            tbody.innerHTML = finalHtml;
         }
     }
+
     function simpanPerubahanBahan() {
         showLoading("Menyimpan Koreksi Stok...");
         
+        let tglAudit = document.getElementById('audit-tgl') ? document.getElementById('audit-tgl').value : "-";
+        let petAudit = document.getElementById('audit-petugas') ? document.getElementById('audit-petugas').value : "Admin";
+
         bahanBaku.forEach((b, i) => {
             const inputStok = document.getElementById(`edit-m-stok-${i}`);
-            if (inputStok) {
-                b.stok = parseFloat(inputStok.value) || 0;
+            if (inputStok) b.stok = parseFloat(inputStok.value) || 0;
+        });
+
+        produkBolu.forEach((p, i) => {
+            const inputLyg = document.getElementById(`edit-b-lyg-${i}`);
+            const inputPcs = document.getElementById(`edit-b-pcs-${i}`);
+            if (inputLyg && inputPcs) {
+                let rPcs = p.rPcs || 12; 
+                p.stokPcs = ((parseInt(inputLyg.value) || 0) * rPcs) + (parseInt(inputPcs.value) || 0);
             }
         });
 
         saveData();
         if(typeof initTabelHPP === 'function') initTabelHPP(); 
+        if(typeof renderPenjualan === 'function') renderPenjualan();
         
         setTimeout(() => {
             hideLoading();
             tutupModal('manajemen-bahan-modal');
             showToast("Stok Fisik berhasil dikoreksi!", "success");
-            logActivity("UPDATE", "Melakukan Koreksi Stok Gudang");
+        
+            logActivity("UPDATE", `Koreksi Audit Stok pada ${tglAudit}. Dilakukan oleh petugas: ${petAudit}`);
         }, 500);
     }
     function goHome() {
