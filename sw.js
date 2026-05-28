@@ -5,7 +5,7 @@ const ASSETS_TO_CACHE = [
   '/css/style.css',
   '/js/firebase-config.js',
   '/js/data-utils.js',
-  '/js/auth.min.js',
+  '/js/auth.js',
   '/js/ui-pesanan.js',
   '/js/ui-penjualan.js',
   '/js/ui-produksi.js',
