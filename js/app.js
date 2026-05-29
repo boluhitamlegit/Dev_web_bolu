@@ -1758,7 +1758,7 @@ window.updateHeroWidget = function() {
             widgetHero.innerHTML = `
                 <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
                     <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Omset Hari Ini</div>
-                    <div style="font-size: 15px; font-weight: 900; color: var(--secondary);">${typeof rp === 'function' ? rp(widgetOmset) : 'Rp ' + widgetOmset.toLocaleString('id-ID')}</div>
+                    <div style="font-size: 14px; font-weight: 900; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${typeof rp === 'function' ? rp(widgetOmset) : 'Rp ' + widgetOmset.toLocaleString('id-ID')}</div>
                 </div>
                 <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
                     <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Pesanan Hari Ini</div>
@@ -1773,7 +1773,7 @@ window.updateHeroWidget = function() {
             widgetHero.innerHTML = `
                 <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
                     <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Bolu Terjual</div>
-                    <div style="font-size: 15px; font-weight: 900; color: var(--secondary);">${widgetBoluTerjual} <span style="font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.6);">Pcs</span></div>
+                    <div style="font-size: 14px; font-weight: 900; color: var(--secondary);">${widgetBoluTerjual} <span style="font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.6);">Pcs</span></div>
                 </div>
                 <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
                     <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Pesanan Hari Ini</div>
