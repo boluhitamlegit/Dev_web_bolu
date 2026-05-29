@@ -481,7 +481,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v30.5
+                    Sistem Bolu Sakinah • v31.0
                 </span>
             </div>
 
@@ -536,29 +536,42 @@
         </div>
     </div>
     <div id="page-hpp" class="page-container">
-
-    <div class="card form-input-card" style="margin-bottom: 25px;">
+        <div class="card form-input-card" style="margin-bottom: 25px;">
             <div class="card-header" style="border-bottom: none; margin-bottom: 10px;">
                 <h2><i class="fas fa-shopping-cart"></i> Form Pembelian Bahan (Restock)</h2>
                 <span style="font-size: 12px; color: var(--text-muted); font-weight: 600; display: inline-block; margin-top: 5px;">Input belanja bahan baku harian untuk menambah stok.</span>
             </div>
-           <div class="form-grid" style="margin-bottom: 15px;">
-                <div class="form-group"><label>Tanggal</label><input type="date" id="restock-tanggal" style="font-weight: 800; background: #fff;"></div>
-                <div class="form-group"><label>Nama Petugas</label><input type="text" id="restock-petugas" readonly style="font-weight: 800; background: var(--accent); color: var(--primary);"></div>
+            <div class="form-grid" style="margin-bottom: 15px;">
+                <div class="form-group" style="margin: 0;">
+                    <label>Tanggal</label>
+                    <input type="date" id="restock-tanggal" onchange="renderLaporanPenggunaan()" style="font-weight: 800; background: #fff;">
+                </div>
+
+                <div class="form-group" style="grid-column: 1 / -1; margin: 0; position: relative;">
+                    <label style="color: var(--success);"><i class="fas fa-store"></i> Toko / Supplier Pembelian</label>
+                    <div class="autocomplete-wrapper" style="margin: 0; width: 100%;">
+                        <input type="text" id="restock-supplier" placeholder="Ketik atau pilih nama toko supplier..." oninput="filterSupplier(this)" onfocus="filterSupplier(this)" onblur="setTimeout(() => { let el = document.getElementById('list-supplier-restock'); if(el) el.style.display='none'; }, 200)" style="font-weight: 800; background: #f0fdf4; border: 1px solid #bbf7d0; padding: 0 15px; width: 100%; height: 48px; border-radius: 8px; color: #166534;" autocomplete="off">
+                        <ul id="list-supplier-restock" class="autocomplete-list"></ul>
+                    </div>
+                </div>
+
+                <div class="form-group" style="margin: 0;">
+                    <label>Nama Petugas</label>
+                    <input type="text" id="restock-petugas" readonly style="font-weight: 800; background: var(--accent); color: var(--primary);">
+                </div>
             </div>
             <div class="table-responsive" style="margin-bottom: 15px; max-height: 400px; overflow-y: auto; border: 2px solid var(--border);">
                 <table class="table" style="width: 100%; margin: 0;">
                     <thead style="position: sticky; top: 0; z-index: 2; background: #f8fafc;">
                         <tr>
-                            <th style="width: 55%;">Nama Bahan & Harga</th>
-                            <th style="width: 45%;" class="text-right">Jml Belanja</th>
+                            <th style="width: 50%;">Nama Bahan & Harga</th>
+                            <th style="width: 50%;" class="text-right">Jml Belanja</th>
                         </tr>
                     </thead>
                     <tbody id="tabel-beli-bahan-body">
-                        </tbody>
+                    </tbody>
                 </table>
             </div>
-            
             <div style="background: #f8fafc; padding: 18px; border-radius: 12px; border: 1px solid #cbd5e1; margin-bottom: 20px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 13.5px; font-weight: 700; color: #475569;">
                     <span>Jumlah Pembelian Kotor</span>
@@ -1091,6 +1104,10 @@
                 <div class="icon-wrapper" style="background: #ccfbf1; color: var(--primary);"><i class="fas fa-address-book"></i></div>
                 <span>Pelanggan</span>
             </div>
+            <div class="accurate-menu-btn" onclick="bukaModalManajemenSupplier()">
+             <div class="icon-wrapper" style="background: #dcfce7; color: var(--primary);"><i class="fas fa-truck-loading"></i></div>
+             <span>Toko / Supplier</span>
+            </div>
             <div class="accurate-menu-btn" onclick="bukaModalAdminAuth()">
                 <div class="icon-wrapper" style="background: #f3e8ff; color: var(--primary);"><i class="fas fa-user-shield"></i></div>
                 <span>Pegawai</span>
@@ -1120,5 +1137,36 @@
          <span>Checklist</span>
      </button>
  </nav>
+ <div id="modal-manajemen-supplier" class="modal-overlay">
+     <div class="modal-box" style="max-width: 600px; width: 95%;">
+         <button class="btn-close" onclick="tutupModal('modal-manajemen-supplier')">&times;</button>
+         <h2 style="margin-bottom: 20px;"><i class="fas fa-truck-loading" style="color: var(--secondary);"></i> Database Supplier</h2>
+
+         <div style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px dashed #cbd5e1; margin-bottom: 20px;">
+             <div class="form-group" style="margin-bottom: 12px;">
+                 <label style="font-size: 11px;">Nama Toko / Supplier</label>
+                 <input type="text" id="db-supp-nama" placeholder="Ketik nama toko..." style="font-weight:800;">
+             </div>
+             <div class="form-group" style="margin-bottom: 15px;">
+                 <label style="font-size: 11px;">Alamat / Keterangan Tambahan</label>
+                 <input type="text" id="db-supp-alamat" placeholder="Ketik alamat atau kontak...">
+             </div>
+             <button class="btn btn-success" style="width: 100%; border: none; box-shadow: 0 4px 10px rgba(185, 255, 102, 0.4);" onclick="tambahSupplierKeDB()"><i class="fas fa-save"></i> Simpan Data Toko</button>
+         </div>
+
+         <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
+             <table class="table" style="width: 100%; margin: 0;">
+                 <thead style="position: sticky; top: 0; background: #f8fafc; z-index: 2;">
+                     <tr>
+                         <th>Nama Toko</th>
+                         <th>Alamat & Keterangan</th>
+                         <th class="text-center" style="width: 60px;">Aksi</th>
+                     </tr>
+                 </thead>
+                 <tbody id="list-supplier-db-body"></tbody>
+             </table>
+         </div>
+     </div>
+ </div>
 </body>
 </html>
