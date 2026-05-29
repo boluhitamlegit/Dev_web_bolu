@@ -481,7 +481,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v31.0
+                    Sistem Bolu Sakinah • v32.0
                 </span>
             </div>
 
@@ -604,23 +604,7 @@
             </button>
         </div>
 
-        <div class="card" style="margin-bottom: 25px;">
-            <div class="card-header" style="border-bottom: 2px dashed var(--border); padding-bottom: 15px; margin-bottom: 15px;">
-                <h2 style="margin: 0; font-size: 18px; color: var(--primary);"><i class="fas fa-boxes"></i> Stok Gudang Bahan Baku</h2>
-            </div>
-            <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
-                <table class="table" style="width: 100%;">
-                    <thead style="position: sticky; top: 0; z-index: 2; background: #f8fafc;">
-                        <tr>
-                            <th>Nama Bahan</th>
-                            <th class="text-right">Sisa Stok Tersedia</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabel-stok-bahan-body">
-                        </tbody>
-                </table>
-            </div>
-        </div>
+       
         <div class="card">
             <div class="card-header" style="cursor: pointer; border-bottom: none; padding-bottom: 0;" onclick="toggleHistoryHPP()">
                 <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; margin: 0;">
@@ -654,6 +638,31 @@
             </div>
         </div>
     </div>
+    <div id="page-stok" class="page-container">
+        <div style="background: linear-gradient(135deg, #191A23 0%, #292A32 100%); color: white; padding: 25px 20px; border-radius: var(--radius-lg); margin-bottom: 25px; border: 2px solid var(--primary); box-shadow: 4px 4px 0 var(--primary); position: relative; overflow: hidden;">
+            <div style="position: relative; z-index: 2;">
+                <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">Informasi Stok</h1>
+                <p style="margin-top: 8px;font-size: 13px;color: rgba(255,255,255,0.72);font-weight: 400;letter-spacing: 0.3px;">Pantau sisa stok etalase bolu dan gudang bahan baku.</p>
+            </div>
+            <i class="fas fa-boxes" style="position: absolute; right: -15px; bottom: -15px; font-size: 110px; color: rgba(255,255,255,0.04); transform: rotate(-15deg);"></i>
+        </div>
+
+        <div class="card" style="margin-bottom: 25px;">
+            <div class="card-header" style="border-bottom: none; margin-bottom: 5px;">
+                <h2 style="margin: 0; font-size: 18px; color: var(--primary);"><i class="fas fa-birthday-cake" style="color: #f59e0b; background: #fffbeb; padding: 8px; border-radius: 8px; border: 1px solid #fcd34d;"></i> Stok Etalase Bolu</h2>
+            </div>
+            <div id="grid-stok-bolu" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px;">
+            </div>
+        </div>
+
+        <div class="card" style="margin-bottom: 25px;">
+            <div class="card-header" style="border-bottom: none; margin-bottom: 5px;">
+                <h2 style="margin: 0; font-size: 18px; color: var(--primary);"><i class="fas fa-boxes" style="color: #22c55e; background: #f0fdf4; padding: 8px; border-radius: 8px; border: 1px solid #bbf7d0;"></i> Stok Gudang Bahan Baku</h2>
+            </div>
+            <div id="grid-stok-bahan" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px;">
+            </div>
+        </div>
+    </div>
 
     <div id="page-checklist" class="page-container">
         
@@ -662,22 +671,28 @@
                 <h2><i class="fas fa-clipboard-check"></i> Form Penggunaan Bahan</h2>
                 <span style="font-size: 12px; color: var(--text-muted); font-weight: 600; display: inline-block; margin-top: 5px;">Input data produksi untuk mendapatkan checklist bahan baku.</span>
             </div>
+            
             <div class="form-grid">
-                <div class="form-group"><label>No. Adonan </label><input type="text" id="chk-no-adonan" readonly style="font-weight: 800; background: var(--accent); color: var(--primary);"></div>
-                <div class="form-group"><label>Tanggal</label><input type="date" id="chk-tanggal" style="font-weight: 800;" onchange="updateAutoNoAdonan()"></div>
-               <div class="form-group">
-                    <label>Nama Varian Bolu</label>
-                    <select id="chk-produk" class="custom-select" style="font-weight: 800;"></select>
-                </div>
-                <div class="form-group">
-                    <label>Target Buat (Loyang)</label>
-                    <div class="input-group full-width">
-                        <input type="number" id="chk-qty" class="text-right has-unit" placeholder="Cth: 20" min="1" style="font-weight: 800;">
-                        <span class="input-unit">loyang</span>
-                    </div>
-                </div>
-                <div class="form-group"><label>Nama Pegawai </label><input type="text" id="chk-petugas" readonly style="font-weight: 800; background: var(--accent); color: var(--primary);"></div>
-            </div>
+    <div class="form-group" style="grid-column: 1 / -1;">
+        <label style="color: var(--success);"><i class="fas fa-store"></i> Lokasi Cabang / Pabrik</label>
+        <select id="chk-cabang-owner" class="custom-select" onchange="filterCabangOwnerAktif=this.value; renderPesanan(); renderPenjualan(); renderChecklistHistory();" style="font-weight: 900; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166634; height: 48px; border-radius: 8px; padding-left: 15px; display: none;"></select>
+        <div id="chk-cabang-pegawai" style="font-weight: 900; background: #e2e8f0; border: 1px solid #cbd5e1; color: #64748b; height: 48px; border-radius: 8px; padding: 0 15px; display: none; align-items: center;">Pusat</div>
+    </div>
+    <div class="form-group"><label>Tanggal Produksi</label><input type="date" id="chk-tanggal" style="font-weight: 800; background: #fff; height: 48px; border-radius: 8px;" onchange="updateAutoNoAdonan()"></div>
+    <div class="form-group"><label>No. Adonan</label><input type="text" id="chk-no-adonan" readonly style="font-weight: 800; background: #f1f5f9; color: var(--text-muted); height: 48px; border-radius: 8px;"></div>
+    <div class="form-group">
+        <label>Nama Varian Bolu</label>
+        <select id="chk-produk" class="custom-select" style="font-weight: 800; background: #fff; height: 48px; border-radius: 8px;"></select>
+    </div>
+    <div class="form-group">
+        <label>Target Buat (Loyang)</label>
+        <div class="input-group full-width" style="margin: 0;">
+            <input type="number" id="chk-qty" class="text-right has-unit" placeholder="Cth: 20" min="1" style="font-weight: 900; background: #fff; height: 48px; border-radius: 8px; font-size: 16px;">
+            <span class="input-unit">loyang</span>
+        </div>
+    </div>
+    <div class="form-group" style="grid-column: 1 / -1;"><label>Nama Pegawai (Penginput)</label><input type="text" id="chk-petugas" readonly style="font-weight: 800; background: var(--accent); color: var(--primary); height: 48px; border-radius: 8px;"></div>
+</div>
             
             <div style="margin-top: 25px;">
                 <button class="btn btn-primary" style="width: 100%; font-size: 15px;" onclick="generateChecklistPreview()"><i class="fas fa-magic"></i> Generate List Bahan Baku</button>
@@ -711,16 +726,17 @@
                 </div>
             </div>
             
-            <div id="area-filter-checklist" style="display: none; margin-top: 20px; border-top: 2px dashed var(--border); padding-top: 20px;">
+           <div id="area-filter-checklist" style="display: none; margin-top: 20px; border-top: 2px dashed var(--border); padding-top: 20px;">
                 <div class="form-grid" style="background: var(--accent); padding: 20px; border-radius: var(--radius-lg); border: 1px solid var(--border); margin-bottom: 10px;">
                     <div class="form-group">
-                        <label style="font-size: 11.5px; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Pilih Tanggal Laporan</label>
+                        <label style="font-size: 11.5px; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Cabang / Pabrik</label>
                         <div class="input-group full-width" style="margin: 0; max-width: 100%;">
-                            <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-day"></i></span>
-                            <input type="date" id="filter-date-checklist" onchange="renderChecklistHistory()" class="has-prefix" style="width: 100%; background: #ffffff; color: var(--primary); border: 2px solid var(--border); padding-left: 45px !important; font-weight: 800; font-size: 15px; letter-spacing: 1px; text-transform: uppercase;">
+                            <span class="input-prefix" style="color: var(--primary); font-size: 14px; left: 15px; z-index: 10;"><i class="fas fa-store"></i></span>
+                            <select id="filter-cabang-checklist-owner" onchange="filterCabangOwnerAktif=this.value; renderPesanan(); renderPenjualan(); renderChecklistHistory();"class="custom-select" style="width: 100%; background: #ffffff; color: var(--primary); border: 2px solid var(--border); padding-left: 45px !important; font-weight: 800; font-size: 14px; height: 44px; display: none;"></select>
+                            <div id="filter-cabang-checklist-pegawai" style="width: 100%; background: #e2e8f0; color: #64748b; border: 2px solid var(--border); padding-left: 45px !important; font-weight: 800; font-size: 14px; height: 44px; border-radius: 8px; display: none; align-items: center;">Pusat</div>
                         </div>
                     </div>
-                    <div class="form-group" style="display: flex; align-items: flex-end;">
+                    <div class="form-group" style="grid-column: 1 / -1;">
                         <button class="btn btn-gold" style="width: 100%; height: 48px; box-shadow: 3px 3px 0px var(--border);" onclick="cetakLaporanHarianChecklist()">
                             <i class="fas fa-file-pdf" style="color: #ef4444; font-size: 18px;"></i> Cetak Laporan PDF
                         </button>
@@ -753,15 +769,26 @@
         </div>
     </div>
     <div id="page-home" class="page-container active">
+        
         <div style="background: linear-gradient(135deg, #191A23 0%, #292A32 100%); color: white; padding: 25px 20px; border-radius: var(--radius-lg); margin-bottom: 25px; border: 2px solid var(--primary); box-shadow: 4px 4px 0 var(--primary); position: relative; overflow: hidden;">
-            <div style="position: relative; z-index: 2;">
-                <span style="background: var(--secondary); color: var(--primary); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid var(--primary); display: inline-flex; align-items: center; gap: 5px; margin-bottom: 12px;">
-                    <i class="fas fa-store"></i> <span id="home-cabang-text">Memuat Cabang...</span>
-                </span>
-                <h1 style="margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.5px;">Halo, <span id="home-user-text" style="color: var(--secondary);">User</span>!</h1>
-                <p style="margin-top: 8px;font-size: 13px;color: rgba(255,255,255,0.72);font-weight: 400;letter-spacing: 0.3px;">Dashboard Manajemen Bolu Sakinah.</p>
+            
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2; margin-bottom: 20px; flex-wrap: wrap; gap: 15px;">
+                <div>
+                    <span style="background: var(--secondary); color: var(--primary); padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; border: 1px solid var(--primary); display: inline-flex; align-items: center; gap: 5px; margin-bottom: 12px;">
+                        <i class="fas fa-store"></i> <span id="home-cabang-text">Memuat...</span>
+                    </span>
+                    <h1 style="margin: 0; font-size: 22px; font-weight: 800; letter-spacing: -0.5px;">Halo, <span id="home-user-text" style="color: var(--secondary);">User</span>!</h1>
+                </div>
+                <div style="text-align: right; background: rgba(0,0,0,0.25); padding: 10px 15px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); backdrop-filter: blur(5px);">
+                    <div id="hero-clock" style="font-size: 18px; font-weight: 900; color: #ffffff; font-variant-numeric: tabular-nums; letter-spacing: 1px;">00:00:00</div>
+                    <div id="hero-date" style="font-size: 11px; font-weight: 600; color: var(--secondary); margin-top: 2px;">Memuat tanggal...</div>
+                </div>
             </div>
-            <i class="fas fa-cookie-bite" style="position: absolute; right: -15px; bottom: -15px; font-size: 130px; color: rgba(255,255,255,0.03); transform: rotate(-15deg);"></i>
+
+            <div id="hero-summary-cards" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; position: relative; z-index: 2;">
+                </div>
+
+            <i class="fas fa-chart-pie" style="position: absolute; right: -15px; bottom: -15px; font-size: 130px; color: rgba(255,255,255,0.03); transform: rotate(-15deg); z-index: 1;"></i>
         </div>
 
         <div style="font-weight: 800; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--primary); margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
@@ -770,55 +797,45 @@
 
         <div class="accurate-grid" id="home-grid-menu"></div>
     </div>
-    <div id="page-pesanan" class="page-container">
-        <div class="card">
-            <div class="card-header" style="border-bottom: 2px dashed var(--border); padding-bottom: 15px; margin-bottom: 15px;">
+   <div id="page-pesanan" class="page-container">
+        
+       <div class="card" style="margin-bottom: 20px; padding: 25px 20px;">
+            <div class="card-header" style="border-bottom: none; padding-bottom: 0; margin-bottom: 15px;">
                 <div style="width: 100%; display: flex; flex-direction: column; gap: 15px;">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
-                        <h2 style="margin: 0;"><i class="fas fa-users"></i> Rekap Pesanan</h2>
+                        <h2 style="margin: 0; font-size: 22px;"><i class="fas fa-users" style="color: var(--secondary); background: var(--primary); padding: 8px; border-radius: 8px; margin-right: 5px;"></i> Rekap Pesanan</h2>
                     </div>
                     
-                    <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
-                        <div class="input-group" style="width: 100%; max-width: 100%; margin: 0;">
-                            <span class="input-prefix" style="color: var(--secondary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-check"></i></span>
-                            <input type="date" id="filter-date-pesanan" onchange="renderPesanan()" class="has-prefix" style="width: 100%; background: var(--primary); color: var(--secondary); border: 2px solid var(--primary); padding-left: 45px !important; font-weight: 800; font-size: 15px; letter-spacing: 1px; text-transform: uppercase;" title="Pilih Tanggal Pesanan">
+                    <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 5px;">
+                    <div class="input-group" style="margin: 0; width: 100%;">
+                        <span class="input-prefix" style="color: var(--primary); font-size: 15px; left: 15px;"><i class="fas fa-calendar-check"></i></span>
+                        <input type="date" id="filter-date-pesanan" onchange="renderPesanan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 14px; border: 2px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: var(--primary); height: 50px;">
+                    </div>
+                    <div style="position: relative; width: 100%;">
+                        <span style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--primary); font-size: 14px; z-index: 10; pointer-events: none;"><i class="fas fa-store"></i></span>
+                        <select id="filter-cabang-pesanan-owner" onchange="filterCabangOwnerAktif=this.value; renderPesanan(); renderPenjualan(); renderChecklistHistory();" class="custom-select" style="width: 100%; padding-left: 42px !important; font-weight: 800; font-size: 14px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #f8fafc; color: var(--primary); height: 50px; display: none;">
+                            <option value="semua">-- Semua Cabang --</option>
+                        </select>
+                        <div id="filter-cabang-pesanan-pegawai" style="width: 100%; padding-left: 42px; font-weight: 800; font-size: 14px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #e2e8f0; color: #64748b; height: 50px; display: none; align-items: center; box-sizing: border-box;">Memuat...</div>
+                    </div>
+                    <div style="display: flex; gap: 10px; width: 100%;">
+                        <div class="input-group" style="flex: 1; margin: 0;">
+                            <span class="input-prefix"><i class="fas fa-search"></i></span>
+                            <input type="text" id="search-pesanan" placeholder="Cari pemesan..." oninput="debouncedRenderPesanan()" class="has-prefix" style="width: 100%; font-weight: 700; height: 50px; border-radius: 12px; border: 1px solid #cbd5e1;">
                         </div>
-                        
-                        <div style="display: flex; gap: 10px; width: 100%;">
-                            <div class="input-group" style="flex: 1; max-width: 100%; margin: 0;">
-                                <span class="input-prefix"><i class="fas fa-search"></i></span>
-                                <input type="text" id="search-pesanan" placeholder="Cari pemesan..." oninput="debouncedRenderPesanan()" class="has-prefix" style="width: 100%; font-weight: 700;">
-                            </div>
-
-                            <button class="btn btn-danger" style="height: 48px; width: 55px; padding: 0; display: flex; justify-content: center; align-items: center; flex-shrink: 0; border-radius: var(--radius-sm);" onclick="document.getElementById('filter-date-pesanan').value = new Date().toISOString().slice(0,10); document.getElementById('search-pesanan').value=''; renderPesanan(); showToast('Kembali ke Hari Ini', 'success');" title="Reset ke Hari Ini">
-                                <i class="fas fa-sync-alt"></i>
-                            </button>
-                           <button 
-                            class="btn btn-primary"
-                            style="
-                                height: 48px;
-                                width: 48px;
-                                padding: 0;
-                                display: flex;
-                                justify-content: center;
-                                align-items: center;
-                                flex-shrink: 0;
-                                border-radius: 14px;
-                            "
-                            onclick="
-                                document.getElementById('filter-date-pesanan').value = ''; 
-                                renderPesanan(); 
-                                showToast('Semua Data Ditampilkan', 'success');
-                            "
-                            title="Reset Filter"
-                        >
+                        <button class="btn btn-danger" style="height: 50px; width: 50px; padding: 0; display: flex; justify-content: center; align-items: center; flex-shrink: 0; border-radius: 12px; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.1);" onclick="document.getElementById('filter-date-pesanan').value = new Date().toISOString().slice(0,10); document.getElementById('search-pesanan').value=''; renderPesanan(); showToast('Kembali ke Hari Ini', 'success');" title="Reset ke Hari Ini">
+                            <i class="fas fa-sync-alt"></i>
+                        </button>
+                        <button class="btn btn-primary" style="height: 50px; width: 50px; padding: 0; display: flex; justify-content: center; align-items: center; flex-shrink: 0; border-radius: 12px; box-shadow: inset 0 -2px 0 rgba(0,0,0,0.2);" onclick="document.getElementById('filter-date-pesanan').value = ''; renderPesanan(); showToast('Semua Data Ditampilkan', 'success');" title="Tampilkan Semua Waktu">
                             <i class="fas fa-list"></i>
                         </button>
-                        </div>
                     </div>
                 </div>
+                </div>
             </div>
+        </div>
 
+        <div class="card">
             <div id="panel-rekap-pesanan" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
                 </div>
 
@@ -829,7 +846,9 @@
                     <tfoot id="tabel-pesanan-foot"></tfoot>
                 </table>
             </div>
-        </div> <button class="fab-tambah-pesanan" onclick="tambahPesanan()" title="Tambah Pesanan Baru">
+        </div>
+
+        <button class="fab-tambah-pesanan" onclick="tambahPesanan()" title="Tambah Pesanan Baru">
             <i class="fas fa-plus"></i>
         </button>
 
@@ -852,52 +871,34 @@
                     </div>
                     
                     <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 5px;">
-                        <div style="display: flex; gap: 10px; width: 100%;">
-                            <div class="input-group" style="width: 100%; margin: 0; max-width: 100%; flex: 1;">
-                                <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-alt"></i></span>
-                                <input type="date" id="filter-date-penjualan" onchange="renderPenjualan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: var(--primary); height: 52px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
-                            </div>
-                            <button 
-                            class="btn btn-danger"
-                            style="
-                                height: 48px;
-                                width: 48px;
-                                padding: 0;
-                                border-radius: 14px;
-                                border: none;
-                                font-size: 14px;
-                                display: flex;
-                                align-items: center;
-                                justify-content: center;
-                                flex-shrink: 0;
-                            "
-                            onclick="
-                                document.getElementById('filter-date-penjualan').value=''; 
-                                renderPenjualan(); 
-                                showToast('Menampilkan Semua Waktu', 'success');
-                            "
-                            title="Semua Waktu"
-                        >
+                    <div style="display: flex; gap: 10px; width: 100%;">
+                        <div class="input-group" style="width: 100%; margin: 0; max-width: 100%; flex: 1;">
+                            <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-alt"></i></span>
+                            <input type="date" id="filter-date-penjualan" onchange="renderPenjualan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: var(--primary); height: 52px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                        </div>
+                        <button class="btn btn-danger" style="height: 52px; width: 52px; padding: 0; border-radius: 14px; border: none; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" onclick="document.getElementById('filter-date-penjualan').value=''; renderPenjualan(); showToast('Menampilkan Semua Waktu', 'success');" title="Semua Waktu">
                             <i class="fas fa-list"></i>
                         </button>
-                        </div>
-                        <div class="input-group" style="width: 100%; margin: 0; max-width: 100%;">
-                            <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-store"></i></span>
-                            <select id="filter-cabang-penjualan" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #f8fafc; color: var(--primary); height: 52px; appearance: none; background-image: url('data:image/svg+xml;charset=UTF-8,%3csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'none\' stroke=\'%23191A23\' stroke-width=\'3\' stroke-linecap=\'round\' stroke-linejoin=\'round\'%3e%3cpolyline points=\'6 9 12 15 18 9\'%3e%3c/polyline%3e%3c/svg%3e'); background-repeat: no-repeat; background-position: right 15px center; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
-                            </select>
-                        </div>
                     </div>
+                    <div style="position: relative; width: 100%;">
+                        <span style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--primary); font-size: 16px; z-index: 10; pointer-events: none;"><i class="fas fa-store"></i></span>
+                        <select id="filter-cabang-penjualan-owner" onchange="filterCabangOwnerAktif=this.value; renderPesanan(); renderPenjualan(); renderChecklistHistory();" class="custom-select" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #f8fafc; color: var(--primary); height: 52px; display: none;">
+                            <option value="semua">-- Semua Cabang --</option>
+                        </select>
+                        <div id="filter-cabang-penjualan-pegawai" style="width: 100%; padding-left: 45px; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #e2e8f0; color: #64748b; height: 52px; display: none; align-items: center; box-sizing: border-box;">Memuat...</div>
+                    </div>
+                </div>
                 </div>
             </div>
         </div>
 
-        <div style="background: linear-gradient(135deg, #191A23 0%, #292A32 100%); color: white; padding: 25px 20px; border-radius: 18px; margin-bottom: 25px; border: 2px solid var(--primary); box-shadow: 4px 4px 0px var(--secondary); display: flex; justify-content: space-between; align-items: center; position: relative; overflow: hidden;">
-            <div style="position: relative; z-index: 2;">
-                <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #a1a1aa; font-weight: 800;">Total Omset Terfilter</span>
-                <h1 id="total-omset-penjualan" style="margin: 5px 0 0 0; font-size: 28px; color: var(--secondary); font-weight: 900; letter-spacing: -0.5px;">Rp 0</h1>
-            </div>
-            <i class="fas fa-wallet" style="font-size: 65px; color: rgba(255,255,255,0.04); position: absolute; right: -5px; bottom: -15px; z-index: 1; transform: rotate(-10deg);"></i>
-        </div>
+        <div id="omset-global-card" style="background: linear-gradient(135deg, #191A23 0%, #292A32 100%); color: white; padding: 25px 20px; border-radius: 18px; margin-bottom: 25px; border: 2px solid var(--primary); box-shadow: 4px 4px 0px var(--secondary); display: flex; justify-content: space-between; align-items: center; position: relative; overflow: hidden;">
+         <div style="position: relative; z-index: 2;">
+             <span style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #a1a1aa; font-weight: 800;">Total Omset Terfilter</span>
+             <h1 id="total-omset-penjualan" style="margin: 5px 0 0 0; font-size: 28px; color: var(--secondary); font-weight: 900; letter-spacing: -0.5px;">Rp 0</h1>
+         </div>
+         <i class="fas fa-wallet" style="font-size: 65px; color: rgba(255,255,255,0.04); position: absolute; right: -5px; bottom: -15px; z-index: 1; transform: rotate(-10deg);"></i>
+     </div>
 
         <div id="penjualan-aktif-wrapper" style="margin-bottom: 25px;">
             </div>
@@ -1133,10 +1134,10 @@
          <span>Penjualan</span>
      </button>
      <button class="bottom-nav-item" onclick="bukaPage('page-checklist', this)">
-         <i class="fas fa-clipboard-check"></i>
-         <span>Checklist</span>
-     </button>
- </nav>
+      <i class="fas fa-clipboard-check"></i>
+      <span>Checklist</span>
+  </button>
+</nav>
  <div id="modal-manajemen-supplier" class="modal-overlay">
      <div class="modal-box" style="max-width: 600px; width: 95%;">
          <button class="btn-close" onclick="tutupModal('modal-manajemen-supplier')">&times;</button>
