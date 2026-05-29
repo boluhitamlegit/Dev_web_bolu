@@ -95,6 +95,7 @@ window.tutupModal = function(id) {
     let daftarCabang = ["Pusat Tasikmalaya"];
     let daftarToken = [];
     let sesiAktif = null; 
+    let filterCabangOwnerAktif = "";
     let isPdfLoaded = false;
     let isModeEditHPP = false;
     let cashChartInstance = null;
@@ -1657,4 +1658,140 @@ setTimeout(() => {
             }
         });
     }
-}, 3000); 
+}, 3000);
+window.renderHomeMenu = function() {
+    if(!sesiAktif) return;
+    
+    if(document.getElementById("home-user-text")) document.getElementById("home-user-text").innerText = sesiAktif.username;
+    if(document.getElementById("home-cabang-text")) document.getElementById("home-cabang-text").innerText = sesiAktif.cabang;
+  
+    if (typeof updateHeroWidget === 'function') updateHeroWidget();
+    let omsetCard = document.getElementById("omset-global-card");
+    if(omsetCard) {
+        if(sesiAktif.role === 'owner') {
+            omsetCard.style.display = 'flex'; 
+        } else {
+            omsetCard.style.display = 'none'; 
+        }
+    }
+    
+    let e = document.getElementById("home-grid-menu");
+    if(!e) return;
+    e.innerHTML = "";
+    
+    let a = [
+        {id:"page-penjualan", name:"Kasir Penjualan", icon:"fa-cash-register", bg:"#b9ff66", ownerOnly: false},
+        {id:"page-stok", name:"Pemantauan Stok", icon:"fa-boxes", bg:"#fef3c7", ownerOnly: false}, 
+        {id:"page-pesanan", name:"Rekap Pesanan", icon:"fa-clipboard-list", bg:"#e0f2fe", ownerOnly: false},
+        {id:"page-checklist", name:"Checklist Bahan", icon:"fa-clipboard-check", bg:"#f3e8ff", ownerOnly: false},
+        {id:"page-hpp", name:"Restock Bahan", icon:"fa-shopping-cart", bg:"#ffedd5", ownerOnly: true},
+        {id:"page-dashboard", name:"Dashboard Laba", icon:"fa-chart-pie", bg:"#ccfbf1", ownerOnly: true},
+        {id:"page-kas", name:"Buku Kas", icon:"fa-wallet", bg:"#fee2e2", ownerOnly: true},
+        {id:"page-pengaturan", name:"Database Master", icon:"fa-tools", bg:"#f1f5f9", ownerOnly: true}
+    ];
+    
+    a.forEach(item => {
+        if(item.ownerOnly && sesiAktif.role !== "owner") return;
+        e.innerHTML += `
+            <div class="accurate-menu-btn" onclick="bukaPage('${item.id}', null)">
+                <div class="icon-wrapper" style="background: ${item.bg}; color: var(--primary);">
+                    <i class="fas ${item.icon}"></i>
+                </div>
+                <span>${item.name}</span>
+            </div>`;
+    });
+};
+
+window.updateHeroWidget = function() {
+        if (!sesiAktif) return;
+        let todayStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+        let userRole = sesiAktif.role || 'guest';
+        let userCabang = sesiAktif.cabang || "Pusat Tasikmalaya";
+
+        let widgetPesanan = 0;
+        let widgetAdonan = 0;
+        let widgetOmset = 0;
+        let widgetBoluTerjual = 0;
+        if (typeof pesanan !== 'undefined') {
+            pesanan.forEach(p => {
+                let matchCabang = (userRole === 'owner') ? true : (p.cabang === userCabang);
+                if (p.tgl === todayStr && matchCabang) {
+                    widgetPesanan++; 
+                }
+            });
+        }
+        if (typeof checklistHistory !== 'undefined') {
+            checklistHistory.forEach(chk => {
+                let matchCabang = (userRole === 'owner') ? true : (chk.cabang === userCabang);
+                if (chk.tgl === todayStr && matchCabang) {
+                    widgetAdonan += parseFloat(chk.qty || 0);
+                }
+            });
+        }
+        if (typeof penjualan !== 'undefined') {
+            penjualan.forEach(j => {
+                let matchCabang = (userRole === 'owner') ? true : (j.cabang === userCabang);
+                if (j.tgl === todayStr && matchCabang) {
+                    widgetOmset += (j.total || 0);
+                    if (j.items) {
+                        j.items.forEach(item => {
+                            let qty = parseFloat(item.qtyJual) || 0;
+                            let unit = item.unitJual || "Pak";
+                            let pcsPerLoyang = 12; 
+                            if (typeof produkBolu !== 'undefined') {
+                                let pObj = produkBolu.find(x => x.nama === item.prodNama);
+                                if (pObj && pObj.rPcs) pcsPerLoyang = pObj.rPcs;
+                            }
+                            
+                            if (unit === 'Pcs') widgetBoluTerjual += qty;
+                            else if (unit === 'Pak') widgetBoluTerjual += qty * 6;
+                            else if (unit === 'Lyg') widgetBoluTerjual += qty * pcsPerLoyang;
+                            else if (unit === 'Ksk') widgetBoluTerjual += qty * 30;
+                        });
+                    }
+                }
+            });
+        }
+        let widgetHero = document.getElementById('hero-summary-cards');
+        if (!widgetHero) return;
+        if (userRole === 'owner') {
+            widgetHero.innerHTML = `
+                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
+                    <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Omset Hari Ini</div>
+                    <div style="font-size: 15px; font-weight: 900; color: var(--secondary);">${typeof rp === 'function' ? rp(widgetOmset) : 'Rp ' + widgetOmset.toLocaleString('id-ID')}</div>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
+                    <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Pesanan Hari Ini</div>
+                    <div style="font-size: 14px; font-weight: 900; color: white;">${widgetPesanan} <span style="font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.6);">Antrean</span></div>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
+                    <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Adonan Dibuat</div>
+                    <div style="font-size: 14px; font-weight: 900; color: white;">${widgetAdonan} <span style="font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.6);">Loyang</span></div>
+                </div>
+            `;
+        } else {
+            widgetHero.innerHTML = `
+                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
+                    <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Bolu Terjual</div>
+                    <div style="font-size: 15px; font-weight: 900; color: var(--secondary);">${widgetBoluTerjual} <span style="font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.6);">Pcs</span></div>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
+                    <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Pesanan Hari Ini</div>
+                    <div style="font-size: 14px; font-weight: 900; color: white;">${widgetPesanan} <span style="font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.6);">Antrean</span></div>
+                </div>
+                <div style="background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 15px 12px; border-radius: 12px; display: flex; flex-direction: column; justify-content: center; backdrop-filter: blur(5px);">
+                    <div style="font-size: 9px; font-weight: 800; color: rgba(255,255,255,0.6); text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Adonan Dibuat</div>
+                    <div style="font-size: 14px; font-weight: 900; color: white;">${widgetAdonan} <span style="font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.6);">Loyang</span></div>
+                </div>
+            `;
+        }
+    }
+setInterval(() => {
+    let clockEl = document.getElementById('hero-clock');
+    let dateEl = document.getElementById('hero-date');
+    if(clockEl && dateEl) {
+        let now = new Date();
+        clockEl.innerText = now.toLocaleTimeString('id-ID', {hour12: false});
+        dateEl.innerText = now.toLocaleDateString('id-ID', {weekday: 'long', day: 'numeric', month: 'long'});
+    }
+}, 1000);
