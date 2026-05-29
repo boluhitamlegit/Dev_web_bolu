@@ -1552,3 +1552,93 @@ function mulaiSinkronisasiRealtime() {
         setTimeout(() => offlineBanner.classList.add('show'), 50);
         document.body.classList.add('is-offline');
     }
+if (typeof window.daftarSupplier === 'undefined') window.daftarSupplier = [];
+
+setTimeout(() => {
+    let saved = localStorage.getItem('bolu_sakinah_data');
+    if (saved) {
+        try {
+            let parsed = JSON.parse(saved);
+            if (parsed.daftarSupplier) window.daftarSupplier = parsed.daftarSupplier;
+        } catch(e){}
+    }
+}, 1000);
+
+const originalSaveToLocalSys = saveToLocal;
+saveToLocal = function() {
+    originalSaveToLocalSys();
+    let saved = JSON.parse(localStorage.getItem('bolu_sakinah_data') || '{}');
+    saved.daftarSupplier = window.daftarSupplier;
+    localStorage.setItem('bolu_sakinah_data', JSON.stringify(saved));
+};
+
+const originalSaveDataSys = saveData;
+saveData = function() {
+    originalSaveDataSys();
+    if(isFirebaseReady && isSafeToSave) {
+        db.collection('bolu_sakinah').doc('produksi').set({ daftarSupplier: window.daftarSupplier }, { merge: true });
+    }
+};
+
+function bukaModalManajemenSupplier() {
+    renderSupplierList();
+    const modal = document.getElementById('modal-manajemen-supplier');
+    if(modal) { modal.style.display = 'flex'; requestAnimationFrame(() => modal.classList.add('show')); }
+}
+
+function renderSupplierList() {
+    const tbody = document.getElementById('list-supplier-db-body');
+    if(!tbody) return;
+    let html = '';
+    [...window.daftarSupplier].sort((a,b) => a.nama.localeCompare(b.nama)).forEach(s => {
+        html += `<tr>
+            <td style="padding:12px; font-weight:900; color: var(--primary);">${escapeHTML(s.nama)}</td>
+            <td style="padding:12px; color: var(--text-muted);">${escapeHTML(s.alamat || '-')}</td>
+            <td style="padding:12px; text-align:center;">
+                <button class="btn-danger" style="padding:8px 12px; border-radius: 8px;" onclick="hapusSupplierDariDB('${s.id}')"><i class="fas fa-trash"></i></button>
+            </td>
+        </tr>`;
+    });
+    tbody.innerHTML = html === '' ? '<tr><td colspan="3" class="text-center">Belum ada data toko/supplier</td></tr>' : html;
+}
+
+function tambahSupplierKeDB() {
+    let n = document.getElementById('db-supp-nama').value.trim();
+    let a = document.getElementById('db-supp-alamat').value.trim();
+    if(!n) return showToast("Nama Toko/Supplier harus diisi!", "error");
+    if(window.daftarSupplier.some(s => s.nama.toLowerCase() === n.toLowerCase())) return showToast("Nama Toko sudah ada di database!", "error");
+
+    window.daftarSupplier.push({ id: "supp_" + Date.now(), nama: n, alamat: a });
+    document.getElementById('db-supp-nama').value = ''; document.getElementById('db-supp-alamat').value = '';
+    saveData(); renderSupplierList(); showToast("Data Toko berhasil disimpan!", "success");
+}
+
+function hapusSupplierDariDB(id) {
+    confirmDelete("Hapus toko/supplier ini dari database secara permanen?", () => {
+        window.daftarSupplier = window.daftarSupplier.filter(s => s.id !== id);
+        saveData(); renderSupplierList();
+    });
+}
+
+function filterSupplier(inputEl) {
+    let val = (inputEl.value || "").toLowerCase();
+    let listEl = document.getElementById('list-supplier-restock');
+    if(!listEl) return;
+    listEl.innerHTML = '';
+    
+    let matches = val === '' ? [...window.daftarSupplier] : window.daftarSupplier.filter(s => s.nama.toLowerCase().includes(val));
+    matches.sort((a, b) => a.nama.localeCompare(b.nama));
+    
+    if(matches.length > 0) {
+        matches.forEach(s => {
+            let li = document.createElement('li');
+            li.innerHTML = `<strong><i class="fas fa-store" style="color:var(--success); margin-right:5px;"></i> ${escapeHTML(s.nama)}</strong><br><small style="margin-left: 20px;">${escapeHTML(s.alamat || '')}</small>`;
+            li.onmousedown = function(e) { e.preventDefault(); inputEl.value = s.nama; listEl.style.display = 'none'; };
+            listEl.appendChild(li);
+        });
+        listEl.style.display = 'block';
+    } else if (val !== '') {
+        listEl.innerHTML = `<li style="text-align:center; color:var(--text-muted);"><small>Toko Baru (Akan otomatis tersimpan)</small></li>`;
+        listEl.style.display = 'block';
+    } else { listEl.style.display = 'none'; }
+}
