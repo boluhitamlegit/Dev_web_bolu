@@ -1,10 +1,11 @@
 {
-  "versi": "V31.0",
-  "tanggal": "29 Mei 2026",
+  "versi": "New 32.0",
+  "tanggal": "30 Mei 2026",
   "fitur": [
-    "Input toko dan supplier kini terintegrasi pada form pembelian bahan.",
-    "Penambahan database supplier pada menu Pengaturan & Relasi.",
-    "Database supplier mendukung penyimpanan nama toko dan alamat.",
-    "Optimalisasi struktur dan alur pembelian bahan."
+    "Pembaruan dashboard beranda dengan informasi pesanan, produksi, jam, dan hari secara realtime.",
+    "Dashboard pegawai kini menampilkan total bolu yang diproduksi hari ini.",
+    "Sistem data kini menyesuaikan berdasarkan cabang masing-masing pengguna.",
+    "Owner dapat memilih dan memantau seluruh cabang secara fleksibel.",
+    "Omset penjualan disembunyikan pada akun pegawai."
 ]
 }
