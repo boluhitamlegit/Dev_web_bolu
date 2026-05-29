@@ -114,8 +114,13 @@ function buatSesiAktif(userObj) {
     bukaPage('page-home', document.querySelector('[onclick*="page-home"]'));
     renderHomeMenu();
     
-    updateAutoNoAdonan();
-    resetActivityTimer(); 
+   updateAutoNoAdonan();
+    resetActivityTimer();
+    setTimeout(() => {
+        if (typeof renderPesanan === 'function') renderPesanan();
+        if (typeof renderPenjualan === 'function') renderPenjualan();
+        if (typeof renderChecklistHistory === 'function') renderChecklistHistory();
+    }, 300);
 }
 
 function renderHomeMenu() {
