@@ -21,18 +21,17 @@ setInterval(() => {
     }
 }, 1500);
    function tambahPenjualan() {
-        let filterDate = document.getElementById('filter-date-penjualan').value || getTanggalLokal().slice(0,10);
-        let filterCabang = document.getElementById('filter-cabang-penjualan').value || "Pusat";
-        let newSale = {
-            id: "pen_" + Date.now(), n: "", tgl: filterDate, tglJatuhTempo: filterDate, cabang: filterCabang,
-            isPpn: false, diskon: 0, ppn: 0, subTotal: 0, total: 0, dibayar: 0, sisaBayar: 0, timestamp: Date.now(),
-            items: [] 
-        };
-        penjualan.unshift(newSale);
-        saveData();
-        renderPenjualan();
-        scrollKeFormBaru('penjualan-aktif-wrapper');
-        showToast("Faktur baru dibuat!", "success");
+        let filterDate = document.getElementById('filter-date-penjualan').value || (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10));
+        let userRole = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
+        let userCabang = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : (typeof daftarCabang !== 'undefined' ? daftarCabang[0] : 'Pusat Tasikmalaya');
+        
+        let selectOwner = document.getElementById('filter-cabang-penjualan-owner');
+        let cabangOwner = selectOwner ? selectOwner.value : "";
+        let finalCabang = (userRole === 'owner') ? (cabangOwner === "semua" || cabangOwner === "" ? (typeof daftarCabang !== 'undefined' ? daftarCabang[0] : 'Pusat Tasikmalaya') : cabangOwner) : userCabang;
+
+        let newSale = { id: "pen_" + Date.now(), n: "", tgl: filterDate, tglJatuhTempo: filterDate, cabang: finalCabang, isPpn: false, diskon: 0, ppn: 0, subTotal: 0, total: 0, dibayar: 0, sisaBayar: 0, timestamp: Date.now(), items: [] };
+        penjualan.unshift(newSale); saveData(); renderPenjualan(); scrollKeFormBaru('penjualan-aktif-wrapper');
+        showToast("Faktur dibuat untuk " + finalCabang, "success");
     }
     function hapusPenjualan(idx) {
         confirmDelete("Hapus keseluruhan faktur transaksi ini?", () => {
@@ -172,35 +171,55 @@ setInterval(() => {
 
         saveData();
     }
-     function renderPenjualan() {
-        let filterDateEl = document.getElementById('filter-date-penjualan');
-        let filterDate = filterDateEl ? filterDateEl.value : "";
+    function renderPenjualan() {
+        if (!sesiAktif) { setTimeout(renderPenjualan, 500); return; }
+        
+        let userRole = sesiAktif.role || 'guest';
+        let userCabang = sesiAktif.cabang || (typeof daftarCabang !== 'undefined' ? daftarCabang[0] : 'Pusat Tasikmalaya');
+        let filterDate = document.getElementById('filter-date-penjualan') ? document.getElementById('filter-date-penjualan').value : "";
+        let selectOwner = document.getElementById('filter-cabang-penjualan-owner');
+        let divPegawai = document.getElementById('filter-cabang-penjualan-pegawai');
+        let filterCabang = "";
 
-        let selectCabang = document.getElementById('filter-cabang-penjualan');
-        if(selectCabang) {
-            let nilaiTerpilih = selectCabang.value;
-            selectCabang.innerHTML = '';
-            daftarCabang.forEach(c => selectCabang.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
-            if(nilaiTerpilih) selectCabang.value = nilaiTerpilih;
+        if (userRole === 'owner') {
+            if (divPegawai) divPegawai.style.display = 'none';
+            if (selectOwner) {
+                selectOwner.style.display = 'block';
+                selectOwner.innerHTML = `<option value="semua">-- Semua Cabang --</option>`;
+                if (typeof daftarCabang !== 'undefined') daftarCabang.forEach(c => selectOwner.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+                if (typeof filterCabangOwnerAktif !== 'undefined' && filterCabangOwnerAktif !== "") {
+                    selectOwner.value = filterCabangOwnerAktif;
+                } else {
+                    selectOwner.value = typeof daftarCabang !== 'undefined' ? daftarCabang[0] : "Pusat Tasikmalaya";
+                    filterCabangOwnerAktif = selectOwner.value;
+                }
+                filterCabang = selectOwner.value;
+            }
+        } else {
+            if (selectOwner) selectOwner.style.display = 'none';
+            if (divPegawai) {
+                divPegawai.style.display = 'flex';
+                divPegawai.innerText = escapeHTML(userCabang);
+            }
+            filterCabang = userCabang;
         }
 
-        let filterCabang = selectCabang ? selectCabang.value : "";
         let filtered = penjualan.filter(j => {
             let matchDate = filterDate ? (j.tgl === filterDate) : true;
-            let matchCabang = !filterCabang || j.cabang === filterCabang;
+            let matchCabang = true;
+            if (userRole !== 'owner') matchCabang = (j.cabang === userCabang);
+            else if (filterCabang !== "semua") matchCabang = (j.cabang === filterCabang);
             return matchDate && matchCabang;
         });
         filtered.sort((a,b) => (b.timestamp || 0) - (a.timestamp || 0));
-
         let tbody = document.getElementById('tabel-penjualan-body');
         let totalOmsetEl = document.getElementById('total-omset-penjualan');
         if(!tbody) return;
 
         let grandTotalOmset = 0;
         let tbodyHtml = ''; 
-
         if(filtered.length === 0) {
-            tbodyHtml = `<div class="empty-state" style="background: #fff; border-radius: 16px;"><i class="fas fa-receipt"></i><br>Belum ada faktur transaksi di rentang waktu ini.</div>`;
+            tbodyHtml = `<div class="empty-state" style="background: #fff; border-radius: 16px;"><i class="fas fa-receipt"></i><br>Belum ada faktur transaksi di cabang ini pada tanggal tersebut.</div>`;
             if(totalOmsetEl) totalOmsetEl.innerText = rp(0);
         } else {
             filtered.forEach(j => {
@@ -231,10 +250,7 @@ setInterval(() => {
                     </button>`;
 
                 if (isLunas) {
-                    actionButton = `
-                    <div style="display: flex; margin-top: 15px;">
-                        ${btnPrint}
-                    </div>`;
+                    actionButton = `<div style="display: flex; margin-top: 15px;">${btnPrint}</div>`;
                 } else {
                     actionButton = `
                     <div style="display: flex; gap: 10px; margin-top: 15px;">
@@ -244,6 +260,7 @@ setInterval(() => {
                         ${btnPrint}
                     </div>`;
                 }
+                
                 let innerItemsHtml = '';
                 j.items.forEach((item, itemIdx) => {
                    let prodOptions = `<option value="">-- Pilih Varian Bolu --</option>`;
@@ -392,15 +409,9 @@ setInterval(() => {
             });
         }
         tbody.innerHTML = tbodyHtml;
-
         if(totalOmsetEl) totalOmsetEl.innerText = rp(grandTotalOmset);
-        
-        if(document.getElementById('own-penjualan') && filterDate === getTanggalLokal().slice(0,10)) {
-            document.getElementById('own-penjualan').value = grandTotalOmset;
-            ownerBeban.jual = grandTotalOmset;
-            hitungOwner(true); 
-        }
         splitPenjualanView();
+        if (typeof updateHeroWidget === 'function') updateHeroWidget();
     }
     let _idxFakturAktif = null;
 
