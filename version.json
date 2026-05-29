@@ -1,13 +1,10 @@
 {
-  "versi": "V30.5",
-  "tanggal": "28 Mei 2026",
+  "versi": "V31.0",
+  "tanggal": "29 Mei 2026",
   "fitur": [
-    "Hapus log aktivitas per item.",
-    "Log stok kini menampilkan nama petugas dan waktu perubahan.",
-    "History pembelian difokuskan untuk pemasukan bahan.",
-    "Penambahan input toko dan supplier.",
-    "Manajemen stok mendukung stok bahan dan bolu.",
-    "Penambahan informasi stok saat ini.",
-    "Optimalisasi sistem penyesuaian stok."
+    "Input toko dan supplier kini terintegrasi pada form pembelian bahan.",
+    "Penambahan database supplier pada menu Pengaturan & Relasi.",
+    "Database supplier mendukung penyimpanan nama toko dan alamat.",
+    "Optimalisasi struktur dan alur pembelian bahan."
 ]
 }
