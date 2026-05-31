@@ -74,8 +74,10 @@ let pesanan = [];
 
     function cleanData(obj) {
         let basicClean = JSON.parse(JSON.stringify(obj, (k, v) => v === undefined ? null : v));
+        
         if (basicClean.kas) {
             basicClean.kas = basicClean.kas.map(k => ({
+                ...k, 
                 id: Schema.str(k.id, "kas_" + Date.now()),
                 t: Schema.str(k.t),
                 k: Schema.str(k.k),
@@ -87,45 +89,55 @@ let pesanan = [];
                 timestamp: Schema.num(k.timestamp, Date.now())
             }));
         }
+        
         if (basicClean.pesanan) {
             basicClean.pesanan = basicClean.pesanan.map(p => ({
+                ...p, 
                 id: Schema.str(p.id, "pes_" + Date.now()),
                 n: Schema.str(p.n, ""),
                 al: Schema.str(p.al, ""),
                 tgl: Schema.str(p.tgl),
+                cabang: Schema.str(p.cabang, typeof daftarCabang !== 'undefined' ? daftarCabang[0] : "Pusat Tasikmalaya"), 
                 timestamp: Schema.num(p.timestamp, Date.now()),
                 items: Schema.arr(p.items).map(item => ({
+                    ...item,
                     name: Schema.str(item.name),
                     qty: Schema.num(item.qty, 1),
                     unit: Schema.str(item.unit, "Pak") 
                 }))
             }));
         }
+        
         if (basicClean.laporanPenggunaan) {
             basicClean.laporanPenggunaan = basicClean.laporanPenggunaan.map(l => ({
+                ...l,
                 id: Schema.str(l.id, "lap_" + Date.now()),
                 no: Schema.str(l.no),
                 tgl: Schema.str(l.tgl),
                 prod: Schema.str(l.prod),
                 qty: Schema.num(l.qty),
                 petugas: Schema.str(l.petugas),
+                cabang: Schema.str(l.cabang, "Pusat Tasikmalaya"), 
                 items: Schema.arr(l.items).map(item => ({
+                    ...item,
                     prod: Schema.str(item.prod),
                     qty: Schema.num(item.qty, 1)
                 }))
             }));
         }
+        
         if (basicClean.pelanggan) {
             basicClean.pelanggan = basicClean.pelanggan.map(c => ({
+                ...c,
                 id: Schema.str(c.id, "cust_" + Date.now()),
                 nama: Schema.str(c.nama),
                 alamat: Schema.str(c.alamat),
                 kategori: Schema.str(c.kategori, "Konsumen") 
             }));
         }
+        
         if (basicClean.penjualan) {
             basicClean.penjualan = basicClean.penjualan.map(j => {
-                
                 let itemsArr = Schema.arr(j.items);
                 if (itemsArr.length === 0 && j.prodNama) {
                     itemsArr.push({
@@ -136,11 +148,12 @@ let pesanan = [];
                 }
                 
                 return {
+                    ...j, 
                     id: Schema.str(j.id, "pen_" + Date.now()),
                     n: Schema.str(j.n, ""),
                     tgl: Schema.str(j.tgl),
                     tglJatuhTempo: Schema.str(j.tglJatuhTempo, j.tgl), 
-                    cabang: Schema.str(j.cabang, daftarCabang[0] || "Pusat"),
+                    cabang: Schema.str(j.cabang, typeof daftarCabang !== 'undefined' ? daftarCabang[0] : "Pusat Tasikmalaya"),
                     isPpn: typeof j.isPpn === 'boolean' ? j.isPpn : false, 
                     diskon: Schema.num(j.diskon, 0), 
                     ppn: Schema.num(j.ppn, 0),
@@ -150,6 +163,7 @@ let pesanan = [];
                     sisaBayar: Schema.num(j.sisaBayar, 0), 
                     timestamp: Schema.num(j.timestamp, Date.now()),
                     items: itemsArr.map(item => ({
+                        ...item,
                         prodNama: Schema.str(item.prodNama), tier: Schema.str(item.tier, "Konsumen"), harga: Schema.num(item.harga, 0),
                         qtyJual: Schema.num(item.qtyJual, 1), unitJual: Schema.str(item.unitJual, "Pak"),
                         qtyRetur: Schema.num(item.qtyRetur, 0), unitRetur: Schema.str(item.unitRetur, "Pcs"), totalItem: Schema.num(item.totalItem, 0)
