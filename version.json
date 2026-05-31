@@ -1,11 +1,7 @@
 {
-  "versi": "New 32.0",
-  "tanggal": "30 Mei 2026",
+  "versi": "New 32.1",
+  "tanggal": "31 Mei 2026",
   "fitur": [
-    "Pembaruan dashboard beranda dengan informasi pesanan, produksi, jam, dan hari secara realtime.",
-    "Dashboard pegawai kini menampilkan total bolu yang diproduksi hari ini.",
-    "Sistem data kini menyesuaikan berdasarkan cabang masing-masing pengguna.",
-    "Owner dapat memilih dan memantau seluruh cabang secara fleksibel.",
-    "Omset penjualan disembunyikan pada akun pegawai."
+    "Fix error Di Halaman pesanan"
 ]
 }
