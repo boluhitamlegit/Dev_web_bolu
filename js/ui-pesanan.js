@@ -49,7 +49,12 @@ function tambahPesanan() {
         : userCabang;
 
     let newPes = { id: "pes_" + Date.now(), n: "", al: "", tgl: targetDate, cabang: finalCabang, items: [], timestamp: Date.now() };
-    pesanan.unshift(newPes); renderPesanan(); scrollKeFormBaru('tabel-pesanan-body'); 
+    pesanan.unshift(newPes); 
+    
+    saveData(); 
+
+    renderPesanan(); 
+    scrollKeFormBaru('tabel-pesanan-body'); 
     showToast('Pesanan baru di ' + finalCabang, 'success'); 
 }
 
