@@ -89,32 +89,203 @@ function renderKas() {
             else { cashChartInstance = new Chart(ctx, { type: 'line', data: { labels: labels, datasets: [{ label: 'Pergerakan Kas (Rp)', data: data, borderColor: '#191A23', backgroundColor: '#B9FF66', borderWidth: 3, fill: true, tension: 0, pointBackgroundColor: '#191A23', pointBorderColor: '#fff', pointRadius: 5 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function(c) { return rp(c.raw); } } } }, scales: { x: { grid: { display: false } }, y: { border: { dash: [4, 4] }, grid: { color: '#e5e5e5' } } } } }); }
         }
     }
-    function hitungOwner(skipSave = false) {
-    const elJual = document.getElementById('own-penjualan');
-    const elGas = document.getElementById('own-gas');
-    const elUpah = document.getElementById('own-upah');
-    const elRetur = document.getElementById('own-retur');
-    
-    if (!elJual || !elGas || !elUpah || !elRetur) return;
-        ownerBeban.jual = validateNumInput(document.getElementById('own-penjualan')); 
-        ownerBeban.gas = validateNumInput(document.getElementById('own-gas')); 
-        ownerBeban.upah = validateNumInput(document.getElementById('own-upah')); 
-        ownerBeban.retur = validateNumInput(document.getElementById('own-retur'));
-        
-        let beban = ownerBeban.upah + ownerBeban.gas + ownerBeban.retur; 
-        let laba = ownerBeban.jual - totalBelanjaGlobal - beban;
-        
-        document.getElementById('stat-jual').innerText = rp(ownerBeban.jual); 
-        document.getElementById('stat-hpp').innerText = rp(totalBelanjaGlobal); 
-        document.getElementById('stat-beban').innerText = rp(beban); 
-        document.getElementById('stat-laba').innerText = rp(laba);
-        
-        let elLaba = document.getElementById('stat-laba');
-        elLaba.style.color = laba < 0 ? 'var(--danger)' : 'var(--primary)';
-        
-        updateDailySummary(); 
-        checkSyncStatus(); 
-        if (!skipSave) {
-            saveData();
-        }
+function renderLaporanLabaRugi() {
+    let tbodyLaba = document.getElementById('kertas-laporan');
+    if (!tbodyLaba) return;
+
+    let fBulanEl = document.getElementById('filter-bulan-laba');
+    if (!fBulanEl.value) {
+        let todayStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,7) : new Date().toISOString().slice(0,7);
+        fBulanEl.value = todayStr;
     }
+    let fBulan = fBulanEl.value;
+    let totalPenjualan = 0;
+    let totalRetur = 0;
+    
+    if (typeof penjualan !== 'undefined') {
+        penjualan.filter(j => j.tgl && j.tgl.startsWith(fBulan)).forEach(j => {
+            totalPenjualan += parseFloat(j.total || 0);
+            if (j.items) {
+                j.items.forEach(item => {
+                    let hrg = parseFloat(item.harga || 0);
+                    let qtyRet = parseFloat(item.qtyRetur || 0);
+                    totalRetur += (hrg * qtyRet);
+                });
+            }
+        });
+    }
+    let pendapatanBersih = totalPenjualan - totalRetur;
+    let biayaBahanBaku = 0;
+    if (typeof checklistHistory !== 'undefined' && typeof bahanBaku !== 'undefined') {
+        checklistHistory.filter(c => c.tgl && c.tgl.startsWith(fBulan)).forEach(chk => {
+            if (chk.items) {
+                chk.items.forEach(item => {
+                    let mb = bahanBaku.find(b => b.nama === item.prod);
+                    let hb = mb ? (mb.harga || 0) : 0;
+                    biayaBahanBaku += (hb * parseFloat(item.qty || 0));
+                });
+            }
+        });
+    }
+    let upahProd = 0, gas = 0, listrikProd = 0, transport = 0, lipatDus = 0, lainProd = 0; 
+    let listrikOps = 0, pengiriman = 0, upahKirim = 0, gajiPeg = 0, penyusutan = 0, lainOps = 0; 
+
+    if (typeof bukuKeuangan !== 'undefined') {
+        bukuKeuangan.filter(bk => bk.tanggal && bk.tanggal.startsWith(fBulan) && bk.jenis_transaksi === 'Pengeluaran').forEach(bk => {
+            let nom = parseFloat(bk.nominal || 0);
+            let kat = bk.kategori;
+            if (kat === "Upah Produksi") upahProd += nom;
+            else if (kat === "Biaya Bahan Bakar / Gas") gas += nom;
+            else if (kat === "Biaya Listrik Pabrik/Produksi") listrikProd += nom;
+            else if (kat === "Transport Pembelian Bahan") transport += nom;
+            else if (kat === "Jasa Lipat Dus") lipatDus += nom;
+            else if (kat === "Biaya Produksi Lainnya") lainProd += nom;
+            else if (kat === "Biaya Listrik Toko/Operasional") listrikOps += nom;
+            else if (kat === "Biaya Pengiriman") pengiriman += nom;
+            else if (kat === "Upah Pengiriman / Kurir") upahKirim += nom;
+            else if (kat === "Biaya Gaji Pegawai") gajiPeg += nom;
+            else if (kat === "Biaya Penyusutan") penyusutan += nom;
+            else if (kat === "Biaya Operasional Lainnya") lainOps += nom;
+        });
+    }
+    let totalHPP = biayaBahanBaku + upahProd + gas + listrikProd + transport + lipatDus + lainProd;
+    let labaKotor = pendapatanBersih - totalHPP;
+    let totalOpex = listrikOps + pengiriman + upahKirim + gajiPeg + penyusutan + lainOps;
+    let labaBersih = labaKotor - totalOpex;
+    let toRp = (num) => typeof rp === 'function' ? rp(num) : "Rp " + num.toLocaleString('id-ID');
+    document.getElementById('lr-penjualan').innerText = toRp(totalPenjualan);
+    document.getElementById('lr-retur').innerText = toRp(totalRetur);
+    document.getElementById('lr-pendapatan-bersih').innerText = toRp(pendapatanBersih);
+    document.getElementById('lr-bahan-baku').innerText = toRp(biayaBahanBaku);
+    document.getElementById('lr-upah-prod').innerText = toRp(upahProd);
+    document.getElementById('lr-gas').innerText = toRp(gas);
+    document.getElementById('lr-listrik-prod').innerText = toRp(listrikProd);
+    document.getElementById('lr-transport').innerText = toRp(transport);
+    document.getElementById('lr-lipat-dus').innerText = toRp(lipatDus);
+    document.getElementById('lr-lain-prod').innerText = toRp(lainProd);
+    document.getElementById('lr-total-hpp').innerText = toRp(totalHPP);
+    document.getElementById('lr-laba-kotor').innerText = toRp(labaKotor);
+    document.getElementById('lr-listrik-ops').innerText = toRp(listrikOps);
+    document.getElementById('lr-pengiriman').innerText = toRp(pengiriman);
+    document.getElementById('lr-upah-kirim').innerText = toRp(upahKirim);
+    document.getElementById('lr-gaji-pegawai').innerText = toRp(gajiPeg);
+    document.getElementById('lr-penyusutan').innerText = toRp(penyusutan);
+    document.getElementById('lr-lain-ops').innerText = toRp(lainOps);
+    document.getElementById('lr-total-opex').innerText = toRp(totalOpex);
+    document.getElementById('lr-laba-bersih').innerText = toRp(labaBersih);
+}
+setInterval(() => {
+    let pDashboard = document.getElementById('page-dashboard');
+    if (pDashboard && pDashboard.style.display !== 'none' && !pDashboard.classList.contains('hidden')) {
+        if(window.lastRenderLabaTime && (Date.now() - window.lastRenderLabaTime < 3000)) return;
+        window.lastRenderLabaTime = Date.now();
+        renderLaporanLabaRugi();
+    }
+}, 1000);
+
+function renderLaporanLabaRugi() {
+    let tbodyLaba = document.getElementById('lr-penjualan');
+    if (!tbodyLaba) return; 
+
+    let fBulanEl = document.getElementById('filter-bulan-laba');
+    if (!fBulanEl.value) {
+        let todayStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,7) : new Date().toISOString().slice(0,7);
+        fBulanEl.value = todayStr;
+    }
+    let fBulan = fBulanEl.value;
+    let totalPenjualan = 0, totalRetur = 0;
+    if (typeof penjualan !== 'undefined') {
+        penjualan.filter(j => j.tgl && j.tgl.startsWith(fBulan)).forEach(j => {
+            totalPenjualan += parseFloat(j.total || 0);
+            if (j.items) {
+                j.items.forEach(item => {
+                    let hrg = parseFloat(item.harga || 0);
+                    let qtyRet = parseFloat(item.qtyRetur || 0);
+                    totalRetur += (hrg * qtyRet);
+                });
+            }
+        });
+    }
+    let pendapatanBersih = totalPenjualan - totalRetur;
+    let biayaBahanBaku = 0;
+    if (typeof checklistHistory !== 'undefined' && typeof bahanBaku !== 'undefined') {
+        checklistHistory.filter(c => c.tgl && c.tgl.startsWith(fBulan)).forEach(chk => {
+            if (chk.items) {
+                chk.items.forEach(item => {
+                    let mb = bahanBaku.find(b => b.nama === item.prod);
+                    let hb = mb ? (mb.harga || 0) : 0;
+                    biayaBahanBaku += (hb * parseFloat(item.qty || 0));
+                });
+            }
+        });
+    }
+    let upahProd = 0, gas = 0, listrikProd = 0, transport = 0, lipatDus = 0, lainProd = 0;
+    let listrikOps = 0, pengiriman = 0, upahKirim = 0, gajiPeg = 0, penyusutan = 0, lainOps = 0;
+
+    if (typeof bukuKeuangan !== 'undefined') {
+        bukuKeuangan.filter(bk => bk.tanggal && bk.tanggal.startsWith(fBulan) && bk.jenis_transaksi === 'Pengeluaran').forEach(bk => {
+            let nom = parseFloat(bk.nominal || 0);
+            let kat = bk.kategori;
+            if (kat === "Upah Produksi") upahProd += nom;
+            else if (kat === "Biaya Bahan Bakar / Gas") gas += nom;
+            else if (kat === "Biaya Listrik Pabrik/Produksi") listrikProd += nom;
+            else if (kat === "Transport Pembelian Bahan") transport += nom;
+            else if (kat === "Jasa Lipat Dus") lipatDus += nom;
+            else if (kat === "Biaya Produksi Lainnya") lainProd += nom;
+            else if (kat === "Biaya Listrik Toko/Operasional") listrikOps += nom;
+            else if (kat === "Biaya Pengiriman") pengiriman += nom;
+            else if (kat === "Upah Pengiriman / Kurir") upahKirim += nom;
+            else if (kat === "Biaya Gaji Pegawai") gajiPeg += nom;
+            else if (kat === "Biaya Penyusutan") penyusutan += nom;
+            else if (kat === "Biaya Operasional Lainnya") lainOps += nom;
+        });
+    }
+    let totalHPP = biayaBahanBaku + upahProd + gas + listrikProd + transport + lipatDus + lainProd;
+    let labaKotor = pendapatanBersih - totalHPP;
+    let totalOpex = listrikOps + pengiriman + upahKirim + gajiPeg + penyusutan + lainOps;
+    let labaBersih = labaKotor - totalOpex;
+    let toRp = (num) => typeof rp === 'function' ? rp(num) : "Rp " + num.toLocaleString('id-ID');
+    
+    document.getElementById('lr-penjualan').innerText = toRp(totalPenjualan);
+    document.getElementById('lr-retur').innerText = toRp(totalRetur);
+    document.getElementById('lr-pendapatan-bersih').innerText = toRp(pendapatanBersih);
+    
+    document.getElementById('lr-bahan-baku').innerText = toRp(biayaBahanBaku);
+    document.getElementById('lr-upah-prod').innerText = toRp(upahProd);
+    document.getElementById('lr-gas').innerText = toRp(gas);
+    document.getElementById('lr-listrik-prod').innerText = toRp(listrikProd);
+    document.getElementById('lr-transport').innerText = toRp(transport);
+    document.getElementById('lr-lipat-dus').innerText = toRp(lipatDus);
+    document.getElementById('lr-lain-prod').innerText = toRp(lainProd);
+    document.getElementById('lr-total-hpp').innerText = toRp(totalHPP);
+    
+    document.getElementById('lr-laba-kotor').innerText = toRp(labaKotor);
+    
+    document.getElementById('lr-listrik-ops').innerText = toRp(listrikOps);
+    document.getElementById('lr-pengiriman').innerText = toRp(pengiriman);
+    document.getElementById('lr-upah-kirim').innerText = toRp(upahKirim);
+    document.getElementById('lr-gaji-pegawai').innerText = toRp(gajiPeg);
+    document.getElementById('lr-penyusutan').innerText = toRp(penyusutan);
+    document.getElementById('lr-lain-ops').innerText = toRp(lainOps);
+    document.getElementById('lr-total-opex').innerText = toRp(totalOpex);
+    
+    document.getElementById('lr-laba-bersih').innerText = toRp(labaBersih);
+}
+setInterval(() => {
+    let pDashboard = document.getElementById('page-dashboard');
+    if (pDashboard && pDashboard.style.display !== 'none' && !pDashboard.classList.contains('hidden')) {
+        if(window.lastRenderLabaTime && (Date.now() - window.lastRenderLabaTime < 2500)) return;
+        window.lastRenderLabaTime = Date.now();
+        renderLaporanLabaRugi();
+    }
+}, 1000);
+function cetakPDFLabaRugi() {
+    let fBulanEl = document.getElementById('filter-bulan-laba');
+    let bulanVal = fBulanEl.value;
+    if (bulanVal) {
+        let [yyyy, mm] = bulanVal.split('-');
+        let namaBulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+        document.getElementById('print-periode').innerText = "Periode: " + namaBulan[parseInt(mm)-1] + " " + yyyy;
+    }
+    window.print();
+}
