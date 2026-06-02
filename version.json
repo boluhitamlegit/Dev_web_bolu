@@ -1,9 +1,9 @@
 {
-  "versi": "New V1",
-  "tanggal": "2 Juni 2026",
+  "versi": "New V1.3",
+  "tanggal": "3 Juni 2026",
   "fitur": [
-    "Penambahan Laporan Piutang",
-    "Penambahan Filter penjualan Lunas/belum lunas",
-    "Memperbaiki Logika Antar Halaman"
+    "Penambahan aset neraca pada laporan laba rugi.",
+    "Pencarian transaksi kini berdasarkan nama pelanggan.",
+    "Optimalisasi logika kalkulator HPP."
 ]
 }
