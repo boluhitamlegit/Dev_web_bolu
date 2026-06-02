@@ -561,8 +561,15 @@
                 <div id="fin-saldo-bank" class="fin-card-value">Rp 0</div>
             </div>
             <div class="fin-card full-mobile">
-                <div class="fin-card-title" style="color: var(--danger);"><i class="fas fa-hand-holding-usd" style="background: #ef4444;"></i> PIUTANG</div>
-                <div id="fin-total-piutang" class="fin-card-value">Rp 0</div>
+                <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 12px 15px; display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                <div>
+                    <div style="font-size: 9px; font-weight: 800; color: #991b1b; text-transform: uppercase; margin-bottom: 4px; letter-spacing: 0.5px;">Total Piutang</div>
+                    <div id="fin-total-piutang" style="font-size: 15px; font-weight: 900; color: #dc2626; white-space: nowrap;">Rp 0</div>
+                </div>
+                <button onclick="cetakPDFPiutang()" style="background: #ffffff; border: 1px solid #fca5a5; border-radius: 8px; color: #dc2626; font-size: 10.5px; font-weight: 800; padding: 6px 10px; cursor: pointer; display: flex; align-items: center; gap: 6px; box-shadow: 2px 2px 0 rgba(220, 38, 38, 0.1); white-space: nowrap; transition: 0.2s;">
+                    <i class="fas fa-file-pdf"></i> Unduh
+                </button>
+            </div>
             </div>
         </div>
 
@@ -1075,12 +1082,14 @@
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
                         <h2 style="margin: 0; font-size: 22px;"><i class="fas fa-cash-register"></i> Kasir Penjualan</h2>
                         <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
-                        <button class="btn btn-danger" style="height: 42px; font-size: 13.5px; box-shadow: 2px 2px 0 var(--danger); padding: 0 15px;" onclick="resetSemuaStok()">
-                            <i class="fas fa-power-off"></i> Reset Stok
-                        </button>
                         <button class="btn btn-success" style="height: 42px; font-size: 13.5px; box-shadow: 2px 2px 0 var(--primary); padding: 0 15px;" onclick="syncPenjualanToKas()">
                             <i class="fas fa-exchange-alt"></i> Pindahkan Omset
                         </button>
+                    </div>
+                    <div class="fin-tab-container" id="tab-status-penjualan" style="margin-top: 15px; margin-bottom: 20px;">
+                <button class="fin-tab-btn active" onclick="setFilterStatusPenjualan('Semua', this)">Semua Transaksi</button>
+                <button class="fin-tab-btn" onclick="setFilterStatusPenjualan('Lunas', this)"><i class="fas fa-check-circle" style="color: #16a34a;"></i> Lunas Selesai</button>
+                <button class="fin-tab-btn" onclick="setFilterStatusPenjualan('Belum Lunas', this)"><i class="fas fa-exclamation-circle" style="color: #dc2626;"></i> Belum Lunas (Piutang)</button>
                     </div>
                     </div>
                     
