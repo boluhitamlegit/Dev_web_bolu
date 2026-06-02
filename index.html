@@ -1079,38 +1079,46 @@
         <div class="card" style="margin-bottom: 20px; padding: 25px 20px;">
             <div class="card-header" style="border-bottom: none; padding-bottom: 0; margin-bottom: 15px;">
                 <div style="width: 100%; display: flex; flex-direction: column; gap: 15px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 5px;">
                         <h2 style="margin: 0; font-size: 22px;"><i class="fas fa-cash-register"></i> Kasir Penjualan</h2>
-                        <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
-                        <button class="btn btn-success" style="height: 42px; font-size: 13.5px; box-shadow: 2px 2px 0 var(--primary); padding: 0 15px;" onclick="syncPenjualanToKas()">
-                            <i class="fas fa-exchange-alt"></i> Pindahkan Omset
-                        </button>
-                    </div>
-                    <div class="fin-tab-container" id="tab-status-penjualan" style="margin-top: 15px; margin-bottom: 20px;">
-                <button class="fin-tab-btn active" onclick="setFilterStatusPenjualan('Semua', this)">Semua Transaksi</button>
-                <button class="fin-tab-btn" onclick="setFilterStatusPenjualan('Lunas', this)"><i class="fas fa-check-circle" style="color: #16a34a;"></i> Lunas Selesai</button>
-                <button class="fin-tab-btn" onclick="setFilterStatusPenjualan('Belum Lunas', this)"><i class="fas fa-exclamation-circle" style="color: #dc2626;"></i> Belum Lunas (Piutang)</button>
-                    </div>
                     </div>
                     
                     <div style="display: flex; flex-direction: column; gap: 12px; width: 100%; margin-top: 5px;">
-                    <div style="display: flex; gap: 10px; width: 100%;">
-                        <div class="input-group" style="width: 100%; margin: 0; max-width: 100%; flex: 1;">
-                            <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-alt"></i></span>
-                            <input type="date" id="filter-date-penjualan" onchange="renderPenjualan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: var(--primary); height: 52px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                        
+                        <div style="display: flex; gap: 10px; width: 100%;">
+                            <div class="input-group" style="width: 100%; margin: 0; max-width: 100%; flex: 1;">
+                                <span class="input-prefix" style="color: var(--primary); font-size: 16px; left: 15px;"><i class="fas fa-calendar-alt"></i></span>
+                                <input type="date" id="filter-date-penjualan" onchange="renderPenjualan()" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background: #f8fafc; color: var(--primary); height: 52px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                            </div>
+                            <button class="btn btn-danger" style="height: 52px; width: 52px; padding: 0; border-radius: 12px; border: none; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" onclick="document.getElementById('filter-date-penjualan').value=''; renderPenjualan(); showToast('Menampilkan Semua Waktu', 'success');" title="Semua Waktu">
+                                <i class="fas fa-list"></i>
+                            </button>
                         </div>
-                        <button class="btn btn-danger" style="height: 52px; width: 52px; padding: 0; border-radius: 14px; border: none; font-size: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;" onclick="document.getElementById('filter-date-penjualan').value=''; renderPenjualan(); showToast('Menampilkan Semua Waktu', 'success');" title="Semua Waktu">
-                            <i class="fas fa-list"></i>
-                        </button>
+
+                        <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 4px 15px; display: flex; align-items: center; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                            <i class="fas fa-search" style="color: #94a3b8; margin-right: 10px; font-size: 16px;"></i>
+                            <div style="display: flex; align-items: center; flex: 1;">
+                                <span style="font-size: 15px; font-weight: 900; color: #94a3b8; margin-right: 2px;">pen_</span>
+                                <input type="text" inputmode="numeric" id="filter-id-penjualan" placeholder="171..." oninput="renderPenjualan()" style="border: none; outline: none; width: 100%; font-size: 16px; font-weight: 900; color: var(--primary); background: transparent; height: 42px; letter-spacing: 0.5px;">
+                            </div>
+                        </div>
+
+                        <div style="position: relative; width: 100%;">
+                            <span style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--primary); font-size: 16px; z-index: 10; pointer-events: none;"><i class="fas fa-store"></i></span>
+                            <select id="filter-cabang-penjualan-owner" onchange="filterCabangOwnerAktif=this.value; renderPesanan(); renderPenjualan(); renderChecklistHistory();" class="custom-select" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #f8fafc; color: var(--primary); height: 52px; display: none;">
+                                <option value="semua">-- Semua Cabang --</option>
+                            </select>
+                            <div id="filter-cabang-penjualan-pegawai" style="width: 100%; padding-left: 45px; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #e2e8f0; color: #64748b; height: 52px; display: none; align-items: center; box-sizing: border-box;">Memuat...</div>
+                        </div>
+
+                        <div class="fin-tab-container" id="tab-status-penjualan" style="margin-top: 5px; margin-bottom: 5px;">
+                            <button class="fin-tab-btn active" onclick="setFilterStatusPenjualan('Semua', this)">Semua Transaksi</button>
+                            <button class="fin-tab-btn" onclick="setFilterStatusPenjualan('Lunas', this)"><i class="fas fa-check-circle" style="color: #16a34a;"></i> Lunas Selesai</button>
+                            <button class="fin-tab-btn" onclick="setFilterStatusPenjualan('Belum Lunas', this)"><i class="fas fa-exclamation-circle" style="color: #dc2626;"></i> Belum Lunas (Piutang)</button>
+                        </div>
+                        
                     </div>
-                    <div style="position: relative; width: 100%;">
-                        <span style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--primary); font-size: 16px; z-index: 10; pointer-events: none;"><i class="fas fa-store"></i></span>
-                        <select id="filter-cabang-penjualan-owner" onchange="filterCabangOwnerAktif=this.value; renderPesanan(); renderPenjualan(); renderChecklistHistory();" class="custom-select" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #f8fafc; color: var(--primary); height: 52px; display: none;">
-                            <option value="semua">-- Semua Cabang --</option>
-                        </select>
-                        <div id="filter-cabang-penjualan-pegawai" style="width: 100%; padding-left: 45px; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #e2e8f0; color: #64748b; height: 52px; display: none; align-items: center; box-sizing: border-box;">Memuat...</div>
-                    </div>
-                </div>
                 </div>
             </div>
         </div>
