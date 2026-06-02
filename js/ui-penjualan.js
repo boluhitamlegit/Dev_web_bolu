@@ -207,21 +207,25 @@ setInterval(() => {
         let filterIdInput = document.getElementById('filter-id-penjualan');
         let searchIdVal = filterIdInput ? filterIdInput.value.trim() : "";
 
+        let filterIdInput = document.getElementById('filter-id-penjualan');
+        let searchIdVal = filterIdInput ? filterIdInput.value.trim() : "";
+
         let filtered = penjualan.filter(j => {
+            if (searchIdVal !== "") {
+                return j.id.includes(searchIdVal);
+            }
             let matchDate = filterDate ? (j.tgl === filterDate) : true;
             let matchCabang = true;
             if (userRole !== 'owner') matchCabang = (j.cabang === userCabang);
             else if (filterCabang !== "semua") matchCabang = (j.cabang === filterCabang);
-
             let matchStatus = true;
-            if (window.filterStatusPenjualan === 'Lunas') matchStatus = (j.total > 0 && j.sisaBayar <= 0);
-            else if (window.filterStatusPenjualan === 'Belum Lunas') matchStatus = (j.sisaBayar > 0 || j.total === 0);
-            let matchId = true;
-            if (searchIdVal !== "") {
-                matchId = j.id.includes(searchIdVal);
+            if (window.filterStatusPenjualan === 'Lunas') {
+                matchStatus = (j.total > 0 && j.sisaBayar <= 0);
+            } else if (window.filterStatusPenjualan === 'Belum Lunas') {
+                matchStatus = (j.sisaBayar > 0 || j.total === 0);
             }
 
-            return matchDate && matchCabang && matchStatus && matchId;
+            return matchDate && matchCabang && matchStatus;
         });
         filtered.sort((a,b) => (b.timestamp || 0) - (a.timestamp || 0));
         let tbody = document.getElementById('tabel-penjualan-body');
