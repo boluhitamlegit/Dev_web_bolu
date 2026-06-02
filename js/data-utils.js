@@ -1,5 +1,8 @@
 const STORAGE_KEY = 'boluSakinahData_CloudV6';
-
+let transaksiKas = [];
+let lastTransaksiKasHash = {};
+let bukuKeuangan = [];
+let lastBukuKeuanganHash = {};
 function escapeHTML(str) {
     if (str === null || str === undefined) return '';
     return String(str)
@@ -170,6 +173,33 @@ let pesanan = [];
                     }))
                 };
             });
+        }
+        if (basicClean.transaksiKas) {
+            basicClean.transaksiKas = basicClean.transaksiKas.map(tk => ({
+                id: Schema.str(tk.id, "tkas_" + Date.now()),
+                tanggal: Schema.str(tk.tanggal),
+                kategori: Schema.str(tk.kategori),
+                jenis: Schema.str(tk.jenis, "Masuk"),
+                nominal: Schema.num(tk.nominal, 0),
+                keterangan: Schema.str(tk.keterangan, "-"),
+                user_input: Schema.str(tk.user_input, "System"),
+                timestamp: Schema.num(tk.timestamp, Date.now())
+            }));
+        }
+        if (basicClean.bukuKeuangan) {
+            basicClean.bukuKeuangan = basicClean.bukuKeuangan.map(bk => ({
+                id: Schema.str(bk.id, "fin_" + Date.now()),
+                tanggal: Schema.str(bk.tanggal),
+                jenis_transaksi: Schema.str(bk.jenis_transaksi, "Pemasukan"), 
+                kategori: Schema.str(bk.kategori),
+                akun: Schema.str(bk.akun, "Kas"), 
+                akun_tujuan: Schema.str(bk.akun_tujuan, ""), 
+                nominal: Schema.num(bk.nominal, 0),
+                keterangan: Schema.str(bk.keterangan, "-"),
+                referensi_id: Schema.str(bk.referensi_id, ""),
+                user_input: Schema.str(bk.user_input, "System"),
+                timestamp: Schema.num(bk.timestamp, Date.now())
+            }));
         }
         return basicClean;
     }
