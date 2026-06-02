@@ -207,9 +207,6 @@ setInterval(() => {
         let filterIdInput = document.getElementById('filter-id-penjualan');
         let searchIdVal = filterIdInput ? filterIdInput.value.trim() : "";
 
-        let filterIdInput = document.getElementById('filter-id-penjualan');
-        let searchIdVal = filterIdInput ? filterIdInput.value.trim() : "";
-
         let filtered = penjualan.filter(j => {
             if (searchIdVal !== "") {
                 return j.id.includes(searchIdVal);
