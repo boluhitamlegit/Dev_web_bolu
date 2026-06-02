@@ -1,4 +1,4 @@
-const CACHE_NAME = 'bolu-sakinah-N-V1';
+const CACHE_NAME = 'bolu-sakinah-N-V1.1';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS_TO_CACHE = [
   '/js/ui-penjualan.js',
   '/js/ui-produksi.js',
   '/js/ui-kas-dashboard.js',
+  '/js/ui-buku-keuangan.js',
   '/js/app.js',
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap',
   'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css',
