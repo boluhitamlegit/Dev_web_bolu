@@ -204,12 +204,24 @@ setInterval(() => {
             filterCabang = userCabang;
         }
 
+        let filterIdInput = document.getElementById('filter-id-penjualan');
+        let searchIdVal = filterIdInput ? filterIdInput.value.trim() : "";
+
         let filtered = penjualan.filter(j => {
             let matchDate = filterDate ? (j.tgl === filterDate) : true;
             let matchCabang = true;
             if (userRole !== 'owner') matchCabang = (j.cabang === userCabang);
             else if (filterCabang !== "semua") matchCabang = (j.cabang === filterCabang);
-            return matchDate && matchCabang;
+
+            let matchStatus = true;
+            if (window.filterStatusPenjualan === 'Lunas') matchStatus = (j.total > 0 && j.sisaBayar <= 0);
+            else if (window.filterStatusPenjualan === 'Belum Lunas') matchStatus = (j.sisaBayar > 0 || j.total === 0);
+            let matchId = true;
+            if (searchIdVal !== "") {
+                matchId = j.id.includes(searchIdVal);
+            }
+
+            return matchDate && matchCabang && matchStatus && matchId;
         });
         filtered.sort((a,b) => (b.timestamp || 0) - (a.timestamp || 0));
         let tbody = document.getElementById('tabel-penjualan-body');
@@ -347,8 +359,12 @@ setInterval(() => {
                     <div style="padding: 20px; position: relative; z-index: 10;">
                         <div style="margin-bottom: 25px;">
                             <div class="autocomplete-wrapper" style="margin-bottom: 12px; width:100%;">
-                                <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block; letter-spacing: 0.5px;">Pelanggan / Pemesan</label>
-                                <input type="text" class="wide" id="input-nama-penjualan-${realIdx}" value="${escapeHTML(j.n)}" placeholder="Ketik nama pelanggan..." 
+                                
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                                    <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin: 0; letter-spacing: 0.5px;">Pelanggan / Pemesan</label>
+                                    <div style="font-size: 9px; font-weight: 800; color: #94a3b8; font-family: monospace; letter-spacing: 0.5px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px solid #e2e8f0;"><i class="fas fa-hashtag"></i> ${j.id}</div>
+                                </div>
+                                <input type="text" class="wide" id="input-nama-penjualan-${realIdx}" value="${escapeHTML(j.n)}" placeholder="Ketik nama pelanggan..."
                                 oninput="filterPelanggan(this, ${realIdx}, 'penjualan')" 
                                 onfocus="filterPelanggan(this, ${realIdx}, 'penjualan')"
                                 onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-penjualan-${realIdx}'); if(el) el.style.display='none'; }, 200)"
@@ -473,13 +489,14 @@ function eksekusiTerimaBayar() {
             doc.line(3, 18, 55, 18);
 
             doc.setFontSize(8.5);
-            doc.text(`Tgl : ${j.tgl}`, 3, 23);
+           doc.text(`Tgl : ${j.tgl}`, 3, 23);
             doc.text(`Plg : ${j.n || 'Umum / Walk-in'}`, 3, 27);
             doc.text(`Ksr : ${sesiAktif ? sesiAktif.username : 'Kasir'}`, 3, 31);
+            doc.text(`No  : ${j.id}`, 3, 35);
             
-            doc.line(3, 34, 55, 34);
+            doc.line(3, 38, 55, 38);
             
-            let currentY = 39;
+            let currentY = 43;
             let globalJual = 0;
             let globalRetur = 0;
 
@@ -562,13 +579,6 @@ function eksekusiTerimaBayar() {
             hideLoading(); showToast('Struk Kasir Berhasil Dicetak!', 'success');
         }, 800);
     }
-
-window.addEventListener('scroll', () => {
-
-    if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 500) {
-        loadMorePenjualan();
-    }
-});
     window.isPenjualanDataHabis = false; 
     window.isFetching = false; 
 
@@ -671,15 +681,14 @@ function toggleHistoryPenjualan() {
         icon.style.transform = 'rotate(0deg)';
     }
 }
-function resetSemuaStok() {
-    confirmDelete("YAKIN MERESET STOK? Semua sisa stok produk bolu di gudang akan dikembalikan menjadi 0. Tindakan ini tidak bisa dibatalkan.", () => {
-        if (typeof produkBolu !== 'undefined') {
-            produkBolu.forEach(p => {
-                p.stokPcs = 0;
-            });
-            saveData();
-            if (typeof renderPenjualan === 'function') renderPenjualan();
-            showToast("Semua stok bolu berhasil direset ke 0!", "success");
-        }
-    });
-}   
+window.filterStatusPenjualan = 'Semua';
+
+function setFilterStatusPenjualan(status, btnEl) {
+    window.filterStatusPenjualan = status;
+    let btns = document.querySelectorAll('#tab-status-penjualan .fin-tab-btn');
+    if (btns.length > 0) {
+        btns.forEach(b => b.classList.remove('active'));
+        btnEl.classList.add('active');
+    }
+    renderPenjualan();
+}
