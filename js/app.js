@@ -208,6 +208,8 @@ window.tutupModal = function(id) {
         let safeKas = kas.slice(-200);             
         let safeLaporan = laporanPenggunaan.slice(-100); 
         let safeChecklist = checklistHistory.slice(-100);
+        let safeTransaksiKas = transaksiKas.slice(-300);
+        let safeBukuKeuangan = bukuKeuangan.slice(-300);
 
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ 
             produkBolu, 
@@ -221,7 +223,8 @@ window.tutupModal = function(id) {
             daftarCabang, 
             daftarToken, 
             pelanggan, 
-            penjualan: safePenjualan
+            penjualan: safePenjualan,
+            bukuKeuangan: safeBukuKeuangan
         })); 
     }
 
@@ -269,6 +272,15 @@ window.tutupModal = function(id) {
             cleanedPenjualan.forEach(j => {
                 let currentString = JSON.stringify(j);
                 if(lastPenjualanHash[j.id] !== currentString) { db.collection('penjualan').doc(j.id).set(j, { merge: true }); lastPenjualanHash[j.id] = currentString; }
+            });
+          // SINKRONISASI BUKU KEUANGAN TERPADU
+            let cleanedBukuKeuangan = cleanData({ bukuKeuangan: bukuKeuangan }).bukuKeuangan;
+            cleanedBukuKeuangan.forEach(bk => {
+                let currentString = JSON.stringify(bk);
+                if(lastBukuKeuanganHash[bk.id] !== currentString) { 
+                    db.collection('buku_keuangan').doc(bk.id).set(bk, { merge: true }); 
+                    lastBukuKeuanganHash[bk.id] = currentString; 
+                }
             });
         }, 2000); 
     }
@@ -332,6 +344,7 @@ function hideLoading() {
                 if(parsed.daftarToken) daftarToken = parsed.daftarToken;
                 if(parsed.pelanggan) pelanggan = parsed.pelanggan;
                 if(parsed.penjualan) penjualan = parsed.penjualan;
+                if(parsed.bukuKeuangan) bukuKeuangan = parsed.bukuKeuangan;
             } catch(e) { console.error("Data load error", e); }
         } else {
             let todayStr = new Date().toISOString().slice(0,10);
@@ -768,11 +781,6 @@ function hideLoading() {
         }
         saveData();
     }
- 
-
-   
-
-    
 
     function updateDailySummary() {
         let today = getTanggalLokal().slice(0,10);
@@ -899,6 +907,20 @@ function mulaiSinkronisasiRealtime() {
             });
             renderKas();
         });
+      // REAL-TIME LISTENER BUKU KEUANGAN
+        db.collection('buku_keuangan')
+            .where('timestamp', '>=', cutoffTimestamp)
+            .onSnapshot((snapshot) => {
+                snapshot.docChanges().forEach((change) => {
+                    let data = change.doc.data();
+                    if (change.type === "added" || change.type === "modified") {
+                        let index = bukuKeuangan.findIndex(bk => bk.id === data.id);
+                        if (index !== -1) bukuKeuangan[index] = data; else bukuKeuangan.push(data);
+                    }
+                    if (change.type === "removed") bukuKeuangan = bukuKeuangan.filter(bk => bk.id !== data.id);
+                });
+                if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
+            });
     }
     function bukaModalProduk() { 
         const container = document.getElementById('form-resep-dinamis'); 
@@ -1685,8 +1707,8 @@ window.renderHomeMenu = function() {
         {id:"page-pesanan", name:"Rekap Pesanan", icon:"fa-clipboard-list", bg:"#e0f2fe", ownerOnly: false},
         {id:"page-checklist", name:"Checklist Bahan", icon:"fa-clipboard-check", bg:"#f3e8ff", ownerOnly: false},
         {id:"page-hpp", name:"Restock Bahan", icon:"fa-shopping-cart", bg:"#ffedd5", ownerOnly: true},
-        {id:"page-dashboard", name:"Dashboard Laba", icon:"fa-chart-pie", bg:"#ccfbf1", ownerOnly: true},
-        {id:"page-kas", name:"Buku Kas", icon:"fa-wallet", bg:"#fee2e2", ownerOnly: true},
+        {id:"page-buku-keuangan", name:"Buku Keuangan Terpadu", icon:"fa-landmark", bg:"#dcfce7", ownerOnly: true},
+        {id:"page-dashboard", name:"Laba Dan Rugi", icon:"fa-chart-pie", bg:"#ccfbf1", ownerOnly: true},
         {id:"page-pengaturan", name:"Database Master", icon:"fa-tools", bg:"#f1f5f9", ownerOnly: true}
     ];
     
