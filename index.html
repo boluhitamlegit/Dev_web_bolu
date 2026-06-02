@@ -26,7 +26,7 @@
     <script src="js/ui-penjualan.js" defer></script>
     <script src="js/ui-produksi.js" defer></script>
     <script src="js/ui-kas-dashboard.js" defer></script>
-    <script src="js/app.js" defer></script>
+    <script src="js/ui-buku-keuangan.js" defer></script> <script src="js/app.js" defer></script>
 </head>
 <body>
 <datalist id="customer-list-datalist"></datalist>
@@ -290,49 +290,55 @@
         </div>
     </div>
     <div id="modal-terima-bayar" class="modal-overlay" style="z-index: 2500;">
-    <div class="modal-box" style="max-width: 400px;">
-        <button class="btn-close" onclick="tutupModal('modal-terima-bayar')">&times;</button>
-        <div style="text-align: center; margin-bottom: 20px;">
-            <div style="background: var(--secondary); width: 70px; height: 70px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--primary); box-shadow: 3px 3px 0 var(--primary);">
-                <i class="fas fa-hand-holding-usd" style="font-size: 28px; color: var(--primary);"></i>
+        <div class="modal-box" style="max-width: 400px;">
+            <button class="btn-close" onclick="tutupModal('modal-terima-bayar')">&times;</button>
+            
+            <div style="text-align: center; margin-bottom: 20px;">
+                <div style="background: var(--secondary); width: 70px; height: 70px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; border: 2px solid var(--primary); box-shadow: 3px 3px 0 var(--primary);">
+                    <i class="fas fa-hand-holding-usd" style="font-size: 28px; color: var(--primary);"></i>
+                </div>
             </div>
-        </div>
-        <h2 style="text-align: center; margin-bottom: 5px;">Terima Pembayaran</h2>
+            <h2 style="text-align: center; margin-bottom: 5px;">Terima Pembayaran</h2>
 
-        <div style="background: var(--accent); border-radius: var(--radius-md); padding: 15px; margin-bottom: 20px; border: 1px solid var(--border);">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: var(--text-muted); font-size: 13px; font-weight: 700;">Total Tagihan</span>
-                <span id="bayar-info-total" style="font-weight: 800; color: var(--primary);">Rp 0</span>
+            <div style="background: var(--accent); border-radius: var(--radius-md); padding: 15px; margin-bottom: 20px; border: 1px solid var(--border);">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="color: var(--text-muted); font-size: 13px; font-weight: 700;">Total Tagihan</span>
+                    <span id="bayar-info-total" style="font-weight: 800; color: var(--primary);">Rp 0</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                    <span style="color: var(--text-muted); font-size: 13px; font-weight: 700;">Sudah Dibayar</span>
+                    <span id="bayar-info-dibayar" style="font-weight: 800; color: var(--primary);">Rp 0</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; border-top: 2px dashed var(--border); padding-top: 10px;">
+                    <span style="font-size: 14px; font-weight: 800; color: var(--danger);">Sisa Piutang</span>
+                    <span id="bayar-info-sisa" style="font-weight: 900; color: var(--danger); font-size: 16px;">Rp 0</span>
+                </div>
             </div>
-            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-                <span style="color: var(--text-muted); font-size: 13px; font-weight: 700;">Sudah Dibayar</span>
-                <span id="bayar-info-dibayar" style="font-weight: 800; color: var(--primary);">Rp 0</span>
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label style="font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--primary);">Jumlah Setoran Bayar (Rp)</label>
+                <div class="input-group full-width" style="margin-top: 8px;">
+                    <span class="input-prefix" style="font-weight: 800;">Rp</span>
+                    <input type="number" id="input-nominal-bayar" class="has-prefix text-right" placeholder="0" min="0"
+                        style="font-size: 22px; font-weight: 900; height: 58px; letter-spacing: -0.5px; background: #f8fafc; border: 2px solid var(--primary);"
+                        onfocus="this.select()"
+                        onkeydown="if(event.key==='Enter') eksekusiTerimaBayar()">
+                </div>
             </div>
-            <div style="display: flex; justify-content: space-between; border-top: 2px dashed var(--border); padding-top: 10px;">
-                <span style="font-size: 14px; font-weight: 800; color: var(--danger);">Sisa Piutang</span>
-                <span id="bayar-info-sisa" style="font-weight: 900; color: var(--danger); font-size: 16px;">Rp 0</span>
+            <div class="form-group" style="margin-bottom: 25px;">
+                <label style="font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--primary);">Masuk Ke Rekening / Kas</label>
+                <select id="jual-metode-bayar" class="custom-select" style="font-weight: 800; background: #f8fafc; border: 2px solid var(--border); border-radius: 10px; height: 50px; width: 100%; color: var(--primary);">
+                    <option value="Kas">💵 KAS (Uang Tunai)</option>
+                    <option value="Bank">💳 BANK (Transfer / QRIS)</option>
+                </select>
             </div>
-        </div>
-
-        <div class="form-group" style="margin-bottom: 20px;">
-            <label style="font-size: 11.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: var(--primary);">Jumlah Setoran Bayar (Rp)</label>
-            <div class="input-group full-width" style="margin-top: 8px;">
-                <span class="input-prefix" style="font-weight: 800;">Rp</span>
-                <input type="number" id="input-nominal-bayar" class="has-prefix text-right" placeholder="0" min="0"
-                    style="font-size: 22px; font-weight: 900; height: 58px; letter-spacing: -0.5px; background: #f8fafc; border: 2px solid var(--primary);"
-                    onfocus="this.select()"
-                    onkeydown="if(event.key==='Enter') eksekusiTerimaBayar()">
+            <div style="display: flex; gap: 10px;">
+                <button class="btn" style="flex: 1; background: var(--accent);" onclick="tutupModal('modal-terima-bayar')">Batal</button>
+                <button class="btn btn-success" style="flex: 2; height: 52px; font-size: 15px;" onclick="eksekusiTerimaBayar()">
+                    <i class="fas fa-check-circle"></i> Konfirmasi Bayar
+                </button>
             </div>
-        </div>
-
-        <div style="display: flex; gap: 10px;">
-            <button class="btn" style="flex: 1; background: var(--accent);" onclick="tutupModal('modal-terima-bayar')">Batal</button>
-            <button class="btn btn-success" style="flex: 2; height: 52px; font-size: 15px;" onclick="eksekusiTerimaBayar()">
-                <i class="fas fa-check-circle"></i> Konfirmasi Bayar
-            </button>
         </div>
     </div>
-</div>
     <div id="activity-modal" class="modal-overlay" style="z-index: 2100;">
         <div class="modal-box" style="max-width: 550px;">
             <button class="btn-close" onclick="tutupModal('activity-modal')" title="Tutup">&times;</button>
@@ -481,7 +487,7 @@
 
             <div style="text-align: center; margin-top: 15px;">
                 <span style="font-size: 10px; color: var(--text-muted); font-weight: 800; letter-spacing: 1px; text-transform: uppercase; opacity: 0.7;">
-                    Sistem Bolu Sakinah • v32.0
+                    Sistem Bolu Sakinah • New V1 
                 </span>
             </div>
 
@@ -533,6 +539,214 @@
 
             </div>
 
+        </div>
+    </div>
+    <div id="page-buku-keuangan" class="page-container">
+        
+        <div class="fin-header">
+            <div class="fin-header-icon"><i class="fas fa-landmark"></i></div>
+            <div>
+                <h1 class="page-title">Keuangan & HPP</h1>
+                <p>Manajemen arus kas dan harga pokok produksi</p>
+            </div>
+        </div>
+
+        <div class="fin-dashboard-grid">
+            <div class="fin-card">
+                <div class="fin-card-title"><i class="fas fa-wallet" style="background: var(--primary); color: var(--secondary);"></i> KAS TUNAI</div>
+                <div id="fin-saldo-kas" class="fin-card-value">Rp 0</div>
+            </div>
+            <div class="fin-card">
+                <div class="fin-card-title"><i class="fas fa-university" style="background: #0ea5e9;"></i> BANK / TF</div>
+                <div id="fin-saldo-bank" class="fin-card-value">Rp 0</div>
+            </div>
+            <div class="fin-card full-mobile">
+                <div class="fin-card-title" style="color: var(--danger);"><i class="fas fa-hand-holding-usd" style="background: #ef4444;"></i> PIUTANG</div>
+                <div id="fin-total-piutang" class="fin-card-value">Rp 0</div>
+            </div>
+        </div>
+
+        <div style="padding: 0 20px 20px 20px;">
+            <div class="fin-action-grid">
+                <button class="btn-fin-action btn-fin-primary" style="background: var(--primary); color: var(--secondary); box-shadow: 4px 4px 0px var(--secondary);" onclick="bukaModalTransaksiFin()">
+                    <i class="fas fa-plus-circle" style="font-size: 16px;"></i> Transaksi
+                </button>
+                <button class="btn-fin-action btn-fin-secondary" style="background: var(--surface); color: var(--primary); box-shadow: 4px 4px 0px var(--border);" onclick="bukaModalMutasiFin()">
+                    <i class="fas fa-exchange-alt"></i> Mutasi
+                </button>
+                <button class="btn-fin-action btn-fin-gold" style="grid-column: 1 / -1; background: #fef3c7; color: #b45309; border-color: #fde68a; box-shadow: 4px 4px 0px #fde68a;" onclick="togglePanelHPP()">
+                    <i class="fas fa-calculator" style="font-size: 16px;"></i> Buka Analisis HPP
+                </button>
+            </div>
+            
+            <div id="panel-kalkulasi-hpp" class="fin-panel" style="display: none;">
+                <div style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 2px dashed #e2e8f0;">
+                    <h3 style="margin: 0; color: var(--primary); font-size: 16px; font-weight: 900; display: flex; align-items: center; gap: 8px;"><i class="fas fa-chart-pie" style="color: #b45309;"></i> Kalkulator HPP</h3>
+                    <input type="date" id="hpp-filter-tgl" class="fin-input" onchange="kalkulasiHPP()">
+                </div>
+                
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+                    <div style="background: var(--accent); padding: 15px; border-radius: 12px; border: 1px solid var(--border);">
+                        <div style="font-size: 10px; color: var(--text-muted); font-weight: 900; margin-bottom: 8px;">TOTAL BAHAN</div>
+                        <div id="hpp-val-bahan" style="font-size: 16px; font-weight: 900; color: var(--primary); word-break: break-word;">Rp 0</div>
+                    </div>
+                    <div style="background: var(--accent); padding: 15px; border-radius: 12px; border: 1px solid var(--border);">
+                        <div style="font-size: 10px; color: var(--text-muted); font-weight: 900; margin-bottom: 8px;">OVERHEAD</div>
+                        <div id="hpp-val-overhead" style="font-size: 16px; font-weight: 900; color: var(--primary); word-break: break-word;">Rp 0</div>
+                    </div>
+                </div>
+
+                <div style="background: #f0fdf4; padding: 20px; border-radius: 14px; border: 2px solid #bbf7d0; display: flex; flex-direction: column; gap: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #86efac; padding-bottom: 10px;">
+                        <div style="font-size: 12px; font-weight: 900; color: #166534; text-transform: uppercase;">Total Produksi</div>
+                        <div id="hpp-val-loyang" style="font-size: 15px; font-weight: 900; color: #15803d; background: #fff; padding: 4px 10px; border-radius: 6px; border: 1px solid #bbf7d0;">0 Loyang</div>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 5px;">
+                        <div style="font-size: 12px; font-weight: 900; color: #166534; text-transform: uppercase;">HPP / Loyang</div>
+                        <div id="hpp-val-final" style="font-size: 26px; font-weight: 900; color: #166534; letter-spacing: -1px;">Rp 0</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fin-panel">
+                <div style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 10px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h3 style="margin: 0; font-size: 16px; font-weight: 900; color: var(--primary); display: flex; align-items: center; gap: 8px;">
+                            <i class="fas fa-list-ul"></i> Riwayat Transaksi
+                        </h3>
+                    </div>
+                    
+                    <input type="month" id="fin-filter-bulan" class="fin-input" style="height: 44px; font-size: 14px;" onchange="renderBukuKeuangan()">
+                    
+                    <div class="fin-tab-container" id="fin-tabs">
+                        <button class="fin-tab-btn active" onclick="setFinTab('Semua', this)">Semua</button>
+                        <button class="fin-tab-btn" onclick="setFinTab('Pemasukan', this)"><i class="fas fa-arrow-down" style="color: #16a34a;"></i> Masuk</button>
+                        <button class="fin-tab-btn" onclick="setFinTab('Pengeluaran', this)"><i class="fas fa-arrow-up" style="color: #dc2626;"></i> Keluar</button>
+                        <button class="fin-tab-btn" onclick="setFinTab('Mutasi', this)"><i class="fas fa-exchange-alt" style="color: #0284c7;"></i> Mutasi</button>
+                    </div>
+                </div>
+
+                <div id="list-buku-keuangan" style="margin-top: 10px;">
+                    </div>
+            </div>
+        </div>
+    </div>
+
+   <div id="modal-transaksi-fin" class="modal-overlay" style="z-index: 3000;">
+        <div class="modal-box" style="width: 92%; max-width: 400px; padding: 0; border-radius: 24px; background: #f8fafc; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.2);">
+            
+            <div style="background: var(--primary); padding: 22px 20px 35px 20px; position: relative;">
+                <div style="position: absolute; top: -20px; right: -20px; width: 100px; height: 100px; background: var(--secondary); filter: blur(40px); opacity: 0.15; pointer-events: none;"></div>
+                
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 2;">
+                    <div>
+                        <h2 style="font-size: 18px; font-weight: 900; color: #ffffff; margin: 0; display: flex; align-items: center; gap: 8px;">
+                            <i class="fas fa-paper-plane" style="color: var(--secondary);"></i> Catat Transaksi
+                        </h2>
+                        <p style="margin: 4px 0 0 0; font-size: 11px; color: rgba(255,255,255,0.7); font-weight: 600; letter-spacing: 0.3px;">Input Pemasukan & Pengeluaran Kas</p>
+                    </div>
+                    <button class="btn-close" style="position: static; background: rgba(255,255,255,0.1); border-radius: 50%; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 1px solid rgba(255,255,255,0.2); color: #ffffff; box-shadow: none;" onclick="tutupModal('modal-transaksi-fin')">&times;</button>
+                </div>
+            </div>
+
+            <div style="padding: 0 20px 20px 20px; margin-top: -20px; position: relative; z-index: 5;">
+                
+                <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 20px; padding: 20px 15px; margin-bottom: 20px; text-align: center; box-shadow: 0 10px 20px rgba(0,0,0,0.03);">
+                    <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin-bottom: 5px; display: block; letter-spacing: 1px;">Jumlah Uang</label>
+                    <div style="display: flex; justify-content: center; align-items: baseline; gap: 5px;">
+                        <span style="font-size: 20px; font-weight: 900; color: var(--primary);">Rp</span>
+                        <input type="number" id="form-fin-nominal" inputmode="numeric" class="no-spinner" placeholder="0" style="font-weight: 900; font-size: 38px; color: var(--primary); background: transparent; border: none; text-align: center; outline: none; padding: 0; width: 100%; max-width: 200px;" onfocus="this.select()">
+                    </div>
+                    <div style="height: 3px; width: 40px; background: var(--secondary); margin: 5px auto 0 auto; border-radius: 3px;"></div>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 25px;">
+                    
+                    <div style="display: flex; gap: 10px;">
+                        <div style="flex: 1;">
+                            <label style="font-size: 10.5px; color: #64748b; font-weight: 800; margin-bottom: 4px; display: block;">Jenis Transaksi</label>
+                            <select id="form-fin-jenis" style="width: 100%; font-weight: 900; font-size: 13.5px; background: #fee2e2; border: 1px solid #fca5a5; border-radius: 12px; height: 46px; padding: 0 12px; color: #dc2626; outline: none; cursor: pointer; transition: 0.2s; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);" onchange="updateKategoriFin(); this.style.background = this.value === 'Pemasukan' ? '#dcfce7' : '#fee2e2'; this.style.color = this.value === 'Pemasukan' ? '#16a34a' : '#dc2626'; this.style.borderColor = this.value === 'Pemasukan' ? '#86efac' : '#fca5a5';">
+                                <option value="Pengeluaran">Keluar (-)</option>
+                                <option value="Pemasukan">Masuk (+)</option>
+                            </select>
+                        </div>
+                        <div style="flex: 1;">
+                            <label style="font-size: 10.5px; color: #64748b; font-weight: 800; margin-bottom: 4px; display: block;">Sumber Dana</label>
+                            <select id="form-fin-akun" style="width: 100%; font-weight: 800; font-size: 13.5px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; height: 46px; padding: 0 12px; color: var(--primary); outline: none; cursor: pointer; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                                <option value="Kas">💵 KAS</option>
+                                <option value="Bank">💳 BANK</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 4px 12px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                        <label style="font-size: 10px; color: #94a3b8; font-weight: 800; display: block; padding-top: 4px; text-transform: uppercase;">Kategori Kebutuhan</label>
+                        <select id="form-fin-kategori" style="font-weight: 800; font-size: 14px; background: transparent; border: none; height: 34px; padding: 0; width: 100%; color: var(--primary); outline: none; cursor: pointer;"></select>
+                    </div>
+
+                    <div style="display: flex; gap: 10px;">
+                        <div style="flex: 1.8; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 4px 12px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                            <label style="font-size: 10px; color: #94a3b8; font-weight: 800; display: block; padding-top: 4px; text-transform: uppercase;">Catatan Singkat</label>
+                            <input type="text" id="form-fin-keterangan" placeholder="Misal: Beli gas..." style="background: transparent; border: none; height: 34px; padding: 0; width: 100%; box-sizing: border-box; font-size: 13.5px; font-weight: 700; color: var(--primary); outline: none;">
+                        </div>
+                        <div style="flex: 1.2; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 4px 12px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                            <label style="font-size: 10px; color: #94a3b8; font-weight: 800; display: block; padding-top: 4px; text-transform: uppercase;">Tanggal</label>
+                            <input type="date" id="form-fin-tgl" style="background: transparent; border: none; height: 34px; padding: 0; width: 100%; box-sizing: border-box; font-weight: 800; font-size: 13px; color: var(--primary); outline: none;">
+                        </div>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn" style="flex: 1; height: 52px; font-size: 13.5px; border-radius: 14px; font-weight: 800; background: #ffffff; color: #64748b; border: 1px solid #cbd5e1; box-shadow: none;" onclick="tutupModal('modal-transaksi-fin')">
+                        Batal
+                    </button>
+                    <button class="btn btn-primary" style="flex: 1.5; height: 52px; font-size: 14.5px; border-radius: 14px; font-weight: 900; background: var(--primary); color: var(--secondary); border: none; box-shadow: 0 8px 20px rgba(25, 26, 35, 0.2);" onclick="simpanTransaksiFin()">
+                        <i class="fas fa-check-circle" style="margin-right: 6px; font-size: 16px;"></i> Simpan
+                    </button>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+    <div id="modal-mutasi-fin" class="modal-overlay">
+        <div class="modal-box" style="max-width: 500px; padding: 30px; border-radius: 16px;">
+            <button class="btn-close" onclick="tutupModal('modal-mutasi-fin')">&times;</button>
+            <h2 style="font-size: 20px; font-weight: 800; color: #0369a1; margin-bottom: 25px;"><i class="fas fa-exchange-alt" style="margin-right: 8px;"></i> Mutasi Antar Akun</h2>
+            
+            <div class="form-grid">
+                <div class="form-group" style="grid-column: 1 / -1;">
+                    <label style="font-size: 12px; color: #64748b; font-weight: 700;">Tanggal Mutasi</label>
+                    <input type="date" id="form-mutasi-tgl" class="wide" style="font-weight: 700; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; height: 44px;">
+                </div>
+                <div class="form-group">
+                    <label style="font-size: 12px; color: #64748b; font-weight: 700;">Dari (Uang Keluar)</label>
+                    <select id="form-mutasi-asal" class="custom-select" style="font-weight: 700; color: #ef4444; background: #fef2f2; border-color: #fca5a5; border-radius: 8px; height: 44px;" onchange="cegahMutasiSama()">
+                        <option value="Kas">Laci KAS (Tunai)</option>
+                        <option value="Bank">Rekening BANK</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label style="font-size: 12px; color: #64748b; font-weight: 700;">Ke (Uang Masuk)</label>
+                    <select id="form-mutasi-tujuan" class="custom-select" style="font-weight: 700; color: #22c55e; background: #f0fdf4; border-color: #bbf7d0; border-radius: 8px; height: 44px;" onchange="cegahMutasiSama()">
+                        <option value="Bank">Rekening BANK</option>
+                        <option value="Kas">Laci KAS (Tunai)</option>
+                    </select>
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1;">
+                    <label style="font-size: 12px; color: #64748b; font-weight: 700;">Nominal Dipindahkan (Rp)</label>
+                    <div style="position: relative;">
+                        <span style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-weight: 700;">Rp</span>
+                        <input type="number" id="form-mutasi-nominal" inputmode="numeric" class="wide no-spinner" placeholder="0" style="font-weight: 800; font-size: 18px; color: #0f172a; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; height: 50px; padding-left: 45px;">
+                    </div>
+                </div>
+                <div class="form-group" style="grid-column: 1 / -1;">
+                    <label style="font-size: 12px; color: #64748b; font-weight: 700;">Keterangan / Berita</label>
+                    <input type="text" id="form-mutasi-keterangan" class="wide" placeholder="Misal: Setor tunai hasil penjualan ke BCA" style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; height: 44px;">
+                </div>
+            </div>
+            <button class="btn btn-primary" style="width: 100%; margin-top: 25px; height: 50px; font-size: 15px; border-radius: 10px; font-weight: 800; background: #0ea5e9; border: none;" onclick="simpanMutasiFin()">
+                Proses Mutasi
+            </button>
         </div>
     </div>
     <div id="page-hpp" class="page-container">
@@ -927,71 +1141,91 @@
         </button>
     </div>
     <div id="page-dashboard" class="page-container">
-        
-        <div class="card owner-card" style="border-top: 4px solid var(--secondary); margin-bottom: 25px;">
-            <div class="card-header" style="margin-bottom: 15px; border-bottom: none; padding-bottom: 0;">
-                <h2><i class="fas fa-calendar-day"></i> Ringkasan Hari Ini (<span id="daily-date"></span>)</h2>
-            </div>
-            <div class="dash-grid-top">
-                <div class="stat-box bg-white">
-                    <h3 style="color: var(--text-muted);"><i class="fas fa-arrow-down stat-icon" style="color:var(--primary); background:#e2e8f0; font-size:14px; padding:6px;"></i> Kas Masuk</h3>
-                    <h1 id="daily-kas" style="color:var(--primary);">Rp 0</h1>
+        <div class="no-print" style="margin-bottom: 25px; padding: 0 10px; border-bottom: 1px solid #e2e8f0; padding-bottom: 15px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px;">
+                <div>
+                    <h1 style="margin: 0; font-size: 22px; font-weight: 800; color: var(--primary);">Laporan Laba Rugi</h1>
+                    <p style="margin: 4px 0 0 0; font-size: 13px; font-weight: 600; color: var(--text-muted);">Rekapitulasi keuangan periode berjalan</p>
                 </div>
-                <div class="stat-box bg-white">
-                    <h3 style="color: var(--text-muted);"><i class="fas fa-arrow-up stat-icon" style="color:var(--danger); background:#fee2e2; border-color:#fca5a5; font-size:14px; padding:6px;"></i> Keluar</h3>
-                    <h1 id="daily-out" style="color:var(--danger);">Rp 0</h1>
-                </div>
-                <div class="stat-box bg-orange dash-full">
-                    <h3><i class="fas fa-wallet stat-icon"></i> Laba Bersih Harian</h3>
-                    <h1 id="daily-laba">Rp 0</h1>
+                <div style="background: #f8fafc; padding: 4px 15px; border-radius: 10px; border: 1px solid #cbd5e1; display: flex; align-items: center; gap: 10px;">
+                    <i class="fas fa-calendar-alt" style="color: var(--text-muted); font-size: 14px;"></i>
+                    <input type="month" id="filter-bulan-laba" style="border: none; background: transparent; font-weight: 800; font-size: 14px; color: var(--primary); outline: none; cursor: pointer; padding: 6px 0; font-family: inherit;" onchange="renderLaporanLabaRugi()">
                 </div>
             </div>
         </div>
 
-        <div class="card owner-card" style="margin-bottom: 25px;">
-            <div class="card-header" style="border-bottom: none; padding-bottom: 0;">
-                <div style="width: 100%; display: flex; justify-content: space-between; align-items: center;">
-                    <h2 style="margin: 0;"><i class="fas fa-calculator"></i> Input Beban Harian</h2>
-                    <button class="btn btn-primary" onclick="toggleInputKeuangan()" style="height: 40px; padding: 0 15px; font-size: 13px;">
-                        <i class="fas fa-edit"></i> <span class="hide-mobile">Isi Data</span>
-                    </button>
+        <div style="padding: 0 10px 20px 10px;">
+            <div class="lr-panel">
+                <div id="print-kop-surat" class="print-only">
+                    <h1>BOLU SAKINAH</h1>
+                    <p>Dokumen Laporan Keuangan Internal</p>
+                    <div style="border-top: 2px solid #000; border-bottom: 1px solid #000; padding: 5px 0; margin: 10px 0;">
+                        <p style="font-weight: bold; font-size: 12pt; margin: 0; letter-spacing: 1px;">LAPORAN LABA RUGI</p>
+                    </div>
+                    <p id="print-periode" style="font-size: 10pt; margin-top: 5px; font-weight: bold;">Periode: -</p>
                 </div>
-            </div>
+                <h3 class="lr-section-title">Pendapatan</h3>
+                <div class="lr-row main">
+                    <div class="lr-row-label">Penjualan Kotor <span class="lr-badge-auto">Auto</span></div> 
+                    <div class="lr-row-value" id="lr-penjualan">Rp 0</div>
+                </div>
+                <div class="lr-row danger">
+                    <div class="lr-row-label">Retur Penjualan <span class="lr-badge-auto">Auto</span></div> 
+                    <div class="lr-row-value" id="lr-retur">Rp 0</div>
+                </div>
+                <div class="lr-row-subtotal">
+                    <span>Pendapatan Bersih</span> <span id="lr-pendapatan-bersih">Rp 0</span>
+                </div>
+                <h3 class="lr-section-title">Harga Pokok Penjualan (HPP)</h3>
+                <div class="lr-row">
+                    <div class="lr-row-label">Penggunaan Bahan Baku <span class="lr-badge-auto">Auto</span></div> 
+                    <div class="lr-row-value" id="lr-bahan-baku">Rp 0</div>
+                </div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Upah Produksi</div> <div class="lr-row-value" id="lr-upah-prod">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Bahan Bakar / Gas</div> <div class="lr-row-value" id="lr-gas">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Listrik Pabrik/Produksi</div> <div class="lr-row-value" id="lr-listrik-prod">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Transport Pembelian</div> <div class="lr-row-value" id="lr-transport">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Jasa Lipat Dus</div> <div class="lr-row-value" id="lr-lipat-dus">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Produksi Lainnya</div> <div class="lr-row-value" id="lr-lain-prod">Rp 0</div></div>
+                
+                <div class="lr-row-subtotal danger">
+                    <span>Total Harga Pokok Penjualan</span> <span id="lr-total-hpp">Rp 0</span>
+                </div>
+                <div class="lr-box-kotor">
+                    <span>LABA KOTOR</span> <span id="lr-laba-kotor">Rp 0</span>
+                </div>
+                <h3 class="lr-section-title">Biaya Operasional</h3>
+                <div class="lr-row"><div class="lr-row-label">Biaya Listrik Toko/Operasional</div> <div class="lr-row-value" id="lr-listrik-ops">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Pengiriman</div> <div class="lr-row-value" id="lr-pengiriman">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Upah Pengiriman</div> <div class="lr-row-value" id="lr-upah-kirim">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Gaji Pegawai</div> <div class="lr-row-value" id="lr-gaji-pegawai">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Penyusutan</div> <div class="lr-row-value" id="lr-penyusutan">Rp 0</div></div>
+                <div class="lr-row"><div class="lr-row-label">Biaya Operasional Lainnya</div> <div class="lr-row-value" id="lr-lain-ops">Rp 0</div></div>
+                
+                <div class="lr-row-subtotal danger">
+                    <span>Total Biaya Operasional</span> <span id="lr-total-opex">Rp 0</span>
+                </div>
+                <div class="lr-box-bersih">
+                    <span>LABA BERSIH</span> <span id="lr-laba-bersih">Rp 0</span>
+                </div>
 
-            <div id="area-input-keuangan" style="display: none; margin-top: 20px; border-top: 2px dashed var(--border); padding-top: 20px;">
-                <div class="form-grid" style="background: #f8fafc; padding: 18px; border-radius: var(--radius-md); border: 1px solid #e2e8f0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
-                    <div class="form-group"><label>Penjualan Kotor</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="own-penjualan" value="0" class="has-prefix text-right" onchange="hitungOwner()" onfocus="this.select()"></div></div>
-                    <div class="form-group"><label>Biaya Gas</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="own-gas" value="0" class="has-prefix text-right" onchange="hitungOwner()" onfocus="this.select()"></div></div>
-                    <div class="form-group"><label>Upah Pegawai</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="own-upah" value="0" class="has-prefix text-right" onchange="hitungOwner()" onfocus="this.select()"></div></div>
-                    <div class="form-group"><label>Retur Barang</label><div class="input-group full-width"><span class="input-prefix">Rp</span><input type="number" id="own-retur" value="0" class="has-prefix text-right" onchange="hitungOwner()" onfocus="this.select()"></div></div>
+                <div class="print-only" id="print-ttd-area">
+                    <div style="float: right; width: 220px; text-align: center;">
+                        <p style="margin: 0;">..............................</p>
+                        <div class="space-ttd"></div> 
+                        <p style="margin: 0; font-weight: bold; text-decoration: underline;">Manajemen Bolu Sakinah</p>
+                    </div>
+                    <div style="clear: both;"></div>
                 </div>
+
             </div>
-        </div>
-        
-        <div class="dash-grid-bottom">
-            <div class="stat-box bg-blue dash-full">
-                <h3><i class="fas fa-hand-holding-usd stat-icon"></i> Total Penjualan Global</h3>
-                <h1 id="stat-jual">Rp 0</h1>
-            </div>
-            <div class="stat-box bg-red">
-                <h3><i class="fas fa-shopping-cart stat-icon"></i> HPP Bolu</h3>
-                <h1 id="stat-hpp">Rp 0</h1>
-            </div>
-            <div class="stat-box bg-blue">
-                <h3><i class="fas fa-file-invoice-dollar stat-icon"></i> Beban Lain</h3>
-                <h1 id="stat-beban">Rp 0</h1>
-            </div>
-            <div class="stat-box bg-green dash-full" style="border: 2px solid var(--secondary);">
-                <h3><i class="fas fa-chart-line stat-icon"></i> Laba Kotor Global</h3>
-                <h1 id="stat-laba">Rp 0</h1>
-                <button id="btn-sync-laba" class="btn btn-primary" style="margin-top: 15px; font-size: 14px; width: 100%; border-style: dashed; border-width: 2px;" onclick="syncLabaToKas()">
-                    <i class="fas fa-exchange-alt"></i> Pindahkan ke Kas
+            <div class="no-print" style="display: flex; justify-content: center; margin-top: 30px;">
+                <button class="btn btn-primary" style="height: 54px; border-radius: 12px; font-weight: 800; font-size: 15px; padding: 0 40px; box-shadow: 4px 4px 0px var(--border); border: 2px solid var(--primary); display: flex; align-items: center; gap: 10px;" onclick="cetakPDFLabaRugi()">
+                    <i class="fas fa-print" style="font-size: 18px;"></i> CETAK DOKUMEN PDF
                 </button>
             </div>
         </div>
     </div>
-
-
     <div id="page-kas" class="page-container">
         
             <div class="card owner-card" style="margin-bottom: 25px; border-top: 4px solid var(--primary);">
@@ -1051,6 +1285,7 @@
             </div>
         </div>
     </div>
+
     <div id="page-pengaturan" class="page-container">
         
       
