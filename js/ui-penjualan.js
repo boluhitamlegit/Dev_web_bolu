@@ -203,15 +203,20 @@ setInterval(() => {
             }
             filterCabang = userCabang;
         }
-
-        let filterIdInput = document.getElementById('filter-id-penjualan');
-        let searchIdVal = filterIdInput ? filterIdInput.value.trim() : "";
+        let filterNamaInput = document.getElementById('filter-nama-penjualan');
+        let searchNamaVal = filterNamaInput ? filterNamaInput.value.trim().toLowerCase() : "";
 
         let filtered = penjualan.filter(j => {
-            if (searchIdVal !== "") {
-                return j.id.includes(searchIdVal);
+            if (searchNamaVal !== "") {
+                let namaPelanggan = (j.n || "").toLowerCase();
+                if (!namaPelanggan.includes(searchNamaVal)) {
+                    return false; 
+                }
             }
-            let matchDate = filterDate ? (j.tgl === filterDate) : true;
+            let matchDate = true;
+            if (searchNamaVal === "") {
+                matchDate = filterDate ? (j.tgl === filterDate) : true;
+            }
             let matchCabang = true;
             if (userRole !== 'owner') matchCabang = (j.cabang === userCabang);
             else if (filterCabang !== "semua") matchCabang = (j.cabang === filterCabang);
@@ -692,4 +697,41 @@ function setFilterStatusPenjualan(status, btnEl) {
         btnEl.classList.add('active');
     }
     renderPenjualan();
+}
+
+let filterPencarianTimer;
+function filterPencarianPelanggan(inputEl) {
+    clearTimeout(filterPencarianTimer);
+
+    filterPencarianTimer = setTimeout(() => {
+        let val = (inputEl.value || "").toLowerCase();
+        let listEl = document.getElementById('list-filter-pelanggan');
+        if (!listEl) return;
+        
+        listEl.innerHTML = '';
+        let matches = val === '' ? [...pelanggan] : pelanggan.filter(c => (c.nama || "").toLowerCase().includes(val));
+        matches.sort((a, b) => (a.nama || "").localeCompare(b.nama || ""));
+        
+        if (matches.length > 0 && val !== '') {
+            matches.forEach(c => {
+                let li = document.createElement('li');
+                let catBadge = c.kategori ? `[${c.kategori}]` : `[Konsumen]`;
+                li.innerHTML = `
+                    <strong><i class="fas fa-user-circle" style="color:var(--secondary); margin-right:5px;"></i> ${escapeHTML(c.nama)} 
+                    <span style="font-size:11px; color:var(--text-muted); font-weight:600; margin-left:4px;">${catBadge}</span></strong> 
+                    <small><i class="fas fa-map-marker-alt" style="margin-right:5px;"></i> ${escapeHTML(c.alamat || 'Tidak ada alamat')}</small>
+                `;
+                li.onmousedown = function(e) { 
+                    e.preventDefault(); 
+                    inputEl.value = c.nama; 
+                    listEl.style.display = 'none'; 
+                    renderPenjualan(); 
+                };
+                listEl.appendChild(li);
+            });
+            listEl.style.display = 'block';
+        } else {
+            listEl.style.display = 'none';
+        }
+    }, 100); 
 }
