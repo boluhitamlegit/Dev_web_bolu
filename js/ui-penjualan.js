@@ -29,7 +29,7 @@ setInterval(() => {
         let cabangOwner = selectOwner ? selectOwner.value : "";
         let finalCabang = (userRole === 'owner') ? (cabangOwner === "semua" || cabangOwner === "" ? (typeof daftarCabang !== 'undefined' ? daftarCabang[0] : 'Pusat Tasikmalaya') : cabangOwner) : userCabang;
 
-        let newSale = { id: "pen_" + Date.now(), n: "", tgl: filterDate, tglJatuhTempo: filterDate, cabang: finalCabang, isPpn: false, diskon: 0, ppn: 0, subTotal: 0, total: 0, dibayar: 0, sisaBayar: 0, timestamp: Date.now(), items: [] };
+        let newSale = { id: "pen_" + Date.now(), n: "", tgl: filterDate, tglJatuhTempo: filterDate, cabang: finalCabang, isPpn: false, diskon: 0, ppn: 0, subTotal: 0, total: 0, dibayar: 0, sisaBayar: 0, timestamp: Date.now(), items: [], metode_bayar: "Kas" };
         penjualan.unshift(newSale); saveData(); renderPenjualan(); scrollKeFormBaru('penjualan-aktif-wrapper');
         showToast("Faktur dibuat untuk " + finalCabang, "success");
     }
@@ -432,6 +432,24 @@ setInterval(() => {
             setTimeout(() => { inputNominal.focus(); inputNominal.select(); }, 350);
         });
     }
+function eksekusiTerimaBayar() {
+    if (_idxFakturAktif === null) return;
+    let j = penjualan[_idxFakturAktif];
+    
+   
+    let inputNominal = document.getElementById('input-nominal-bayar').value;
+    let nominalBayar = parseFloat(inputNominal) || 0;
+    let pilihanMetode = document.getElementById('jual-metode-bayar') ? document.getElementById('jual-metode-bayar').value : "Kas";
+    j.dibayar = (parseFloat(j.dibayar) || 0) + nominalBayar;
+    j.sisaBayar = j.total - j.dibayar;
+    if (j.sisaBayar < 0) j.sisaBayar = 0; 
+    j.metode_bayar = pilihanMetode;
+    saveData();
+    renderPenjualan();
+    tutupModal('modal-terima-bayar');
+    showToast("Pembayaran terekam masuk ke " + pilihanMetode, "success");
+    if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
+}
     async function cetakStrukPenjualan(idx) {
         let j = penjualan[idx];
         let ready = await initPdfModules();
