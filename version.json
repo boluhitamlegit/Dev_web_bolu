@@ -1,7 +1,9 @@
 {
-  "versi": "New 32.1",
-  "tanggal": "31 Mei 2026",
+  "versi": "New V1",
+  "tanggal": "2 Juni 2026",
   "fitur": [
-    "Fix error Di Halaman pesanan"
+    "Penambahan Halaman Laba dan Rugi",
+    "Penambahan Halaman Buku kas Terpadu",
+    "Memperbaiki Logika Antar Halaman"
 ]
 }
