@@ -266,7 +266,7 @@ function togglePanelHPP() {
     let panel = document.getElementById('panel-kalkulasi-hpp');
     if (panel.style.display === 'none' || panel.style.display === '') {
         panel.style.display = 'block';
-        let todayStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+        let todayStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,7) : new Date().toISOString().slice(0,7);
         document.getElementById('hpp-filter-tgl').value = todayStr;
         
         kalkulasiHPP(); 
@@ -278,37 +278,36 @@ function togglePanelHPP() {
 
 function kalkulasiHPP() {
     let tglInput = document.getElementById('hpp-filter-tgl');
-    if (!tglInput) return;
+    if (!tglInput || !tglInput.value) return;
     let tglFilter = tglInput.value; 
-    if (!tglFilter) return;
 
     let totalBiayaBahan = 0;
     let totalProduksiLoyang = 0;
     let totalOverhead = 0;
+
     if (typeof checklistHistory !== 'undefined') {
         checklistHistory.forEach(chk => {
             let tglProd = chk.tgl || chk.tanggal || chk.timestamp_str || "";
-            
-            if (tglProd.substring(0, 10) === tglFilter.substring(0, 10)) {
-                totalProduksiLoyang += (parseFloat(chk.qty) || parseFloat(chk.hasil_loyang) || parseFloat(chk.totalLoyang) || 0);
-                let preCalcBahan = parseFloat(chk.total_biaya_bahan) || parseFloat(chk.biayaBahan) || parseFloat(chk.totalModal) || 0;
+            if (tglProd.substring(0, 7) === tglFilter.substring(0, 7)) {
                 
-                if (preCalcBahan > 0) {
-                    totalBiayaBahan += preCalcBahan;
-                } else if (chk.items && Array.isArray(chk.items)) {
+                totalProduksiLoyang += (parseFloat(chk.qty) || parseFloat(chk.hasil_loyang) || parseFloat(chk.totalLoyang) || 0);
+
+                if (chk.items && Array.isArray(chk.items)) {
                     chk.items.forEach(item => {
                         let namaBahan = item.nama || item.prod || "";
                         let qtyButuh = parseFloat(item.butuh || item.qty || 0);
-                        let unitBahan = (item.unit || "").toLowerCase();
                         
                         if (typeof bahanBaku !== 'undefined' && namaBahan) {
                             let masterBahan = bahanBaku.find(b => b.nama === namaBahan);
                             if (masterBahan) {
                                 let hargaMaster = parseFloat(masterBahan.harga || 0);
-                                if (qtyButuh > 50 && (unitBahan.includes('g') || unitBahan.includes('ml'))) {
-                                    qtyButuh = qtyButuh / 1000; 
+                                let unitBahan = (item.unit || "").toLowerCase();
+                                if (unitBahan === 'g' || unitBahan === 'gr' || unitBahan === 'gram' || unitBahan === 'ml') {
+                                    qtyButuh = qtyButuh / 1000;
+                                } 
+                                else if (unitBahan === '') {
+                                    if (qtyButuh >= 100 && hargaMaster >= 4000) qtyButuh = qtyButuh / 1000;
                                 }
-                                
                                 totalBiayaBahan += (hargaMaster * qtyButuh);
                             }
                         }
@@ -317,34 +316,29 @@ function kalkulasiHPP() {
             }
         });
     }
+
     if (typeof bukuKeuangan !== 'undefined') {
-        let kategoriOverheadHPP = [
-            "Upah Produksi", "Biaya Bahan Bakar / Gas", "Biaya Listrik Pabrik/Produksi", 
-            "Transport Pembelian Bahan", "Jasa Lipat Dus", "Biaya Produksi Lainnya"
-        ];
+        let kategoriOverheadHPP = ["Upah Produksi", "Biaya Bahan Bakar / Gas", "Biaya Listrik Pabrik/Produksi", "Transport Pembelian Bahan", "Jasa Lipat Dus", "Biaya Produksi Lainnya"];
         bukuKeuangan.forEach(bk => {
             let bkTgl = bk.tanggal || bk.tgl || "";
-            if (bkTgl.substring(0, 10) === tglFilter.substring(0, 10) && bk.jenis_transaksi === 'Pengeluaran') {
-                let kat = bk.kategori || "";
-                if (kategoriOverheadHPP.includes(kat)) {
+            if (bkTgl.substring(0, 7) === tglFilter.substring(0, 7) && bk.jenis_transaksi === 'Pengeluaran') {
+                if (kategoriOverheadHPP.includes(bk.kategori || "")) {
                     totalOverhead += parseFloat(bk.nominal || 0);
                 }
             }
         });
     }
+
     let totalBiayaKeseluruhan = totalBiayaBahan + totalOverhead;
-    let hppPerLoyang = 0;
-    
-    if (totalProduksiLoyang > 0) {
-        hppPerLoyang = totalBiayaKeseluruhan / totalProduksiLoyang;
-    }
+    let hppPerLoyang = totalProduksiLoyang > 0 ? (totalBiayaKeseluruhan / totalProduksiLoyang) : 0;
 
     let elBahan = document.getElementById('hpp-val-bahan');
     let elOverhead = document.getElementById('hpp-val-overhead');
     let elLoyang = document.getElementById('hpp-val-loyang');
     let elFinal = document.getElementById('hpp-val-final');
-    if(elBahan) elBahan.innerText = typeof rp === 'function' ? rp(totalBiayaBahan) : "Rp " + totalBiayaBahan;
-    if(elOverhead) elOverhead.innerText = typeof rp === 'function' ? rp(totalOverhead) : "Rp " + totalOverhead;
+
+    if(elBahan) elBahan.innerText = typeof rp === 'function' ? rp(totalBiayaBahan) : "Rp " + Math.round(totalBiayaBahan);
+    if(elOverhead) elOverhead.innerText = typeof rp === 'function' ? rp(totalOverhead) : "Rp " + Math.round(totalOverhead);
     if(elLoyang) elLoyang.innerText = totalProduksiLoyang + " Lyg";
     if(elFinal) elFinal.innerText = typeof rp === 'function' ? rp(hppPerLoyang) : "Rp " + Math.round(hppPerLoyang);
 }
@@ -534,7 +528,7 @@ function kalkulasiHPP() {
     if (typeof checklistHistory !== 'undefined') {
         checklistHistory.forEach(chk => {
             let tglProd = chk.tgl || chk.tanggal || chk.timestamp_str || "";
-            if (tglProd.substring(0, 10) === tglFilter.substring(0, 10)) {
+            if (tglProd.substring(0, 7) === tglFilter.substring(0, 7)) {
                 
                 totalProduksiLoyang += (parseFloat(chk.qty) || parseFloat(chk.hasil_loyang) || parseFloat(chk.totalLoyang) || 0);
 
@@ -569,7 +563,7 @@ function kalkulasiHPP() {
         let kategoriOverheadHPP = ["Upah Produksi", "Biaya Bahan Bakar / Gas", "Biaya Listrik Pabrik/Produksi", "Transport Pembelian Bahan", "Jasa Lipat Dus", "Biaya Produksi Lainnya"];
         bukuKeuangan.forEach(bk => {
             let bkTgl = bk.tanggal || bk.tgl || "";
-            if (bkTgl.substring(0, 10) === tglFilter.substring(0, 10) && bk.jenis_transaksi === 'Pengeluaran') {
+            if (bkTgl.substring(0, 7) === tglFilter.substring(0, 7) && bk.jenis_transaksi === 'Pengeluaran') {
                 if (kategoriOverheadHPP.includes(bk.kategori || "")) {
                     totalOverhead += parseFloat(bk.nominal || 0);
                 }
@@ -584,8 +578,8 @@ function kalkulasiHPP() {
     let elLoyang = document.getElementById('hpp-val-loyang');
     let elFinal = document.getElementById('hpp-val-final');
 
-    if(elBahan) elBahan.innerText = typeof rp === 'function' ? rp(totalBiayaBahan) : "Rp " + totalBiayaBahan;
-    if(elOverhead) elOverhead.innerText = typeof rp === 'function' ? rp(totalOverhead) : "Rp " + totalOverhead;
+    if(elBahan) elBahan.innerText = typeof rp === 'function' ? rp(totalBiayaBahan) : "Rp " + Math.round(totalBiayaBahan);
+    if(elOverhead) elOverhead.innerText = typeof rp === 'function' ? rp(totalOverhead) : "Rp " + Math.round(totalOverhead);
     if(elLoyang) elLoyang.innerText = totalProduksiLoyang + " Lyg";
     if(elFinal) elFinal.innerText = typeof rp === 'function' ? rp(hppPerLoyang) : "Rp " + Math.round(hppPerLoyang);
 }
@@ -832,4 +826,145 @@ async function cetakPDFNeraca() {
         hideLoading();
         if(typeof showToast === 'function') showToast("Laporan Neraca Resmi Berhasil Diunduh!", "success");
     }, 1000);
+}
+function renderLaporanLabaRugi() {
+    let elBulan = document.getElementById('filter-bulan-laba');
+    if (!elBulan.value) {
+        elBulan.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,7) : new Date().toISOString().slice(0,7);
+    }
+    let filterBulan = elBulan.value;
+    
+    let printPeriode = document.getElementById('print-periode');
+    if(printPeriode) {
+        let [thn, bln] = filterBulan.split('-');
+        const namaBulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+        printPeriode.innerText = "Periode: " + namaBulan[parseInt(bln)-1] + " " + thn;
+    }
+    let penjualanKotor = 0;
+    let returPenjualan = 0;
+    
+    if (typeof penjualan !== 'undefined') {
+        penjualan.forEach(j => {
+            let jTgl = j.tgl || j.tanggal || "";
+            if (jTgl.substring(0,7) === filterBulan) {
+                let netTransaksi = parseFloat(j.total || 0); 
+                let nilaiReturDiskon = parseFloat(j.diskon || 0);
+                
+                if (j.items && Array.isArray(j.items)) {
+                    j.items.forEach(item => {
+                        let qtyRetur = parseFloat(item.qtyRetur || 0);
+                        if (qtyRetur > 0) {
+                            let pObj = typeof produkBolu !== 'undefined' ? produkBolu.find(x => x.nama === item.prodNama) : null;
+                            let rPcs = pObj ? (pObj.rPcs || 12) : 12;
+                            let getMult = (u) => {
+                                if (u === 'Lyg') return rPcs / 6;
+                                if (u === 'Ksk') return 5;
+                                if (u === 'Pcs') return 1 / 6;
+                                return 1; 
+                            };
+                            
+                            let multRetur = getMult(item.unitRetur || "Pcs");
+                            nilaiReturDiskon += (parseFloat(item.harga || 0) * qtyRetur * multRetur);
+                        }
+                    });
+                }
+                
+                returPenjualan += nilaiReturDiskon;
+                penjualanKotor += (netTransaksi + nilaiReturDiskon); 
+            }
+        });
+    }
+    let bahanBakuLR = 0;
+    if (typeof checklistHistory !== 'undefined') {
+        checklistHistory.forEach(chk => {
+            let tglProd = chk.tgl || chk.tanggal || chk.timestamp_str || "";
+            if (tglProd.substring(0, 7) === filterBulan) {
+                let preCalcBahan = parseFloat(chk.total_biaya_bahan) || parseFloat(chk.biayaBahan) || parseFloat(chk.totalModal) || 0;
+                if (preCalcBahan > 0) {
+                    bahanBakuLR += preCalcBahan;
+                } else if (chk.items && Array.isArray(chk.items)) {
+                    chk.items.forEach(item => {
+                        let namaBahan = item.nama || item.prod || "";
+                        let qtyButuh = parseFloat(item.butuh || item.qty || 0);
+                        let unitBahan = (item.unit || "").toLowerCase();
+                        if (typeof bahanBaku !== 'undefined' && namaBahan) {
+                            let masterBahan = bahanBaku.find(x => x.nama === namaBahan);
+                            if (masterBahan) {
+                                let hargaMaster = parseFloat(masterBahan.harga || 0);
+                                if (unitBahan === 'g' || unitBahan === 'gr' || unitBahan === 'gram' || unitBahan === 'ml') qtyButuh = qtyButuh / 1000;
+                                else if (unitBahan === '') if (qtyButuh >= 100 && hargaMaster >= 4000) qtyButuh = qtyButuh / 1000;
+                                bahanBakuLR += (hargaMaster * qtyButuh);
+                            }
+                        }
+                    });
+                }
+            }
+        });
+    }
+    let mapPengeluaran = {
+        "Upah Produksi": 0, "Biaya Bahan Bakar / Gas": 0, "Biaya Listrik Pabrik/Produksi": 0, 
+        "Transport Pembelian Bahan": 0, "Jasa Lipat Dus": 0, "Biaya Produksi Lainnya": 0,
+        "Biaya Listrik Toko/Operasional": 0, "Biaya Pengiriman": 0, "Upah Pengiriman / Kurir": 0,
+        "Biaya Gaji Pegawai": 0, "Biaya Penyusutan": 0, "Biaya Operasional Lainnya": 0
+    };
+
+    let pemasukanLain = 0;
+    if (typeof bukuKeuangan !== 'undefined') {
+        bukuKeuangan.forEach(bk => {
+            let bkTgl = bk.tanggal || bk.tgl || "";
+            if (bkTgl.substring(0, 7) === filterBulan) {
+                if (bk.jenis_transaksi === 'Pengeluaran' && mapPengeluaran[bk.kategori] !== undefined) {
+                    mapPengeluaran[bk.kategori] += parseFloat(bk.nominal || 0);
+                } else if (bk.jenis_transaksi === 'Pemasukan' && bk.kategori !== 'Penjualan Tunai' && bk.kategori !== 'Pelunasan Piutang') {
+                     pemasukanLain += parseFloat(bk.nominal || 0);
+                }
+            }
+        });
+    }
+    let pendapatanBersih = penjualanKotor - returPenjualan;
+    let hppUpah = mapPengeluaran["Upah Produksi"];
+    let hppGas = mapPengeluaran["Biaya Bahan Bakar / Gas"];
+    let hppListrik = mapPengeluaran["Biaya Listrik Pabrik/Produksi"];
+    let hppTransport = mapPengeluaran["Transport Pembelian Bahan"];
+    let hppLipat = mapPengeluaran["Jasa Lipat Dus"];
+    let hppLain = mapPengeluaran["Biaya Produksi Lainnya"];
+    
+    let totalHPP = bahanBakuLR + hppUpah + hppGas + hppListrik + hppTransport + hppLipat + hppLain;
+    let labaKotor = pendapatanBersih - totalHPP;
+    
+    let opListrik = mapPengeluaran["Biaya Listrik Toko/Operasional"];
+    let opKirim = mapPengeluaran["Biaya Pengiriman"];
+    let opUpahKirim = mapPengeluaran["Upah Pengiriman / Kurir"];
+    let opGaji = mapPengeluaran["Biaya Gaji Pegawai"];
+    let opSusut = mapPengeluaran["Biaya Penyusutan"];
+    let opLain = mapPengeluaran["Biaya Operasional Lainnya"];
+    
+    let totalOpex = opListrik + opKirim + opUpahKirim + opGaji + opSusut + opLain;
+    let labaBersih = labaKotor - totalOpex + pemasukanLain;
+    const setRp = (id, val) => { let el = document.getElementById(id); if(el) el.innerText = typeof rp === 'function' ? rp(val) : "Rp " + Math.round(val); };
+    
+    setRp('lr-penjualan', penjualanKotor);
+    setRp('lr-retur', returPenjualan);
+    setRp('lr-pendapatan-bersih', pendapatanBersih);
+    
+    setRp('lr-bahan-baku', bahanBakuLR); 
+    setRp('lr-upah-prod', hppUpah);
+    setRp('lr-gas', hppGas);
+    setRp('lr-listrik-prod', hppListrik);
+    setRp('lr-transport', hppTransport);
+    setRp('lr-lipat-dus', hppLipat);
+    setRp('lr-lain-prod', hppLain);
+    
+    setRp('lr-total-hpp', totalHPP);
+    setRp('lr-laba-kotor', labaKotor);
+    
+    setRp('lr-listrik-ops', opListrik);
+    setRp('lr-pengiriman', opKirim);
+    setRp('lr-upah-kirim', opUpahKirim);
+    setRp('lr-gaji-pegawai', opGaji);
+    setRp('lr-penyusutan', opSusut);
+    setRp('lr-lain-ops', opLain);
+    
+    setRp('lr-total-opex', totalOpex);
+    setRp('lr-laba-bersih', labaBersih);
 }
