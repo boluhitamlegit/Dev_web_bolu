@@ -2,8 +2,8 @@
   "versi": "New V1",
   "tanggal": "2 Juni 2026",
   "fitur": [
-    "Penambahan Halaman Laba dan Rugi",
-    "Penambahan Halaman Buku kas Terpadu",
+    "Penambahan Laporan Piutang",
+    "Penambahan Filter penjualan Lunas/belum lunas",
     "Memperbaiki Logika Antar Halaman"
 ]
 }
