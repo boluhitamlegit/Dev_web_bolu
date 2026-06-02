@@ -251,6 +251,7 @@ function renderBukuKeuangan() {
                 </div>
             </div>`;
         });
+        kalkulasiHPP();
     }
 
     listContainer.innerHTML = listHtml;
@@ -267,52 +268,94 @@ function togglePanelHPP() {
         panel.style.display = 'block';
         let todayStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
         document.getElementById('hpp-filter-tgl').value = todayStr;
+        
         kalkulasiHPP(); 
+
     } else {
         panel.style.display = 'none';
     }
 }
 
 function kalkulasiHPP() {
-    let tgl = document.getElementById('hpp-filter-tgl').value;
-    if (!tgl) return;
+    let tglInput = document.getElementById('hpp-filter-tgl');
+    if (!tglInput) return;
+    let tglFilter = tglInput.value; 
+    if (!tglFilter) return;
 
     let totalBiayaBahan = 0;
     let totalProduksiLoyang = 0;
-    if (typeof checklistHistory !== 'undefined' && typeof bahanBaku !== 'undefined') {
-        let chkHariIni = checklistHistory.filter(c => c.tgl === tgl);
-        chkHariIni.forEach(chk => {
-            totalProduksiLoyang += parseFloat(chk.qty || 0);
-            if (chk.items) {
-                chk.items.forEach(item => {
-                    let masterBahan = bahanBaku.find(b => b.nama === item.prod);
-                    let hargaBahan = masterBahan ? (masterBahan.harga || 0) : 0;
-                    totalBiayaBahan += (hargaBahan * parseFloat(item.qty || 0));
-                });
+    let totalOverhead = 0;
+    if (typeof checklistHistory !== 'undefined') {
+        checklistHistory.forEach(chk => {
+            let tglProd = chk.tgl || chk.tanggal || chk.timestamp_str || "";
+            
+            if (tglProd.substring(0, 10) === tglFilter.substring(0, 10)) {
+                totalProduksiLoyang += (parseFloat(chk.qty) || parseFloat(chk.hasil_loyang) || parseFloat(chk.totalLoyang) || 0);
+                let preCalcBahan = parseFloat(chk.total_biaya_bahan) || parseFloat(chk.biayaBahan) || parseFloat(chk.totalModal) || 0;
+                
+                if (preCalcBahan > 0) {
+                    totalBiayaBahan += preCalcBahan;
+                } else if (chk.items && Array.isArray(chk.items)) {
+                    chk.items.forEach(item => {
+                        let namaBahan = item.nama || item.prod || "";
+                        let qtyButuh = parseFloat(item.butuh || item.qty || 0);
+                        let unitBahan = (item.unit || "").toLowerCase();
+                        
+                        if (typeof bahanBaku !== 'undefined' && namaBahan) {
+                            let masterBahan = bahanBaku.find(b => b.nama === namaBahan);
+                            if (masterBahan) {
+                                let hargaMaster = parseFloat(masterBahan.harga || 0);
+                                if (qtyButuh > 50 && (unitBahan.includes('g') || unitBahan.includes('ml'))) {
+                                    qtyButuh = qtyButuh / 1000; 
+                                }
+                                
+                                totalBiayaBahan += (hargaMaster * qtyButuh);
+                            }
+                        }
+                    });
+                }
             }
         });
     }
-    let totalOverhead = 0;
-    let overheadCategories = ["Biaya Produksi", "Biaya Operasional", "Gaji / Upah Pegawai", "Biaya Lain-lain"];
-    
-    bukuKeuangan.forEach(bk => {
-        if (bk.tanggal === tgl && bk.jenis_transaksi === 'Pengeluaran' && overheadCategories.includes(bk.kategori)) {
-            totalOverhead += parseFloat(bk.nominal || 0);
-        }
-    });
+    if (typeof bukuKeuangan !== 'undefined') {
+        let kategoriOverheadHPP = [
+            "Upah Produksi", "Biaya Bahan Bakar / Gas", "Biaya Listrik Pabrik/Produksi", 
+            "Transport Pembelian Bahan", "Jasa Lipat Dus", "Biaya Produksi Lainnya"
+        ];
+        bukuKeuangan.forEach(bk => {
+            let bkTgl = bk.tanggal || bk.tgl || "";
+            if (bkTgl.substring(0, 10) === tglFilter.substring(0, 10) && bk.jenis_transaksi === 'Pengeluaran') {
+                let kat = bk.kategori || "";
+                if (kategoriOverheadHPP.includes(kat)) {
+                    totalOverhead += parseFloat(bk.nominal || 0);
+                }
+            }
+        });
+    }
     let totalBiayaKeseluruhan = totalBiayaBahan + totalOverhead;
-    let hppPerLoyang = totalProduksiLoyang > 0 ? (totalBiayaKeseluruhan / totalProduksiLoyang) : 0;
-    document.getElementById('hpp-val-bahan').innerText = typeof rp === 'function' ? rp(totalBiayaBahan) : "Rp " + totalBiayaBahan;
-    document.getElementById('hpp-val-overhead').innerText = typeof rp === 'function' ? rp(totalOverhead) : "Rp " + totalOverhead;
-    document.getElementById('hpp-val-loyang').innerText = totalProduksiLoyang + " Loyang";
-    document.getElementById('hpp-val-final').innerText = typeof rp === 'function' ? rp(hppPerLoyang) : "Rp " + Math.round(hppPerLoyang);
+    let hppPerLoyang = 0;
+    
+    if (totalProduksiLoyang > 0) {
+        hppPerLoyang = totalBiayaKeseluruhan / totalProduksiLoyang;
+    }
+
+    let elBahan = document.getElementById('hpp-val-bahan');
+    let elOverhead = document.getElementById('hpp-val-overhead');
+    let elLoyang = document.getElementById('hpp-val-loyang');
+    let elFinal = document.getElementById('hpp-val-final');
+    if(elBahan) elBahan.innerText = typeof rp === 'function' ? rp(totalBiayaBahan) : "Rp " + totalBiayaBahan;
+    if(elOverhead) elOverhead.innerText = typeof rp === 'function' ? rp(totalOverhead) : "Rp " + totalOverhead;
+    if(elLoyang) elLoyang.innerText = totalProduksiLoyang + " Lyg";
+    if(elFinal) elFinal.innerText = typeof rp === 'function' ? rp(hppPerLoyang) : "Rp " + Math.round(hppPerLoyang);
 }
 const originalRenderBukuKeuangan = renderBukuKeuangan;
 renderBukuKeuangan = function() {
     originalRenderBukuKeuangan(); 
     let panelHpp = document.getElementById('panel-kalkulasi-hpp');
     if (panelHpp && panelHpp.style.display === 'block') {
-        kalkulasiHPP(); 
+        
+        kalkulasiHPP();
+
     }
 }
 async function cetakPDFPiutang() {
@@ -479,4 +522,314 @@ async function cetakPDFPiutang() {
         if(typeof showToast === 'function') showToast("Laporan Resmi berhasil diunduh!", "success");
 
     }, 800);
+}
+function kalkulasiHPP() {
+    let tglInput = document.getElementById('hpp-filter-tgl');
+    if (!tglInput || !tglInput.value) return;
+    let tglFilter = tglInput.value; 
+
+    let totalBiayaBahan = 0;
+    let totalProduksiLoyang = 0;
+    let totalOverhead = 0;
+    if (typeof checklistHistory !== 'undefined') {
+        checklistHistory.forEach(chk => {
+            let tglProd = chk.tgl || chk.tanggal || chk.timestamp_str || "";
+            if (tglProd.substring(0, 10) === tglFilter.substring(0, 10)) {
+                
+                totalProduksiLoyang += (parseFloat(chk.qty) || parseFloat(chk.hasil_loyang) || parseFloat(chk.totalLoyang) || 0);
+
+                if (chk.items && Array.isArray(chk.items)) {
+                    chk.items.forEach(item => {
+                        let namaBahan = item.nama || item.prod || "";
+                        let qtyButuh = parseFloat(item.butuh || item.qty || 0);
+                        
+                        if (typeof bahanBaku !== 'undefined' && namaBahan) {
+                            let masterBahan = bahanBaku.find(b => b.nama === namaBahan);
+                            if (masterBahan) {
+                                let hargaMaster = parseFloat(masterBahan.harga || 0);
+                                let unitBahan = (item.unit || "").toLowerCase();
+                                if (unitBahan === 'g' || unitBahan === 'gr' || unitBahan === 'gram' || unitBahan === 'ml') {
+                                    qtyButuh = qtyButuh / 1000;
+                                } 
+                                else if (unitBahan === '') {
+                                    if (qtyButuh >= 100 && hargaMaster >= 4000) {
+                                        qtyButuh = qtyButuh / 1000;
+                                    }
+                                }
+                                
+                                totalBiayaBahan += (hargaMaster * qtyButuh);
+                            }
+                        }
+                    });
+                }
+            }
+        });
+    }
+    if (typeof bukuKeuangan !== 'undefined') {
+        let kategoriOverheadHPP = ["Upah Produksi", "Biaya Bahan Bakar / Gas", "Biaya Listrik Pabrik/Produksi", "Transport Pembelian Bahan", "Jasa Lipat Dus", "Biaya Produksi Lainnya"];
+        bukuKeuangan.forEach(bk => {
+            let bkTgl = bk.tanggal || bk.tgl || "";
+            if (bkTgl.substring(0, 10) === tglFilter.substring(0, 10) && bk.jenis_transaksi === 'Pengeluaran') {
+                if (kategoriOverheadHPP.includes(bk.kategori || "")) {
+                    totalOverhead += parseFloat(bk.nominal || 0);
+                }
+            }
+        });
+    }
+    let totalBiayaKeseluruhan = totalBiayaBahan + totalOverhead;
+    let hppPerLoyang = totalProduksiLoyang > 0 ? (totalBiayaKeseluruhan / totalProduksiLoyang) : 0;
+
+    let elBahan = document.getElementById('hpp-val-bahan');
+    let elOverhead = document.getElementById('hpp-val-overhead');
+    let elLoyang = document.getElementById('hpp-val-loyang');
+    let elFinal = document.getElementById('hpp-val-final');
+
+    if(elBahan) elBahan.innerText = typeof rp === 'function' ? rp(totalBiayaBahan) : "Rp " + totalBiayaBahan;
+    if(elOverhead) elOverhead.innerText = typeof rp === 'function' ? rp(totalOverhead) : "Rp " + totalOverhead;
+    if(elLoyang) elLoyang.innerText = totalProduksiLoyang + " Lyg";
+    if(elFinal) elFinal.innerText = typeof rp === 'function' ? rp(hppPerLoyang) : "Rp " + Math.round(hppPerLoyang);
+}
+
+
+function switchLaporanTab(tabId) {
+    const btnLr = document.getElementById('btn-tab-lr');
+    const btnNeraca = document.getElementById('btn-tab-neraca');
+    const contentLr = document.getElementById('tab-laba-rugi-content');
+    const contentNeraca = document.getElementById('tab-neraca-content');
+
+    if (tabId === 'lr') {
+        btnLr.style.background = '#ffffff'; 
+        btnLr.style.color = 'var(--primary)'; 
+        btnLr.style.boxShadow = '0 4px 10px rgba(0,0,0,0.08)';
+        
+        btnNeraca.style.background = 'transparent'; 
+        btnNeraca.style.color = '#64748b'; 
+        btnNeraca.style.boxShadow = 'none';
+        
+        contentLr.style.display = 'block';
+        contentNeraca.style.display = 'none';
+        renderLaporanLabaRugi();
+    } else {
+        btnNeraca.style.background = '#ffffff'; 
+        btnNeraca.style.color = 'var(--primary)'; 
+        btnNeraca.style.boxShadow = '0 4px 10px rgba(0,0,0,0.08)';
+        
+        btnLr.style.background = 'transparent'; 
+        btnLr.style.color = '#64748b'; 
+        btnLr.style.boxShadow = 'none';
+        
+        contentLr.style.display = 'none';
+        contentNeraca.style.display = 'block';
+        renderNeraca();
+    }
+}
+
+function renderNeraca() {
+    let tglEl = document.getElementById('filter-tgl-neraca');
+    if (!tglEl.value) {
+        tglEl.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+    }
+    let tglFilter = tglEl.value;
+    let totalUang = 0;
+    if (typeof bukuKeuangan !== 'undefined') {
+        bukuKeuangan.forEach(bk => {
+            let bkTgl = bk.tanggal || bk.tgl || "";
+            if (bkTgl.substring(0, 10) <= tglFilter.substring(0, 10)) {
+                if (bk.jenis_transaksi === 'Pemasukan') {
+                    totalUang += parseFloat(bk.nominal || 0);
+                } else if (bk.jenis_transaksi === 'Pengeluaran') {
+                    totalUang -= parseFloat(bk.nominal || 0);
+                }
+            }
+        });
+    }
+    let piutang = 0;
+    if (typeof penjualan !== 'undefined') {
+        penjualan.forEach(j => {
+            let jTgl = j.tgl || j.tanggal || "";
+            if (jTgl.substring(0, 10) <= tglFilter.substring(0, 10)) {
+                let sisa = parseFloat(j.sisaBayar || 0);
+                if (sisa > 0) piutang += sisa;
+
+                let dibayar = parseFloat(j.dibayar || 0);
+                if (dibayar > 0) {
+                    totalUang += dibayar;
+                }
+            }
+        });
+    }
+    let nilaiBahan = 0;
+    if (typeof bahanBaku !== 'undefined') {
+        bahanBaku.forEach(b => {
+            nilaiBahan += (parseFloat(b.stok || 0) * parseFloat(b.harga || 0));
+        });
+    }
+    let nilaiBolu = 0;
+    let globalBiayaBahan = 0;
+    let globalProduksiLoyang = 0;
+    let globalOverhead = 0;
+    if (typeof checklistHistory !== 'undefined') {
+        checklistHistory.forEach(chk => {
+            globalProduksiLoyang += (parseFloat(chk.qty) || parseFloat(chk.hasil_loyang) || parseFloat(chk.totalLoyang) || 0);
+            let preCalcBahan = parseFloat(chk.total_biaya_bahan) || parseFloat(chk.biayaBahan) || parseFloat(chk.totalModal) || 0;
+            
+            if (preCalcBahan > 0) {
+                globalBiayaBahan += preCalcBahan;
+            } 
+            else if (chk.items && Array.isArray(chk.items)) {
+                chk.items.forEach(item => {
+                    let namaBahan = item.nama || item.prod || "";
+                    let qtyButuh = parseFloat(item.butuh || item.qty || 0);
+                    let unitBahan = (item.unit || "").toLowerCase();
+                    
+                    if (typeof bahanBaku !== 'undefined' && namaBahan) {
+                        let masterBahan = bahanBaku.find(x => x.nama === namaBahan);
+                        if (masterBahan) {
+                            let hargaMaster = parseFloat(masterBahan.harga || 0);
+                            if (unitBahan === 'g' || unitBahan === 'gr' || unitBahan === 'gram' || unitBahan === 'ml') {
+                                qtyButuh = qtyButuh / 1000;
+                            } else if (unitBahan === '') {
+                                if (qtyButuh >= 100 && hargaMaster >= 4000) qtyButuh = qtyButuh / 1000;
+                            }
+                            
+                            globalBiayaBahan += (hargaMaster * qtyButuh);
+                        }
+                    }
+                });
+            }
+        });
+    }
+    
+    if (typeof bukuKeuangan !== 'undefined') {
+        let katOverhead = ["Upah Produksi", "Biaya Bahan Bakar / Gas", "Biaya Listrik Pabrik/Produksi", "Transport Pembelian Bahan", "Jasa Lipat Dus", "Biaya Produksi Lainnya"];
+        bukuKeuangan.forEach(bk => {
+            if (bk.jenis_transaksi === 'Pengeluaran' && katOverhead.includes(bk.kategori || "")) {
+                globalOverhead += parseFloat(bk.nominal || 0);
+            }
+        });
+    }
+
+    let avgHppLoyang = 0;
+    if (globalProduksiLoyang > 0) {
+        avgHppLoyang = (globalBiayaBahan + globalOverhead) / globalProduksiLoyang;
+    }
+
+    if (typeof produkBolu !== 'undefined') {
+        produkBolu.forEach(p => {
+            let rPcs = p.rPcs || 12;
+            let hppPcs = avgHppLoyang / rPcs; 
+            nilaiBolu += ((p.stokPcs || 0) * hppPcs);
+        });
+    }
+
+    let totalAsset = totalUang + piutang + nilaiBahan + nilaiBolu;
+    document.getElementById('neraca-kas').innerText = typeof rp === 'function' ? rp(totalUang) : "Rp " + totalUang;
+    document.getElementById('neraca-piutang').innerText = typeof rp === 'function' ? rp(piutang) : "Rp " + piutang;
+    document.getElementById('neraca-bahan').innerText = typeof rp === 'function' ? rp(nilaiBahan) : "Rp " + Math.round(nilaiBahan);
+    document.getElementById('neraca-bolu').innerText = typeof rp === 'function' ? rp(nilaiBolu) : "Rp " + Math.round(nilaiBolu);
+    document.getElementById('neraca-total').innerText = typeof rp === 'function' ? rp(totalAsset) : "Rp " + Math.round(totalAsset);
+}
+
+async function cetakPDFNeraca() {
+    if (typeof initPdfModules === 'function') {
+        let ready = await initPdfModules();
+        if (!ready) return;
+    }
+
+    let tglEl = document.getElementById('filter-tgl-neraca');
+    let tgl = tglEl.value || (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10));
+
+    showLoading('Menyiapkan Dokumen Neraca Resmi...');
+    setTimeout(() => {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'mm', 'a4');
+        function addWatermarkAndFooter(docParam) {
+            docParam.setFont("helvetica", "bold");
+            docParam.setFontSize(65);
+            docParam.setTextColor(240, 244, 248); 
+            docParam.text("BOLU SAKINAH", 105, 170, { align: "center", angle: 45 });
+            docParam.setFont("helvetica", "italic");
+            docParam.setFontSize(8);
+            docParam.setTextColor(150, 150, 150);
+            docParam.setLineWidth(0.2);
+            docParam.line(15, 282, 195, 282); 
+            
+            let timeStr = new Date().toLocaleTimeString('id-ID');
+            docParam.text(`Dicetak otomatis oleh Sistem ERP Bolu Sakinah pada: ${tgl} ${timeStr}`, 15, 287);
+            docParam.setTextColor(0, 0, 0); 
+        }
+
+        addWatermarkAndFooter(doc);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(18);
+        doc.setTextColor(15, 23, 42); 
+        doc.text("BOLU SAKINAH", 105, 22, { align: "center" });
+        
+
+        
+        doc.setFontSize(14);
+        doc.setTextColor(0, 0, 0);
+        doc.text("LAPORAN NERACA ASET (BALANCE SHEET)", 105, 38, { align: "center" });
+        
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        let dateObj = new Date(tgl);
+        let dateStr = isNaN(dateObj) ? tgl : dateObj.toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'});
+        doc.text(`Per Tanggal: ${dateStr}`, 105, 44, { align: "center" });
+        doc.setLineWidth(0.8);
+        doc.line(15, 48, 195, 48);
+
+        let currentY = 60;
+        doc.setFillColor(241, 245, 249); 
+        doc.rect(15, currentY - 6, 180, 10, 'F');
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.text("ASET", 18, currentY + 0.5);
+        
+        currentY += 12;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(11);
+        let items = [
+            { label: "1. Kas Tunai & Saldo Bank", val: document.getElementById('neraca-kas').innerText },
+            { label: "2. Piutang Usaha (Belum Lunas)", val: document.getElementById('neraca-piutang').innerText },
+            { label: "3. Persediaan Bahan Baku (Gudang)", val: document.getElementById('neraca-bahan').innerText },
+            { label: "4. Persediaan Bolu (Etalase)", val: document.getElementById('neraca-bolu').innerText }
+        ];
+
+        items.forEach(item => {
+            doc.text(item.label, 18, currentY);
+            doc.text(item.val, 185, currentY, { align: "right" });
+            doc.setDrawColor(226, 232, 240);
+            doc.setLineWidth(0.2);
+            doc.line(15, currentY + 3, 195, currentY + 3);
+            currentY += 10;
+        });
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.8);
+        doc.line(15, currentY, 195, currentY);
+        currentY += 8;
+        
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(13);
+        doc.text("TOTAL ASET", 18, currentY);
+        doc.setTextColor(220, 38, 38); 
+        doc.text(document.getElementById('neraca-total').innerText, 185, currentY, { align: "right" });
+        doc.setTextColor(0, 0, 0); 
+        currentY += 35;
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(10);
+        doc.text(`Tasikmalaya, ${dateStr}`, 160, currentY, { align: "center" });
+        currentY += 5;
+        doc.text("Manajemen Bolu Sakinah", 160, currentY, { align: "center" });
+        
+        currentY += 25;
+        doc.setFont("helvetica", "bold");
+        doc.text("", 160, currentY, { align: "center" });
+        doc.setLineWidth(0.3);
+        doc.line(135, currentY + 1, 185, currentY + 1); 
+
+        doc.save(`Laporan_Neraca_${tgl}.pdf`);
+        hideLoading();
+        if(typeof showToast === 'function') showToast("Laporan Neraca Resmi Berhasil Diunduh!", "success");
+    }, 1000);
 }
