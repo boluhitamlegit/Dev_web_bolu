@@ -1,9 +1,9 @@
 {
-  "versi": "New V1.4",
+  "versi": "New V2",
   "tanggal": "3 Juni 2026",
   "fitur": [
-    "Penambahan aset neraca pada laporan laba rugi.",
-    "Pencarian transaksi kini berdasarkan nama pelanggan.",
-    "Optimalisasi logika kalkulator HPP."
+    "Penambahan Download Laporan harian penjualan",
+    "Optimalisasi Function JS",
+    "Penambahan Logika Offline dan Logout Otomatis"
 ]
 }
