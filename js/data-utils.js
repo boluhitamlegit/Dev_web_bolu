@@ -1,3 +1,4 @@
+
 const STORAGE_KEY = 'boluSakinahData_CloudV6';
 let transaksiKas = [];
 let lastTransaksiKasHash = {};
@@ -14,7 +15,6 @@ function escapeHTML(str) {
 }
 
 window.appPin = localStorage.getItem('bolu_pin') || "1234";
-
 let produkBolu = [
     { id: "p1", nama: "Bolu Ketan", loyang: 232, rAdonan: 29, rPcs: 12 }, 
     { id: "p2", nama: "Bolu Sakinah", loyang: 75, rAdonan: 20, rPcs: 8 }, 
@@ -51,155 +51,178 @@ let bahanBaku = [
 ];
 
 let pesanan = [];
-    let kas = [];
-    let lastPesananHash = {};
-    let lastKasHash = {};
-    let ownerBeban = { jual: 0, gas: 0, upah: 0, retur: 0 };
-    let totalBelanjaGlobal = 0;
-    let laporanPenggunaan = [];
-    let checklistHistory = [];
-    let currentChecklistData = null; 
-    let pelanggan = [];
-    const rp = (num) => "Rp " + Math.round(num).toLocaleString('id-ID');
-    const getVal = (val) => isNaN(parseFloat(val)) ? 0 : parseFloat(val);
-    const unt = (b) => b.isKg ? "kg" : "pcs";
-    function getTanggalLokal() {
-        let d = new Date();
-        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-        return d.toISOString();
-    }
-    const Schema = {
-        str: (val, fallback = "") => (val && typeof val !== 'object') ? String(val).trim() : fallback,
-        num: (val, fallback = 0) => { let n = parseFloat(val); return isNaN(n) ? fallback : n; },
-        arr: (val, fallback = []) => Array.isArray(val) ? val : fallback,
-        obj: (val, fallback = {}) => (val && typeof val === 'object' && !Array.isArray(val)) ? val : fallback
-    };
+let kas = [];
+let lastPesananHash = {};
+let lastKasHash = {};
+let ownerBeban = { jual: 0, gas: 0, upah: 0, retur: 0 };
+let totalBelanjaGlobal = 0;
+let laporanPenggunaan = [];
+let checklistHistory = [];
+let currentChecklistData = null; 
+let pelanggan = [];
+const rp = (num) => {
+    let n = parseFloat(num);
+    return isNaN(n) ? "Rp 0" : "Rp " + Math.round(n).toLocaleString('id-ID');
+};
 
-    function cleanData(obj) {
-        let basicClean = JSON.parse(JSON.stringify(obj, (k, v) => v === undefined ? null : v));
-        
-        if (basicClean.kas) {
-            basicClean.kas = basicClean.kas.map(k => ({
-                ...k, 
-                id: Schema.str(k.id, "kas_" + Date.now()),
-                t: Schema.str(k.t),
-                k: Schema.str(k.k),
-                kas: Schema.num(k.kas),
-                bnk: Schema.num(k.bnk),
-                bol: Schema.num(k.bol),
-                sis: Schema.num(k.sis),
-                sel: Schema.num(k.sel),
-                timestamp: Schema.num(k.timestamp, Date.now())
-            }));
-        }
-        
-        if (basicClean.pesanan) {
-            basicClean.pesanan = basicClean.pesanan.map(p => ({
-                ...p, 
-                id: Schema.str(p.id, "pes_" + Date.now()),
-                n: Schema.str(p.n, ""),
-                al: Schema.str(p.al, ""),
-                tgl: Schema.str(p.tgl),
-                cabang: Schema.str(p.cabang, typeof daftarCabang !== 'undefined' ? daftarCabang[0] : "Pusat Tasikmalaya"), 
-                timestamp: Schema.num(p.timestamp, Date.now()),
-                items: Schema.arr(p.items).map(item => ({
-                    ...item,
-                    name: Schema.str(item.name),
-                    qty: Schema.num(item.qty, 1),
-                    unit: Schema.str(item.unit, "Pak") 
-                }))
-            }));
-        }
-        
-        if (basicClean.laporanPenggunaan) {
-            basicClean.laporanPenggunaan = basicClean.laporanPenggunaan.map(l => ({
-                ...l,
-                id: Schema.str(l.id, "lap_" + Date.now()),
-                no: Schema.str(l.no),
-                tgl: Schema.str(l.tgl),
-                prod: Schema.str(l.prod),
-                qty: Schema.num(l.qty),
-                petugas: Schema.str(l.petugas),
-                cabang: Schema.str(l.cabang, "Pusat Tasikmalaya"), 
-                items: Schema.arr(l.items).map(item => ({
-                    ...item,
-                    prod: Schema.str(item.prod),
-                    qty: Schema.num(item.qty, 1)
-                }))
-            }));
-        }
-        
-        if (basicClean.pelanggan) {
-            basicClean.pelanggan = basicClean.pelanggan.map(c => ({
-                ...c,
-                id: Schema.str(c.id, "cust_" + Date.now()),
-                nama: Schema.str(c.nama),
-                alamat: Schema.str(c.alamat),
-                kategori: Schema.str(c.kategori, "Konsumen") 
-            }));
-        }
-        
-        if (basicClean.penjualan) {
-            basicClean.penjualan = basicClean.penjualan.map(j => {
-                let itemsArr = Schema.arr(j.items);
-                if (itemsArr.length === 0 && j.prodNama) {
-                    itemsArr.push({
-                        prodNama: Schema.str(j.prodNama), tier: Schema.str(j.tier, "Konsumen"), harga: Schema.num(j.harga, 0),
-                        qtyJual: Schema.num(j.qtyJual || j.qty, 1), unitJual: Schema.str(j.unitJual || j.unit, "Pak"),
-                        qtyRetur: Schema.num(j.qtyRetur, 0), unitRetur: Schema.str(j.unitRetur, "Pcs"), totalItem: Schema.num(j.total, 0)
-                    });
-                }
-                
-                return {
-                    ...j, 
-                    id: Schema.str(j.id, "pen_" + Date.now()),
-                    n: Schema.str(j.n, ""),
-                    tgl: Schema.str(j.tgl),
-                    tglJatuhTempo: Schema.str(j.tglJatuhTempo, j.tgl), 
-                    cabang: Schema.str(j.cabang, typeof daftarCabang !== 'undefined' ? daftarCabang[0] : "Pusat Tasikmalaya"),
-                    isPpn: typeof j.isPpn === 'boolean' ? j.isPpn : false, 
-                    diskon: Schema.num(j.diskon, 0), 
-                    ppn: Schema.num(j.ppn, 0),
-                    subTotal: Schema.num(j.subTotal, 0), 
-                    total: Schema.num(j.total, 0), 
-                    dibayar: Schema.num(j.dibayar, 0), 
-                    sisaBayar: Schema.num(j.sisaBayar, 0), 
-                    timestamp: Schema.num(j.timestamp, Date.now()),
-                    items: itemsArr.map(item => ({
-                        ...item,
-                        prodNama: Schema.str(item.prodNama), tier: Schema.str(item.tier, "Konsumen"), harga: Schema.num(item.harga, 0),
-                        qtyJual: Schema.num(item.qtyJual, 1), unitJual: Schema.str(item.unitJual, "Pak"),
-                        qtyRetur: Schema.num(item.qtyRetur, 0), unitRetur: Schema.str(item.unitRetur, "Pcs"), totalItem: Schema.num(item.totalItem, 0)
-                    }))
-                };
-            });
-        }
-        if (basicClean.transaksiKas) {
-            basicClean.transaksiKas = basicClean.transaksiKas.map(tk => ({
-                id: Schema.str(tk.id, "tkas_" + Date.now()),
-                tanggal: Schema.str(tk.tanggal),
-                kategori: Schema.str(tk.kategori),
-                jenis: Schema.str(tk.jenis, "Masuk"),
-                nominal: Schema.num(tk.nominal, 0),
-                keterangan: Schema.str(tk.keterangan, "-"),
-                user_input: Schema.str(tk.user_input, "System"),
-                timestamp: Schema.num(tk.timestamp, Date.now())
-            }));
-        }
-        if (basicClean.bukuKeuangan) {
-            basicClean.bukuKeuangan = basicClean.bukuKeuangan.map(bk => ({
-                id: Schema.str(bk.id, "fin_" + Date.now()),
-                tanggal: Schema.str(bk.tanggal),
-                jenis_transaksi: Schema.str(bk.jenis_transaksi, "Pemasukan"), 
-                kategori: Schema.str(bk.kategori),
-                akun: Schema.str(bk.akun, "Kas"), 
-                akun_tujuan: Schema.str(bk.akun_tujuan, ""), 
-                nominal: Schema.num(bk.nominal, 0),
-                keterangan: Schema.str(bk.keterangan, "-"),
-                referensi_id: Schema.str(bk.referensi_id, ""),
-                user_input: Schema.str(bk.user_input, "System"),
-                timestamp: Schema.num(bk.timestamp, Date.now())
-            }));
-        }
-        return basicClean;
+const getVal = (val) => {
+    let n = parseFloat(val);
+    return isNaN(n) ? 0 : n;
+};
+
+const unt = (b) => b.isKg ? "kg" : "pcs";
+
+function getTanggalLokal() {
+    let d = new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString();
+}
+
+const Schema = {
+    str: (val, fallback = "") => (val && typeof val !== 'object') ? String(val).trim() : fallback,
+    num: (val, fallback = 0) => { let n = parseFloat(val); return isNaN(n) ? fallback : n; },
+    arr: (val, fallback = []) => Array.isArray(val) ? val : fallback,
+    obj: (val, fallback = {}) => (val && typeof val === 'object' && !Array.isArray(val)) ? val : fallback
+};
+function stripUndefined(obj) {
+    if (Array.isArray(obj)) {
+        return obj.map(item => stripUndefined(item)).filter(item => item !== undefined);
+    } else if (obj !== null && typeof obj === 'object') {
+        return Object.keys(obj).reduce((acc, key) => {
+            if (obj[key] !== undefined) {
+                acc[key] = stripUndefined(obj[key]);
+            }
+            return acc;
+        }, {});
     }
+    return obj;
+}
+
+function cleanData(obj) {
+    let basicClean = stripUndefined(obj);
+    
+    if (basicClean.kas) {
+        basicClean.kas = basicClean.kas.map(k => ({
+            ...k, 
+            id: Schema.str(k.id, "kas_" + Date.now()),
+            t: Schema.str(k.t),
+            k: Schema.str(k.k),
+            kas: Schema.num(k.kas),
+            bnk: Schema.num(k.bnk),
+            bol: Schema.num(k.bol),
+            sis: Schema.num(k.sis),
+            sel: Schema.num(k.sel),
+            timestamp: Schema.num(k.timestamp, Date.now())
+        }));
+    }
+    
+    if (basicClean.pesanan) {
+        basicClean.pesanan = basicClean.pesanan.map(p => ({
+            ...p, 
+            id: Schema.str(p.id, "pes_" + Date.now()),
+            n: Schema.str(p.n, ""),
+            al: Schema.str(p.al, ""),
+            tgl: Schema.str(p.tgl),
+            cabang: Schema.str(p.cabang, typeof daftarCabang !== 'undefined' ? daftarCabang[0] : "Pusat Tasikmalaya"), 
+            timestamp: Schema.num(p.timestamp, Date.now()),
+            items: Schema.arr(p.items).map(item => ({
+                ...item,
+                name: Schema.str(item.name),
+                qty: Schema.num(item.qty, 1),
+                unit: Schema.str(item.unit, "Pak") 
+            }))
+        }));
+    }
+    
+    if (basicClean.laporanPenggunaan) {
+        basicClean.laporanPenggunaan = basicClean.laporanPenggunaan.map(l => ({
+            ...l,
+            id: Schema.str(l.id, "lap_" + Date.now()),
+            no: Schema.str(l.no),
+            tgl: Schema.str(l.tgl),
+            prod: Schema.str(l.prod),
+            qty: Schema.num(l.qty),
+            petugas: Schema.str(l.petugas),
+            cabang: Schema.str(l.cabang, "Pusat Tasikmalaya"), 
+            items: Schema.arr(l.items).map(item => ({
+                ...item,
+                prod: Schema.str(item.prod),
+                qty: Schema.num(item.qty, 1)
+            }))
+        }));
+    }
+    
+    if (basicClean.pelanggan) {
+        basicClean.pelanggan = basicClean.pelanggan.map(c => ({
+            ...c,
+            id: Schema.str(c.id, "cust_" + Date.now()),
+            nama: Schema.str(c.nama),
+            alamat: Schema.str(c.alamat),
+            kategori: Schema.str(c.kategori, "Konsumen") 
+        }));
+    }
+    
+    if (basicClean.penjualan) {
+        basicClean.penjualan = basicClean.penjualan.map(j => {
+            let itemsArr = Schema.arr(j.items);
+            if (itemsArr.length === 0 && j.prodNama) {
+                itemsArr.push({
+                    prodNama: Schema.str(j.prodNama), tier: Schema.str(j.tier, "Konsumen"), harga: Schema.num(j.harga, 0),
+                    qtyJual: Schema.num(j.qtyJual || j.qty, 1), unitJual: Schema.str(j.unitJual || j.unit, "Pak"),
+                    qtyRetur: Schema.num(j.qtyRetur, 0), unitRetur: Schema.str(j.unitRetur, "Pcs"), totalItem: Schema.num(j.total, 0)
+                });
+            }
+            
+            return {
+                ...j, 
+                id: Schema.str(j.id, "pen_" + Date.now()),
+                n: Schema.str(j.n, ""),
+                tgl: Schema.str(j.tgl),
+                tglJatuhTempo: Schema.str(j.tglJatuhTempo, j.tgl), 
+                cabang: Schema.str(j.cabang, typeof daftarCabang !== 'undefined' ? daftarCabang[0] : "Pusat Tasikmalaya"),
+                isPpn: typeof j.isPpn === 'boolean' ? j.isPpn : false, 
+                diskon: Schema.num(j.diskon, 0), 
+                ppn: Schema.num(j.ppn, 0),
+                subTotal: Schema.num(j.subTotal, 0), 
+                total: Schema.num(j.total, 0), 
+                dibayar: Schema.num(j.dibayar, 0), 
+                sisaBayar: Schema.num(j.sisaBayar, 0), 
+                timestamp: Schema.num(j.timestamp, Date.now()),
+                items: itemsArr.map(item => ({
+                    ...item,
+                    prodNama: Schema.str(item.prodNama), tier: Schema.str(item.tier, "Konsumen"), harga: Schema.num(item.harga, 0),
+                    qtyJual: Schema.num(item.qtyJual, 1), unitJual: Schema.str(item.unitJual, "Pak"),
+                    qtyRetur: Schema.num(item.qtyRetur, 0), unitRetur: Schema.str(item.unitRetur, "Pcs"), totalItem: Schema.num(item.totalItem, 0)
+                }))
+            };
+        });
+    }
+    if (basicClean.transaksiKas) {
+        basicClean.transaksiKas = basicClean.transaksiKas.map(tk => ({
+            id: Schema.str(tk.id, "tkas_" + Date.now()),
+            tanggal: Schema.str(tk.tanggal),
+            kategori: Schema.str(tk.kategori),
+            jenis: Schema.str(tk.jenis, "Masuk"),
+            nominal: Schema.num(tk.nominal, 0),
+            keterangan: Schema.str(tk.keterangan, "-"),
+            user_input: Schema.str(tk.user_input, "System"),
+            timestamp: Schema.num(tk.timestamp, Date.now())
+        }));
+    }
+    if (basicClean.bukuKeuangan) {
+        basicClean.bukuKeuangan = basicClean.bukuKeuangan.map(bk => ({
+            id: Schema.str(bk.id, "fin_" + Date.now()),
+            tanggal: Schema.str(bk.tanggal),
+            jenis_transaksi: Schema.str(bk.jenis_transaksi, "Pemasukan"), 
+            kategori: Schema.str(bk.kategori),
+            akun: Schema.str(bk.akun, "Kas"), 
+            akun_tujuan: Schema.str(bk.akun_tujuan, ""), 
+            nominal: Schema.num(bk.nominal, 0),
+            keterangan: Schema.str(bk.keterangan, "-"),
+            referensi_id: Schema.str(bk.referensi_id, ""),
+            user_input: Schema.str(bk.user_input, "System"),
+            timestamp: Schema.num(bk.timestamp, Date.now())
+        }));
+    }
+    return basicClean;
+}
