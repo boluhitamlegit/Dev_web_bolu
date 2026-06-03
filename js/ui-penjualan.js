@@ -443,6 +443,9 @@ function renderPenjualan() {
         let oldBtn = document.getElementById('btn-dl-laporan-harian');
         if (oldBtn) oldBtn.remove();
         
+        // CEK AKSES: Tombol hanya di-render jika yang login adalah 'owner'
+        if (userRole === 'owner') {
+        
        let btnLaporan = `
             <button
             id="btn-dl-laporan-harian"
@@ -475,6 +478,7 @@ function renderPenjualan() {
             `;
         
         totalOmsetEl.insertAdjacentHTML('afterend', btnLaporan);
+        }
     }
 
     splitPenjualanView();
