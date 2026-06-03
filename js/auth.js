@@ -1,10 +1,18 @@
+
+const WAKTU_KUNCI_LAYAR = 5 * 60 * 1000;   
+const WAKTU_LOGOUT_TOTAL = 15 * 60 * 1000;
+
+let lockTimer;
+let logoutTimer;
+let lastActivityTime = 0;
+let isProcessingAuth = false;
+
 async function hashPIN(pin) {
     const utf8 = new TextEncoder().encode(pin);
     const hashBuffer = await crypto.subtle.digest('SHA-256', utf8);
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
-
 function setupActivityListeners() {
     ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'].forEach(evt => {
         document.addEventListener(evt, resetActivityTimer, { passive: true });
@@ -13,8 +21,19 @@ function setupActivityListeners() {
 
 function resetActivityTimer() {
     if (!sesiAktif) return;
+    
+    let now = Date.now();
+    if (now - lastActivityTime < 2000) return; 
+    lastActivityTime = now;
+    
     clearTimeout(lockTimer);
-    lockTimer = setTimeout(kunciLayar, IDLE_TIMEOUT_MS);
+    clearTimeout(logoutTimer);
+    
+    lockTimer = setTimeout(kunciLayar, WAKTU_KUNCI_LAYAR);
+    logoutTimer = setTimeout(() => {
+        if(typeof showToast === 'function') showToast("Sesi habis karena tidak ada aktivitas. Sistem diamankan.", "error");
+        logoutUser();
+    }, WAKTU_LOGOUT_TOTAL);
 }
 
 function kunciLayar() {
@@ -25,31 +44,50 @@ function kunciLayar() {
     modalLock.style.display = 'flex';
     requestAnimationFrame(() => modalLock.classList.add('show'));
 }
+window.addEventListener('offline', () => {
+    if (sesiAktif) {
+        kunciLayar();
+        if(typeof showToast === 'function') showToast("Koneksi terputus! Layar dikunci demi keamanan.", "error");
+    }
+});
 
 async function bukaKunciLayar() { 
+    if (isProcessingAuth) return;
+    isProcessingAuth = true;
+
     let pinInput = document.getElementById('unlock-pin').value;
     let userTerkini = daftarUser.find(u => u.id === sesiAktif.id);
     
     if (!userTerkini) {
         logoutUser();
-        return showToast("Sesi tidak valid, sistem mengamankan data. Harap login ulang.", "error");
+        isProcessingAuth = false;
+        if(typeof showToast === 'function') return showToast("Sesi tidak valid, sistem mengamankan data. Harap login ulang.", "error");
+        return;
     }
+
     let hashedInput = await hashPIN(pinInput);
     if (hashedInput === userTerkini.pin || pinInput === userTerkini.pin) {
         tutupModal('lock-screen-modal');
         resetActivityTimer();
-        showToast("Kunci layar dibuka", "success");
+        if(typeof showToast === 'function') showToast("Kunci layar dibuka", "success");
     } else {
-        showToast("PIN Salah!", "error");
+        if(typeof showToast === 'function') showToast("PIN Salah!", "error");
         document.getElementById('unlock-pin').value = '';
     }
+    
+    setTimeout(() => { isProcessingAuth = false; }, 500);
 }
 
 async function prosesLogin() { 
+    if (isProcessingAuth) return;
+    isProcessingAuth = true;
+
     let lockedTime = parseInt(localStorage.getItem('bs_lock_time')) || 0;
     if (Date.now() < lockedTime) {
         let sisaWaktu = Math.ceil((lockedTime - Date.now()) / 1000);
-        return showToast(`Sistem terkunci dari spam. Coba lagi dalam ${sisaWaktu} detik`, "error");
+        isProcessingAuth = false;
+        if(typeof showToast === 'function') return showToast(`Sistem terkunci dari spam. Coba lagi dalam ${sisaWaktu} detik`, "error");
+        return;
     } else {
         localStorage.removeItem('bs_lock_time'); 
     }
@@ -58,7 +96,12 @@ async function prosesLogin() {
     let p = document.getElementById('login-pin').value.trim();
     let u = rawU.replace(/[^a-zA-Z0-9 _.-]/g, '');
 
-    if (!u || !p) return showToast("Username dan PIN harus diisi!", "error");
+    if (!u || !p) {
+        isProcessingAuth = false;
+        if(typeof showToast === 'function') return showToast("Username dan PIN harus diisi!", "error");
+        return;
+    }
+
     let hashedInputPIN = await hashPIN(p);
     let userAktif = daftarUser.find(x => 
         x.username.toLowerCase() === u.toLowerCase() && 
@@ -79,11 +122,13 @@ async function prosesLogin() {
         if (currentFail >= 5) {
             localStorage.setItem('bs_lock_time', Date.now() + 30000); 
             localStorage.removeItem('bs_fail_count'); 
-            showToast("Terlalu banyak Percobaan. Sistem terkunci 30 detik!", "error");
+            if(typeof showToast === 'function') showToast("Terlalu banyak Percobaan. Sistem terkunci 30 detik!", "error");
         } else {
-            showToast(`Username atau PIN salah! (Peringatan: ${currentFail}/5)`, "error");
+            if(typeof showToast === 'function') showToast(`Username atau PIN salah! (Peringatan: ${currentFail}/5)`, "error");
         }
     }
+    
+    setTimeout(() => { isProcessingAuth = false; }, 800);
 }
 
 function buatSesiAktif(userObj) {
@@ -111,10 +156,11 @@ function buatSesiAktif(userObj) {
     }
     
     let lastPage = localStorage.getItem('activePageBoluSakinah') || 'page-home';
-    bukaPage('page-home', document.querySelector('[onclick*="page-home"]'));
+    if(typeof bukaPage === 'function') bukaPage('page-home', document.querySelector('[onclick*="page-home"]'));
     renderHomeMenu();
     
-   updateAutoNoAdonan();
+    if(typeof updateAutoNoAdonan === 'function') updateAutoNoAdonan();
+    
     resetActivityTimer();
     setTimeout(() => {
         if (typeof renderPesanan === 'function') renderPesanan();
@@ -132,6 +178,7 @@ function renderHomeMenu() {
     let gridEl = document.getElementById('home-grid-menu');
     if (!gridEl) return;
     gridEl.innerHTML = '';
+    
     let daftarMenuStruktur = [
         { id: 'page-penjualan', name: 'Kasir Penjualan', icon: 'fa-cash-register', bg: '#b9ff66' },
         { id: 'page-pesanan', name: 'Rekap Pesanan', icon: 'fa-clipboard-list', bg: '#e0f2fe' },
@@ -177,17 +224,27 @@ function bukaProfileMenu() {
 function logoutUser() {
     sesiAktif = null;
     localStorage.removeItem('activePageBoluSakinah'); 
-    document.getElementById('auth-screen').style.display = 'flex';
-    document.getElementById('main-header').style.display = 'none';
-    document.getElementById('login-user').value = '';
-    document.getElementById('login-pin').value = '';
     
-    tutupModal('lock-screen-modal');
-    tutupModal('modal-profile-menu');
+    let authScreen = document.getElementById('auth-screen');
+    let mainHeader = document.getElementById('main-header');
+    if(authScreen) authScreen.style.display = 'flex';
+    if(mainHeader) mainHeader.style.display = 'none';
     
-    showToast("Berhasil Keluar dari Sistem", "success");
+    let loginUser = document.getElementById('login-user');
+    let loginPin = document.getElementById('login-pin');
+    if(loginUser) loginUser.value = '';
+    if(loginPin) loginPin.value = '';
+    
+    if(typeof tutupModal === 'function') {
+        tutupModal('lock-screen-modal');
+        tutupModal('modal-profile-menu');
+    }
+    
+    clearTimeout(lockTimer);
+    clearTimeout(logoutTimer);
+    
+    if(typeof showToast === 'function') showToast("Berhasil Keluar dari Sistem", "success");
 }
-
 function bukaModalAdminAuth() {
     let ulCabang = document.getElementById('list-cabang-admin');
     let cabangHtml = '';
@@ -196,12 +253,12 @@ function bukaModalAdminAuth() {
             ${escapeHTML(c)} <button class="btn-danger" style="padding:4px 8px; font-size:10px; border:none; background:transparent; color:var(--danger);" onclick="hapusCabang(${i})"><i class="fas fa-trash"></i></button>
         </li>`;
     });
-    ulCabang.innerHTML = cabangHtml; 
+    if(ulCabang) ulCabang.innerHTML = cabangHtml; 
     
     let selCabangPegawai = document.getElementById('new-pegawai-cabang');
     if(selCabangPegawai) {
         selCabangPegawai.innerHTML = '<option value="">-- Pilih Cabang --</option>';
-        daftarCabang.forEach(c => selCabangPegawai.innerHTML += `<option value="${c}">${c}</option>`);
+        daftarCabang.forEach(c => selCabangPegawai.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
     }
     
     let ulPegawai = document.getElementById('list-akun-pegawai');
@@ -225,58 +282,81 @@ function bukaModalAdminAuth() {
             <button class="btn-danger" onclick="hapusPegawai(${i}, '${u.role}')" title="Hapus Akun" style="padding: 10px; border-radius: 8px;"><i class="fas fa-trash"></i></button>
         </li>`;
     });
-    ulPegawai.innerHTML = pegawaiHtml; 
-    renderPelangganList();
+    if(ulPegawai) ulPegawai.innerHTML = pegawaiHtml; 
+    
+    if (typeof renderPelangganList === 'function') renderPelangganList();
     const modal = document.getElementById('admin-auth-modal');
-    modal.style.display = 'flex'; requestAnimationFrame(() => modal.classList.add('show'));
+    if(modal) {
+        modal.style.display = 'flex'; 
+        requestAnimationFrame(() => modal.classList.add('show'));
+    }
 }
 
 async function tambahOwnerBaru() {
+    if (isProcessingAuth) return;
+    
     let u = document.getElementById('new-owner-user').value.trim();
     let p = document.getElementById('new-owner-pin').value.trim();
-    if(!u || !p) return showToast("Username dan PIN Owner harus diisi!", "error");
-    if(daftarUser.some(x => x.username.toLowerCase() === u.toLowerCase())) return showToast("Username sudah dipakai!", "error");
+    
+    if(!u || !p) return (typeof showToast === 'function') && showToast("Username dan PIN Owner harus diisi!", "error");
+    if(daftarUser.some(x => x.username.toLowerCase() === u.toLowerCase())) return (typeof showToast === 'function') && showToast("Username sudah dipakai!", "error");
 
+    isProcessingAuth = true;
     let hashedPin = await hashPIN(p); 
 
     daftarUser.push({ id: "usr_own_" + Date.now(), username: u, pin: hashedPin, cabang: "Pusat/Semua", role: "owner", tgl_daftar: new Date().toISOString().slice(0,10) });
-    saveData();
+    
+    if(typeof saveData === 'function') saveData();
     document.getElementById('new-owner-user').value = '';
     document.getElementById('new-owner-pin').value = '';
     bukaModalAdminAuth(); 
-    showToast("Akun Owner Baru Berhasil Ditambahkan!", "success");
+    if(typeof showToast === 'function') showToast("Akun Owner Baru Berhasil Ditambahkan!", "success");
+    
+    setTimeout(() => { isProcessingAuth = false; }, 1000);
 }
 
 async function tambahPegawaiBaru() {
+    if (isProcessingAuth) return;
+    
     let u = document.getElementById('new-pegawai-user').value.trim();
     let c = document.getElementById('new-pegawai-cabang').value;
-    let defaultHashedPin = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"; 
     
-    if(!u || !c) return showToast("Username dan Cabang harus diisi!", "error");
-    if(daftarUser.some(x => x.username.toLowerCase() === u.toLowerCase())) return showToast("Username sudah dipakai, pilih nama lain!", "error");
+    if(!u || !c) return (typeof showToast === 'function') && showToast("Username dan Cabang harus diisi!", "error");
+    if(daftarUser.some(x => x.username.toLowerCase() === u.toLowerCase())) return (typeof showToast === 'function') && showToast("Username sudah dipakai, pilih nama lain!", "error");
 
+    isProcessingAuth = true;
+    let defaultHashedPin = await hashPIN("1234");
+    
     daftarUser.push({ id: "usr_" + Date.now(), username: u, pin: defaultHashedPin, cabang: c, role: "pegawai", tgl_daftar: new Date().toISOString().slice(0,10) });
-    saveData();
+    
+    if(typeof saveData === 'function') saveData();
     document.getElementById('new-pegawai-user').value = '';
     bukaModalAdminAuth();
-    showToast("Akun Pegawai Baru Berhasil Dibuat!", "success");
+    if(typeof showToast === 'function') showToast("Akun Pegawai Baru Berhasil Dibuat!", "success");
+    
+    setTimeout(() => { isProcessingAuth = false; }, 1000);
 }
 
 function hapusPegawai(idx, role) {
     if(role === 'owner') {
         let ownerCount = daftarUser.filter(x => x.role === 'owner').length;
-        if(ownerCount <= 1) return showToast("Gagal! Harus ada minimal 1 akun Owner di sistem.", "error");
+        if(ownerCount <= 1) return (typeof showToast === 'function') && showToast("Gagal! Harus ada minimal 1 akun Owner di sistem.", "error");
     }
-    confirmDelete("Hapus akun ini secara permanen?", () => {
-        daftarUser.splice(idx, 1); saveData(); bukaModalAdminAuth();
-    });
+    if(typeof confirmDelete === 'function') {
+        confirmDelete("Hapus akun ini secara permanen?", () => {
+            daftarUser.splice(idx, 1); 
+            if(typeof saveData === 'function') saveData(); 
+            bukaModalAdminAuth();
+        });
+    }
 }
 
-function resetPinPegawai(idx, namaPegawai) {
+async function resetPinPegawai(idx, namaPegawai) {
     if (confirm(`Apakah Anda yakin ingin me-reset PIN milik ${namaPegawai} menjadi 1234?`)) {
-        daftarUser[idx].pin = "1234";
-        saveData();
-        showToast(`PIN ${namaPegawai} berhasil direset ke 1234`, "success");
+        let hashedDefault = await hashPIN("1234");
+        daftarUser[idx].pin = hashedDefault;
+        if(typeof saveData === 'function') saveData();
+        if(typeof showToast === 'function') showToast(`PIN ${namaPegawai} berhasil direset ke 1234`, "success");
         bukaModalAdminAuth();
     }
 }
@@ -285,96 +365,79 @@ function tambahCabangBaru() {
     let input = document.getElementById('input-cabang-baru'); 
     let val = input.value.trim(); 
     if(!val) return; 
-    if(daftarCabang.includes(val)) return showToast("Cabang sudah ada!", "error"); 
+    if(daftarCabang.includes(val)) return (typeof showToast === 'function') && showToast("Cabang sudah ada!", "error"); 
     daftarCabang.push(val); 
     input.value = ''; 
-    saveData(); 
+    if(typeof saveData === 'function') saveData(); 
     bukaModalAdminAuth(); 
-    showToast("Cabang ditambahkan", "success"); 
+    if(typeof showToast === 'function') showToast("Cabang ditambahkan", "success"); 
 }
 
 function hapusCabang(idx) { 
-    confirmDelete("Hapus cabang ini?", () => { 
-        daftarCabang.splice(idx, 1); saveData(); bukaModalAdminAuth(); 
-    }); 
+    if(typeof confirmDelete === 'function') {
+        confirmDelete("Hapus cabang ini?", () => { 
+            daftarCabang.splice(idx, 1); 
+            if(typeof saveData === 'function') saveData(); 
+            bukaModalAdminAuth(); 
+        }); 
+    }
 }
-
 function bukaModalGantiPinUser() {
-    document.getElementById('change-pin-old').value = '';
-    document.getElementById('change-pin-new').value = '';
+    let oldPinEl = document.getElementById('change-pin-old');
+    let newPinEl = document.getElementById('change-pin-new');
+    if(oldPinEl) oldPinEl.value = '';
+    if(newPinEl) newPinEl.value = '';
+    
     if(typeof updatePwaUI === 'function') updatePwaUI(); 
     const modal = document.getElementById('modal-ganti-pin-user');
-    modal.style.display = 'flex';
-    requestAnimationFrame(() => modal.classList.add('show'));
-}
-
-async function tambahOwnerBaru() {
-    let u = document.getElementById('new-owner-user').value.trim();
-    let p = document.getElementById('new-owner-pin').value.trim();
-    if(!u || !p) return showToast("Username dan PIN Owner harus diisi!", "error");
-    if(daftarUser.some(x => x.username.toLowerCase() === u.toLowerCase())) return showToast("Username sudah dipakai!", "error");
-
-    let hashedPin = await hashPIN(p); 
-
-    daftarUser.push({ id: "usr_own_" + Date.now(), username: u, pin: hashedPin, cabang: "Pusat/Semua", role: "owner", tgl_daftar: new Date().toISOString().slice(0,10) });
-    saveData();
-    document.getElementById('new-owner-user').value = '';
-    document.getElementById('new-owner-pin').value = '';
-    bukaModalAdminAuth(); 
-    showToast("Akun Owner Baru Berhasil Ditambahkan!", "success");
-}
-
-async function tambahPegawaiBaru() {
-    let u = document.getElementById('new-pegawai-user').value.trim();
-    let c = document.getElementById('new-pegawai-cabang').value;
-    
-    let defaultHashedPin = "03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4"; 
-    
-    if(!u || !c) return showToast("Username dan Cabang harus diisi!", "error");
-    if(daftarUser.some(x => x.username.toLowerCase() === u.toLowerCase())) return showToast("Username sudah dipakai, pilih nama lain!", "error");
-
-    daftarUser.push({ id: "usr_" + Date.now(), username: u, pin: defaultHashedPin, cabang: c, role: "pegawai", tgl_daftar: new Date().toISOString().slice(0,10) });
-    saveData();
-    document.getElementById('new-pegawai-user').value = '';
-    bukaModalAdminAuth();
-    showToast("Akun Pegawai Baru Berhasil Dibuat!", "success");
+    if (modal) {
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => modal.classList.add('show'));
+    }
 }
 
 async function eksekusiGantiPin() {
+    if (isProcessingAuth) return;
+    
     let pinLama = document.getElementById('change-pin-old').value;
     let pinBaru = document.getElementById('change-pin-new').value;
 
-    if (!pinLama || !pinBaru) return showToast("Semua kolom harus diisi!", "error");
-    if (pinBaru.length < 4) return showToast("PIN baru minimal 4 digit!", "error");
+    if (!pinLama || !pinBaru) return (typeof showToast === 'function') && showToast("Semua kolom harus diisi!", "error");
+    if (pinBaru.length < 4) return (typeof showToast === 'function') && showToast("PIN baru minimal 4 digit!", "error");
 
+    isProcessingAuth = true;
     let userIdx = daftarUser.findIndex(u => u.id === sesiAktif.id);
 
     if (userIdx !== -1) {
         let hashedPinLama = await hashPIN(pinLama);
         let hashedPinBaru = await hashPIN(pinBaru);
+        
         if (daftarUser[userIdx].pin !== hashedPinLama && daftarUser[userIdx].pin !== pinLama) {
-            return showToast("PIN lama yang Anda masukkan salah!", "error");
+            isProcessingAuth = false;
+            return (typeof showToast === 'function') && showToast("PIN lama yang Anda masukkan salah!", "error");
         }
+        
         daftarUser[userIdx].pin = hashedPinBaru;
         
-        if (isFirebaseReady) {
-            db.collection('bolu_sakinah').doc('auth_data').set({
-                daftarUser: daftarUser,
-                daftarCabang: daftarCabang,
-                daftarToken: daftarToken
-            }, { merge: true }).then(() => {
-                showToast("PIN berhasil diperbarui & dienkripsi!", "success");
-                tutupModal('modal-ganti-pin-user');
-                saveToLocal();
-            }).catch(e => {
-                showToast("Gagal menyambung ke Cloud", "error");
-            });
-        } else {
-            saveToLocal();
-            showToast("PIN tersimpan secara lokal", "success");
-            tutupModal('modal-ganti-pin-user');
+        try {
+            if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
+                await db.collection('bolu_sakinah').doc('auth_data').set({
+                    daftarUser: daftarUser,
+                    daftarCabang: daftarCabang,
+                    daftarToken: daftarToken
+                }, { merge: true });
+                if(typeof showToast === 'function') showToast("PIN berhasil diperbarui & dienkripsi ke Cloud!", "success");
+            } else {
+                if(typeof showToast === 'function') showToast("PIN tersimpan secara lokal (Mode Offline)", "success");
+            }
+        } catch (e) {
+            if(typeof showToast === 'function') showToast("Gagal menyambung ke Cloud", "error");
+        } finally {
+            if(typeof saveToLocal === 'function') saveToLocal();
+            if(typeof tutupModal === 'function') tutupModal('modal-ganti-pin-user');
         }
     }
+    setTimeout(() => { isProcessingAuth = false; }, 1000);
 }
 setTimeout(() => {
     const inputUser = document.getElementById('login-user');
@@ -385,7 +448,7 @@ setTimeout(() => {
         inputUser.addEventListener('keypress', function(e) {
             if (e.key === 'Enter') {
                 e.preventDefault();
-                if(this.value.trim() !== '') inputPinLgn.focus();
+                if(this.value.trim() !== '' && inputPinLgn) inputPinLgn.focus();
             }
         });
     }
@@ -394,7 +457,7 @@ setTimeout(() => {
             if (e.key === 'Enter') { e.preventDefault(); prosesLogin(); }
         });
     }
-     if (inputUnlock) {
+    if (inputUnlock) {
         inputUnlock.addEventListener('keypress', function(e) {
             if (e.key === 'Enter') { e.preventDefault(); bukaKunciLayar(); }
         });
