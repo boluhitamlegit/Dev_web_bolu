@@ -1,5 +1,32 @@
 const PENGALI_SATUAN = { PCS_PER_PAK: 6, PAK_PER_KRESEK: 5 };
+function getHargaMatriks(pObj, tier, unit) {
+    if(!pObj) return 0;
+    let t = tier || "Konsumen";
+    let u = unit || "Pak";
 
+    if (t === "Agen") {
+        if(u === "Lyg") return parseFloat(pObj.hAgnLyg) || 0;
+        if(u === "Ksk") return parseFloat(pObj.hAgnKsk) || 0;
+        if(u === "Pak") return parseFloat(pObj.hAgnPak) || 0;
+        if(u === "Pcs") return parseFloat(pObj.hAgnPcs) || 0;
+    } else if (t === "Sub-Agen") {
+        if(u === "Lyg") return parseFloat(pObj.hSubLyg) || 0;
+        if(u === "Ksk") return parseFloat(pObj.hSubKsk) || 0;
+        if(u === "Pak") return parseFloat(pObj.hSubPak) || 0;
+        if(u === "Pcs") return parseFloat(pObj.hSubPcs) || 0;
+    } else if (t === "Toko") {
+        if(u === "Lyg") return parseFloat(pObj.hTokLyg) || 0;
+        if(u === "Ksk") return parseFloat(pObj.hTokKsk) || 0;
+        if(u === "Pak") return parseFloat(pObj.hTokPak) || 0;
+        if(u === "Pcs") return parseFloat(pObj.hTokPcs) || 0;
+    } else {
+        if(u === "Lyg") return parseFloat(pObj.hKonLyg) || 0;
+        if(u === "Ksk") return parseFloat(pObj.hKonKsk) || 0;
+        if(u === "Pak") return parseFloat(pObj.hKonPak) || 0;
+        if(u === "Pcs") return parseFloat(pObj.hKonPcs) || 0;
+    }
+    return 0;
+}
 function getPcsMultiplier(unit, rPcs = 12) {
     if (unit === 'Pcs') return 1;
     if (unit === 'Pak') return PENGALI_SATUAN.PCS_PER_PAK;
@@ -120,23 +147,21 @@ function recalcPenjualan(idx) {
 
     j.items.forEach(item => {
         if (!item.prodNama) return;
-        
         let pObj = produkBolu.find(x => x.nama === item.prodNama);
         if (!pObj) return;
         
         let pcsPerLoyang = pObj.rPcs || 12; 
         let amanQtyJual = parseFloat(item.qtyJual) || 0;
         let amanQtyRetur = parseFloat(item.qtyRetur) || 0;
-
         let totalPcsJual = amanQtyJual * getPcsMultiplier(item.unitJual || "Pak", pcsPerLoyang);
         let totalPcsRetur = amanQtyRetur * getPcsMultiplier(item.unitRetur || "Pcs", pcsPerLoyang);
         let totalPcsBersih = totalPcsJual - totalPcsRetur;
+        
         if (item._recordedProd && item._recordedProd !== item.prodNama) {
             let oldObj = produkBolu.find(x => x.nama === item._recordedProd);
             if (oldObj) oldObj.stokPcs = (oldObj.stokPcs || 0) + (parseFloat(item._recordedPcs) || 0);
             item._recordedPcs = 0; 
         }
-        
         item._recordedProd = item.prodNama; 
         let oldPcs = parseFloat(item._recordedPcs) || 0; 
         let diff = totalPcsBersih - oldPcs;  
@@ -145,16 +170,20 @@ function recalcPenjualan(idx) {
             pObj.stokPcs = (pObj.stokPcs || 0) - diff;
             item._recordedPcs = totalPcsBersih; 
         }
-
-        item.totalItem = Math.round((totalPcsBersih * (parseFloat(item.harga) || 0)) / PENGALI_SATUAN.PCS_PER_PAK);
+        let hrgJualSatuan = getHargaMatriks(pObj, item.tier, item.unitJual);
+        let hrgReturSatuan = getHargaMatriks(pObj, item.tier, item.unitRetur);
+        
+        item.harga = hrgJualSatuan; 
+        
+        let uangJual = amanQtyJual * hrgJualSatuan;
+        let uangRetur = amanQtyRetur * hrgReturSatuan;
+        
+        item.totalItem = uangJual - uangRetur;
         hitungSubTotal += item.totalItem;
     });
 
     j.subTotal = hitungSubTotal || 0;
-    
-    let amanDiskon = parseFloat(j.diskon) || 0;
-    j.diskon = amanDiskon;
-
+    j.diskon = parseFloat(j.diskon) || 0;
     let basisPajak = Math.max(0, j.subTotal - j.diskon); 
     
     j.ppn = j.isPpn ? Math.round(basisPajak * 0.11) : 0;
@@ -293,66 +322,57 @@ function renderPenjualan() {
                     let teksStok = `${sLyg} Lyg${sSisa > 0 ? ' ' + sSisa + ' Pcs' : ''}`;
                     prodOptions += `<option value="${escapeHTML(prod.nama)}" ${item.prodNama === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)} (Stok: ${teksStok})</option>`; 
                 });
-                
                 innerItemsHtml += `
-                <div style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 15px; margin-bottom: 12px; position: relative; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 10px;">
-                        <span style="font-size: 11px; font-weight: 800; color: var(--primary); background: #f1f5f9; padding: 4px 10px; border-radius: 6px; letter-spacing: 0.5px;">PRODUK #${itemIdx + 1}</span>
-                        <button onclick="hapusItemPenjualan(${realIdx}, ${itemIdx})" style="background: #fee2e2; border: 1px solid #fca5a5; color: var(--danger); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer;"><i class="fas fa-times"></i></button>
-                    </div>
-                    
-                    <div style="margin-bottom: 15px;">
-                        <select onchange="penjualan[${realIdx}].items[${itemIdx}].prodNama=this.value; let pObj=produkBolu.find(x=>x.nama===this.value); if(pObj){ let t=penjualan[${realIdx}].items[${itemIdx}].tier; penjualan[${realIdx}].items[${itemIdx}].harga = t==='Agen'?(pObj.hAgen||0):(t==='Sub-Agen'?(pObj.hSubAgen||0):(t==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0))); } recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="width: 100%; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px; height: 44px; border-radius: 8px; margin-bottom: 10px;">
+                    <div style="margin-bottom: 15px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                        <select onchange="penjualan[${realIdx}].items[${itemIdx}].prodNama=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="width: 100%; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px; height: 44px; border-radius: 8px; margin-bottom: 10px; outline: none; cursor: pointer;">
                             ${prodOptions}
                         </select>
                         
-                        <div style="display: flex; gap: 8px; align-items: center;">
-                            <select onchange="penjualan[${realIdx}].items[${itemIdx}].tier=this.value; let pObj=produkBolu.find(x=>x.nama===penjualan[${realIdx}].items[${itemIdx}].prodNama); if(pObj){ penjualan[${realIdx}].items[${itemIdx}].harga = this.value==='Agen'?(pObj.hAgen||0):(this.value==='Sub-Agen'?(pObj.hSubAgen||0):(this.value==='Toko'?(pObj.hToko||0):(pObj.hKonsumen||0))); } recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="flex: 1.2; border: 1px solid #cbd5e1; background: var(--accent); color: var(--primary); font-weight: 800; font-size: 13.5px; height: 42px; border-radius: 8px;">
+                        <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px;">
+                            <select onchange="penjualan[${realIdx}].items[${itemIdx}].tier=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="flex: 1.2; border: 1px solid #cbd5e1; background: var(--accent); color: var(--primary); font-weight: 800; font-size: 13.5px; height: 42px; border-radius: 8px; outline: none; cursor: pointer;">
                                 <option value="Konsumen" ${item.tier === 'Konsumen' ? 'selected' : ''}>[Konsumen]</option>
                                 <option value="Toko" ${item.tier === 'Toko' ? 'selected' : ''}>[Mitra Toko]</option>
                                 <option value="Sub-Agen" ${item.tier === 'Sub-Agen' ? 'selected' : ''}>[Sub-Agen]</option>
                                 <option value="Agen" ${item.tier === 'Agen' ? 'selected' : ''}>[Agen Besar]</option>
                             </select>
-                            
                             <div style="flex: 1; background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 8px; height: 42px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--text-muted); font-size: 12.5px;">
-                                ${rp(item.harga || 0)} / Pak
-                            </div>
-                        </div>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
-                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
-                            <span style="font-size: 10px; font-weight: 800; color: #166534; text-transform: uppercase; letter-spacing: 0.5px;">Barang Terjual</span>
-                            <div style="display: flex; gap: 4px;">
-                            <input type="number" inputmode="numeric" pattern="[0-9]*" value="${item.qtyJual}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyJual=parseFloat(this.value)||0; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #86efac; font-weight: 800; font-size: 16px; padding: 0;">
-                                <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitJual=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="width: 60%; height: 38px; border-radius: 6px; border: 1px solid #86efac; font-weight: 800; font-size: 13.5px; padding: 0 4px; background: #fff;">
-                                    <option value="Pak" ${item.unitJual === 'Pak' ? 'selected' : ''}>Pak</option>
-                                    <option value="Lyg" ${item.unitJual === 'Lyg' ? 'selected' : ''}>Lyg</option>
-                                    <option value="Ksk" ${item.unitJual === 'Ksk' ? 'selected' : ''}>Ksk</option>
-                                    <option value="Pcs" ${item.unitJual === 'Pcs' ? 'selected' : ''}>Pcs</option>
-                                </select>
+                                ${typeof rp === 'function' ? rp(item.harga || 0) : item.harga} / ${item.unitJual || 'Pak'}
                             </div>
                         </div>
 
-                        <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px;">
-                            <span style="font-size: 10px; font-weight: 800; color: #991b1b; text-transform: uppercase; letter-spacing: 0.5px;">Barang Diretur</span>
-                            <div style="display: flex; gap: 4px;">
-                                <input type="number" inputmode="numeric" pattern="[0-9]*" value="${item.qtyRetur}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyRetur=parseFloat(this.value)||0; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" onfocus="this.select()" style="width: 40%; text-align: center; height: 38px; border-radius: 6px; border: 1px solid #fca5a5; font-weight: 800; font-size: 16px; padding: 0; color: var(--danger);">
-                                <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitRetur=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="width: 60%; height: 38px; border-radius: 6px; border: 1px solid #fca5a5; font-weight: 800; font-size: 13.5px; padding: 0 4px; background: #fff; color: var(--danger);">
-                                    <option value="Pak" ${item.unitRetur === 'Pak' ? 'selected' : ''}>Pak</option>
-                                    <option value="Lyg" ${item.unitRetur === 'Lyg' ? 'selected' : ''}>Lyg</option>
-                                    <option value="Ksk" ${item.unitRetur === 'Ksk' ? 'selected' : ''}>Ksk</option>
-                                    <option value="Pcs" ${item.unitRetur === 'Pcs' ? 'selected' : ''}>Pcs</option>
-                                </select>
+                        <div style="display: flex; gap: 8px;">
+                            <div style="flex: 1; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 6px;">
+                                <label style="font-size: 9.5px; font-weight: 900; color: #16a34a; display: block; margin-bottom: 5px; letter-spacing: 0.3px;">TERJUAL</label>
+                                <div style="display: flex; gap: 4px;">
+                                    <input type="number" value="${item.qtyJual || 0}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyJual=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" onfocus="this.select()" style="width: 100%; min-width: 0; font-weight: 900; font-size: 13.5px; text-align: center; border: 1px solid #bbf7d0; border-radius: 6px; height: 32px; padding: 0 4px; outline: none; color: #166534; box-sizing: border-box;">
+                                    <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitJual=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="width: 52px; flex-shrink: 0; font-weight: 800; font-size: 10px; padding: 0 2px; border: 1px solid #bbf7d0; border-radius: 6px; background: #ffffff; height: 32px; outline: none; color: #166534; cursor: pointer; box-sizing: border-box;">
+                                        <option value="Lyg" ${item.unitJual === 'Lyg' ? 'selected' : ''}>Lyg</option>
+                                        <option value="Ksk" ${item.unitJual === 'Ksk' ? 'selected' : ''}>Ksk</option>
+                                        <option value="Pak" ${item.unitJual === 'Pak' ? 'selected' : ''}>Pak</option>
+                                        <option value="Pcs" ${item.unitJual === 'Pcs' ? 'selected' : ''}>Pcs</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div style="flex: 1; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 8px; padding: 6px;">
+                                <label style="font-size: 9.5px; font-weight: 900; color: #dc2626; display: block; margin-bottom: 5px; letter-spacing: 0.3px;">RETUR</label>
+                                <div style="display: flex; gap: 4px;">
+                                    <input type="number" value="${item.qtyRetur || 0}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyRetur=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" onfocus="this.select()" style="width: 100%; min-width: 0; font-weight: 900; font-size: 13.5px; text-align: center; border: 1px solid #fca5a5; border-radius: 6px; height: 32px; padding: 0 4px; outline: none; color: #991b1b; box-sizing: border-box;">
+                                    <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitRetur=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="width: 52px; flex-shrink: 0; font-weight: 800; font-size: 10px; padding: 0 2px; border: 1px solid #fca5a5; border-radius: 6px; background: #ffffff; height: 32px; outline: none; color: #991b1b; cursor: pointer; box-sizing: border-box;">
+                                        <option value="Lyg" ${item.unitRetur === 'Lyg' ? 'selected' : ''}>Lyg</option>
+                                        <option value="Ksk" ${item.unitRetur === 'Ksk' ? 'selected' : ''}>Ksk</option>
+                                        <option value="Pak" ${item.unitRetur === 'Pak' ? 'selected' : ''}>Pak</option>
+                                        <option value="Pcs" ${item.unitRetur === 'Pcs' ? 'selected' : ''}>Pcs</option>
+                                    </select>
+                                </div>
                             </div>
                         </div>
-                    </div>
 
-                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed #cbd5e1; padding-top: 12px;">
-                        <span style="color: var(--text-muted); font-weight: 700; font-size: 12.5px;">Subtotal Item:</span>
-                        <div style="font-weight: 900; color: var(--primary); font-size: 16px;">${rp(item.totalItem || 0)}</div>
+                        <button onclick="hapusItemPenjualan(${realIdx}, ${itemIdx})" style="width: 100%; background: #ffffff; color: #ef4444; border: 1px dashed #fca5a5; border-radius: 8px; padding: 8px; font-size: 11px; font-weight: 800; margin-top: 12px; cursor: pointer; transition: 0.2s;" onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='#ffffff'">
+                            <i class="fas fa-trash-alt" style="margin-right: 4px;"></i> Hapus Varian Ini
+                        </button>
                     </div>
-                </div>`;
+                    `;
             });
             tbodyHtml += `
             <div style="background: #ffffff; border-radius: 18px; border: 1px solid #cbd5e1; box-shadow: 0 6px 20px rgba(0,0,0,0.05); margin-bottom: 20px; position: relative;">
@@ -442,8 +462,6 @@ function renderPenjualan() {
         
         let oldBtn = document.getElementById('btn-dl-laporan-harian');
         if (oldBtn) oldBtn.remove();
-        
-        // CEK AKSES: Tombol hanya di-render jika yang login adalah 'owner'
         if (userRole === 'owner') {
         
        let btnLaporan = `
@@ -571,20 +589,11 @@ async function cetakStrukPenjualan(idx) {
 
         j.items.forEach(item => {
             let pObj = produkBolu.find(x => x.nama === item.prodNama);
-            let rPcs = pObj ? pObj.rPcs : 12;
-            let getMult = (u) => {
-                if (u === 'Lyg') return rPcs / PENGALI_SATUAN.PCS_PER_PAK;   
-                if (u === 'Ksk') return PENGALI_SATUAN.PAK_PER_KRESEK;          
-                if (u === 'Pcs') return 1 / PENGALI_SATUAN.PCS_PER_PAK;     
-                return 1; 
-            };
-
-            let multJual = getMult(item.unitJual);
-            let multRetur = getMult(item.unitRetur);
+            let hrgSatuanJual = item.harga || 0; 
+            let hrgSatuanRetur = typeof getHargaMatriks === 'function' ? getHargaMatriks(pObj, item.tier, item.unitRetur) : 0;
             
-            let hrgSatuanJual = item.harga * multJual;
-            let totJual = item.harga * (parseFloat(item.qtyJual) || 0) * multJual;
-            let totRetur = item.harga * (parseFloat(item.qtyRetur) || 0) * multRetur;
+            let totJual = hrgSatuanJual * (parseFloat(item.qtyJual) || 0);
+            let totRetur = hrgSatuanRetur * (parseFloat(item.qtyRetur) || 0);
             
             globalJual += totJual;
             globalRetur += totRetur;
@@ -597,8 +606,11 @@ async function cetakStrukPenjualan(idx) {
                 currentY += 4.5;
                 
                 doc.setFont("helvetica", "normal");
-                doc.text(`${item.qtyJual} ${item.unitJual} x ${rp(hrgSatuanJual)}`, 3, currentY);
-                doc.text(`${rp(totJual)}`, 55, currentY, {align: 'right'});
+                let formatHrgSatuan = typeof rp === 'function' ? rp(hrgSatuanJual) : hrgSatuanJual;
+                let formatTotJual = typeof rp === 'function' ? rp(totJual) : totJual;
+                
+                doc.text(`${item.qtyJual} ${item.unitJual} x ${formatHrgSatuan}`, 3, currentY);
+                doc.text(`${formatTotJual}`, 55, currentY, {align: 'right'});
                 currentY += 5;
             }
         });
