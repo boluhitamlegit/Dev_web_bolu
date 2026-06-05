@@ -214,8 +214,16 @@ function _executeRenderBukuKeuangan() {
                     timestamp: j.timestamp || 0, is_auto: true 
                 });
             }
+        }); 
+    }
+    if (typeof bukuKeuangan !== 'undefined') {
+        bukuKeuangan.forEach(bk => {
+            if (bk.kategori === 'Piutang Manual') {
+                totalPiutang += parseFloat(bk.nominal) || 0;
+            }
         });
     }
+        
     
     let elKas = document.getElementById('fin-saldo-kas');
     let elBank = document.getElementById('fin-saldo-bank');
@@ -578,6 +586,9 @@ function renderNeraca() {
     }
     let tglFilter = tglEl ? tglEl.value : "";
     let totalUang = 0;
+    let piutang = 0; 
+    let totalAsetBahan = 0;
+    let totalAsetBolu = 0;
     
     if (typeof bukuKeuangan !== 'undefined') {
         bukuKeuangan.forEach(bk => {
@@ -588,10 +599,12 @@ function renderNeraca() {
                 } else if (bk.jenis_transaksi === 'Pengeluaran') {
                     totalUang -= parseFloat(bk.nominal) || 0;
                 }
+                if (bk.kategori === 'Piutang Manual') {
+                    piutang += parseFloat(bk.nominal) || 0;
+                }
             }
         });
     }
-    let piutang = 0;
     if (typeof penjualan !== 'undefined') {
         penjualan.forEach(j => {
             let jTgl = j.tgl || j.tanggal || "";
@@ -689,15 +702,30 @@ let isDownloadingPDF = false;
 async function cetakPDFPiutang() {
     if (isDownloadingPDF) return;
     
-    if (typeof penjualan === 'undefined' || penjualan.length === 0) {
-        if(typeof showToast === 'function') showToast("Belum ada data transaksi penjualan.", "error");
-        return;
-    }
+    // 1. Kumpulkan Piutang Penjualan Kasir
+    let piutangJual = (typeof penjualan !== 'undefined' ? penjualan : []).filter(j => (parseFloat(j.sisaBayar) || 0) > 0).map(j => ({
+        id: j.id,
+        tgl: j.tgl || "-",
+        ket: "Nota Kasir: " + (j.n && j.n.trim() !== "" ? j.n : "Umum"),
+        petugas: "Kasir/Sistem",
+        nominal: parseFloat(j.sisaBayar) || 0
+    }));
 
-    let piutangList = penjualan.filter(j => (parseFloat(j.sisaBayar) || 0) > 0);
+    // 2. Kumpulkan Piutang Manual dari Buku Keuangan
+    let piutangManual = (typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []).filter(bk => bk.kategori === 'Piutang Manual').map(bk => ({
+        id: bk.id,
+        tgl: bk.tanggal || "-",
+        ket: bk.keterangan || "Piutang Manual",
+        petugas: bk.user_input || "System",
+        nominal: parseFloat(bk.nominal) || 0
+    }));
+
+    // 3. Gabungkan keduanya & urutkan dari yang terbaru
+    let allPiutang = [...piutangJual, ...piutangManual];
+    allPiutang.sort((a,b) => new Date(b.tgl) - new Date(a.tgl)); 
     
-    if (piutangList.length === 0) {
-        if(typeof showToast === 'function') showToast("Alhamdulillah, tidak ada piutang pelanggan saat ini.", "success");
+    if (allPiutang.length === 0) {
+        if(typeof showToast === 'function') showToast("Alhamdulillah, tidak ada piutang aktif saat ini.", "success");
         return;
     }
 
@@ -719,14 +747,20 @@ async function cetakPDFPiutang() {
             const doc = new jsPDF('p', 'mm', 'a4');
             let tglCetak = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
             
-            let groupedData = {};
             let grandTotal = 0;
-            
-            piutangList.forEach(p => {
-                let nama = (p.n && p.n.trim() !== "") ? p.n.trim() : "Hamba Allah (Tanpa Nama)";
-                if (!groupedData[nama]) groupedData[nama] = [];
-                groupedData[nama].push(p);
-                grandTotal += (parseFloat(p.sisaBayar) || 0);
+            let tableData = [];
+
+            // Susun data untuk Tabel PDF
+            allPiutang.forEach((p, i) => {
+                grandTotal += p.nominal;
+                tableData.push([
+                    i + 1,
+                    p.tgl,
+                    p.id,
+                    p.ket,
+                    p.petugas,
+                    typeof rp === 'function' ? rp(p.nominal) : "Rp " + p.nominal
+                ]);
             });
 
             function addWatermarkAndFooter(docParam, pageNumber) {
@@ -743,12 +777,10 @@ async function cetakPDFPiutang() {
                 let timeStr = new Date().toLocaleTimeString('id-ID');
                 docParam.text(`Dicetak otomatis oleh Sistem Operasional Bolu Sakinah pada: ${tglCetak} ${timeStr}`, 15, 287);
                 docParam.text(`Halaman ${pageNumber}`, 195, 287, { align: "right" });
-                
                 docParam.setTextColor(0, 0, 0); 
             }
 
-            let currentPage = 1;
-            addWatermarkAndFooter(doc, currentPage);
+            addWatermarkAndFooter(doc, 1);
             doc.setFont("helvetica", "bold");
             doc.setFontSize(18);
             doc.setTextColor(15, 23, 42); 
@@ -760,7 +792,7 @@ async function cetakPDFPiutang() {
             
             doc.setFontSize(13);
             doc.setTextColor(0, 0, 0);
-            doc.text("LAPORAN RINCIAN PIUTANG PELANGGAN", 105, 36, { align: "center" });
+            doc.text("LAPORAN RINCIAN PIUTANG KESELURUHAN", 105, 36, { align: "center" });
             
             doc.setFont("helvetica", "normal");
             doc.setFontSize(10);
@@ -769,92 +801,58 @@ async function cetakPDFPiutang() {
             doc.setLineWidth(0.8);
             doc.line(15, 46, 195, 46);
 
-            let startY = 55;
-            for (let pelanggan in groupedData) {
-                if (startY > 250) { 
-                    doc.addPage(); 
-                    currentPage++;
-                    addWatermarkAndFooter(doc, currentPage);
-                    startY = 25; 
+            // Cetak Tabel Menggunakan plugin autoTable
+            doc.autoTable({
+                startY: 52,
+                head: [['NO', 'TANGGAL', 'ID REFERENSI', 'KETERANGAN / PEMINJAM', 'PETUGAS', 'NOMINAL']],
+                body: tableData,
+                theme: 'grid',
+                headStyles: { fillColor: [220, 38, 38], textColor: [255, 255, 255], fontStyle: 'bold' },
+                styles: { fontSize: 8.5, cellPadding: 3, textColor: [51, 65, 85] },
+                columnStyles: {
+                    0: { halign: 'center', cellWidth: 10 },
+                    1: { halign: 'center', cellWidth: 22 },
+                    5: { halign: 'right', fontStyle: 'bold', textColor: [220, 38, 38] }
+                },
+                didDrawPage: function (data) {
+                    if (data.pageNumber > 1) addWatermarkAndFooter(doc, data.pageNumber);
                 }
-                doc.setFillColor(241, 245, 249); 
-                doc.rect(15, startY - 5, 180, 8, 'F');
-                
-                doc.setFont("helvetica", "bold");
-                doc.setFontSize(10.5);
-                doc.text(`Pelanggan : ${pelanggan}`, 18, startY + 0.5);
-                startY += 8;
-                doc.setFontSize(8.5);
-                doc.setTextColor(100, 116, 139);
-                doc.text("NO", 18, startY);
-                doc.text("NO. TRANSAKSI", 30, startY);
-                doc.text("TANGGAL", 90, startY);
-                doc.text("SISA PIUTANG", 170, startY, { align: "right" });
-                
-                doc.setLineWidth(0.2);
-                doc.line(15, startY + 2, 195, startY + 2);
-                startY += 7;
-                
-                doc.setFont("helvetica", "normal");
-                doc.setTextColor(0, 0, 0);
-                
-                let listTransaksi = groupedData[pelanggan];
-                listTransaksi.forEach((trx, i) => {
-                    if (startY > 260) { 
-                        doc.addPage(); 
-                        currentPage++;
-                        addWatermarkAndFooter(doc, currentPage);
-                        startY = 25; 
-                    }
-                    
-                    let tglTrx = trx.tgl || trx.tanggal || "-";
-                    let nominalRp = typeof rp === 'function' ? rp(trx.sisaBayar) : "Rp " + trx.sisaBayar;
-                    
-                    doc.text(`${i + 1}`, 18, startY);
-                    doc.text(`${trx.id}`, 30, startY);
-                    doc.text(`${tglTrx}`, 90, startY);
-                    doc.text(`${nominalRp}`, 170, startY, { align: "right" });
-                    doc.setDrawColor(226, 232, 240);
-                    doc.line(15, startY + 2, 195, startY + 2);
-                    doc.setDrawColor(0, 0, 0);
-                    
-                    startY += 6;
-                });
-                
-                startY += 6; 
-            }
-            if (startY > 210) { 
+            });
+
+            let finalY = doc.lastAutoTable.finalY + 10;
+            
+            if (finalY > 240) { 
                 doc.addPage(); 
-                currentPage++;
-                addWatermarkAndFooter(doc, currentPage);
-                startY = 25; 
+                addWatermarkAndFooter(doc, doc.internal.getNumberOfPages());
+                finalY = 25; 
             }
             
             doc.setLineWidth(0.8);
-            doc.line(15, startY, 195, startY);
-            startY += 8;
+            doc.line(15, finalY, 195, finalY);
+            finalY += 8;
             
             doc.setFont("helvetica", "bold");
             doc.setFontSize(12);
             let totalStr = typeof rp === 'function' ? rp(grandTotal) : "Rp " + grandTotal;
-            doc.text(`TOTAL KESELURUHAN PIUTANG`, 15, startY);
+            doc.text(`TOTAL KESELURUHAN PIUTANG`, 15, finalY);
             doc.setTextColor(220, 38, 38); 
-            doc.text(`${totalStr}`, 170, startY, { align: "right" });
+            doc.text(`${totalStr}`, 195, finalY, { align: "right" });
             doc.setTextColor(0, 0, 0);
-            startY += 25;
+            
+            finalY += 25;
             doc.setFont("helvetica", "normal");
             doc.setFontSize(10);
-            doc.text(`Tasikmalaya, ${tglCetak}`, 160, startY, { align: "center" });
-            startY += 5;
-            doc.text("Bagian Keuangan", 160, startY, { align: "center" });
+            doc.text(`Tasikmalaya, ${tglCetak}`, 160, finalY, { align: "center" });
+            finalY += 5;
+            doc.text("Bagian Keuangan", 160, finalY, { align: "center" });
             
-            startY += 25;
+            finalY += 25;
             doc.setFont("helvetica", "bold");
-            doc.text("", 160, startY, { align: "center" });
+            doc.text("", 160, finalY, { align: "center" });
             doc.setLineWidth(0.3);
-            doc.line(135, startY + 1, 185, startY + 1);
+            doc.line(135, finalY + 1, 185, finalY + 1);
             
-            doc.save(`Laporan_Piutang_${tglCetak}.pdf`);
+            doc.save(`Laporan_Piutang_Keseluruhan_${tglCetak}.pdf`);
             if(typeof showToast === 'function') showToast("Laporan Resmi berhasil diunduh!", "success");
         } catch(e) {
             console.error(e);
