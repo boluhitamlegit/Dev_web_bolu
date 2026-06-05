@@ -257,9 +257,14 @@ function _executeRenderBukuKeuangan() {
                 symbol = ''; valColor = '#0284c7'; iconClass = 'mut'; iconHtml = '<i class="fas fa-exchange-alt"></i>';
                 textAkun = `${bk.akun} ➔ ${bk.akun_tujuan}`;
             }
-            let btnHapus = bk.is_auto 
-                ? `<div style="font-size: 8.5px; font-weight: 800; color: #94a3b8; background: #f1f5f9; padding: 3px 6px; border-radius: 4px;"><i class="fas fa-lock"></i> Auto</div>` 
-                : `<button onclick="hapusTransaksiFin('${bk.id}')" style="background: transparent; border: none; color: #fca5a5; cursor: pointer; padding: 2px 4px; font-size: 11px;"><i class="fas fa-trash-alt"></i></button>`;
+            let btnHapus = "";
+            if (bk.is_auto) {
+                btnHapus = `<div style="font-size: 8.5px; font-weight: 800; color: #94a3b8; background: #f1f5f9; padding: 3px 6px; border-radius: 4px;"><i class="fas fa-lock"></i> Auto</div>`;
+            } else if (bk.kategori === 'Modal Awal Usaha') {
+                btnHapus = `<div style="font-size: 8.5px; font-weight: 800; color: #d97706; background: #fef3c7; padding: 3px 6px; border-radius: 4px;"><i class="fas fa-lock"></i> Modal</div>`;
+            } else {
+                btnHapus = `<button onclick="hapusTransaksiFin('${bk.id}')" style="background: transparent; border: none; color: #fca5a5; cursor: pointer; padding: 2px 4px; font-size: 11px;"><i class="fas fa-trash-alt"></i></button>`;
+            }
 
             listHtml += `
             <div class="fin-list-item">
