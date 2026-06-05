@@ -4,32 +4,57 @@ function loadData() {
         else { blockAppKritis(); }
         return; 
     }
-    showLoading('Menyiapkan Sistem (Sinkronisasi Cloud)...');
+    showLoading('Menyiapkan Sistem (Menarik Data Atomic)...');
     const BATAS_WAKTU_MS = 60 * 24 * 60 * 60 * 1000;
     const cutoffTimestamp = Date.now() - BATAS_WAKTU_MS;
 
     Promise.all([
-        db.collection('bolu_sakinah').doc('produksi').get(),
-        db.collection('bolu_sakinah').doc('kas').get(),
+        db.collection('resep_bolu').get(),
+        db.collection('bahan_baku').get(),
+        db.collection('pelanggan').get(),
+        db.collection('checklist_produksi').where('timestamp', '>=', cutoffTimestamp).get(),
+        db.collection('laporan_bahan').where('timestamp', '>=', cutoffTimestamp).get(),
+        db.collection('buku_keuangan').where('timestamp', '>=', cutoffTimestamp).get(),
+        db.collection('bolu_sakinah').doc('produksi').get(), 
         db.collection('bolu_sakinah').doc('laba').get(),
         db.collection('bolu_sakinah').doc('auth_data').get(),
         db.collection('pesanan').where('timestamp', '>=', cutoffTimestamp).get(),
         db.collection('kas').get(), 
         db.collection('penjualan').where('timestamp', '>=', cutoffTimestamp).get() 
-    ]).then(([prodDoc, oldKasDoc, labDoc, authDoc, pesananSnap, kasSnap, penjualanSnap]) => {
+    ]).then(([
+        resepSnap, bahanSnap, pelangganSnap, checklistSnap, laporanSnap, keuanganSnap,
+        prodDoc, labDoc, authDoc, 
+        pesananSnap, kasSnap, penjualanSnap
+    ]) => {
         isSafeToSave = true; 
-        let hasData = false;
         
+        produkBolu = []; resepSnap.forEach(doc => produkBolu.push(doc.data()));
+        bahanBaku = []; bahanSnap.forEach(doc => bahanBaku.push(doc.data()));
+        pelanggan = []; pelangganSnap.forEach(doc => pelanggan.push(doc.data()));
+        checklistHistory = []; checklistSnap.forEach(doc => checklistHistory.push(doc.data()));
+        laporanPenggunaan = []; laporanSnap.forEach(doc => laporanPenggunaan.push(doc.data()));
+        bukuKeuangan = []; keuanganSnap.forEach(doc => bukuKeuangan.push(doc.data()));
+
+        pesanan = []; pesananSnap.forEach(doc => pesanan.push(doc.data()));
+        kas = []; kasSnap.forEach(doc => kas.push(doc.data()));
+        penjualan = []; penjualanSnap.forEach(doc => penjualan.push(doc.data()));
+        let needMigration = false;
         if(prodDoc.exists) { 
             let d = prodDoc.data(); 
-            if(d.produkBolu) produkBolu = d.produkBolu; 
-            if(d.bahanBaku) bahanBaku = d.bahanBaku; 
-            if(d.laporanPenggunaan) laporanPenggunaan = d.laporanPenggunaan; 
-            if(d.checklistHistory) checklistHistory = d.checklistHistory; 
-            if(d.pelanggan) pelanggan = d.pelanggan;
-            hasData = true; 
+            if(produkBolu.length === 0 && d.produkBolu) { produkBolu = d.produkBolu; needMigration = true; }
+            if(bahanBaku.length === 0 && d.bahanBaku) { bahanBaku = d.bahanBaku; needMigration = true; }
+            if(pelanggan.length === 0 && d.pelanggan) { pelanggan = d.pelanggan; needMigration = true; }
+            if(checklistHistory.length === 0 && d.checklistHistory) { checklistHistory = d.checklistHistory; needMigration = true; }
+            if(laporanPenggunaan.length === 0 && d.laporanPenggunaan) { laporanPenggunaan = d.laporanPenggunaan; needMigration = true; }
+            if(d.daftarSupplier) window.daftarSupplier = d.daftarSupplier;
+            
+            if(pesanan.length === 0 && d.pesanan) { pesanan = d.pesanan; needMigration = true; }
+            if(kas.length === 0 && d.kas) { kas = d.kas; needMigration = true; }
+            if(penjualan.length === 0 && d.penjualan) { penjualan = d.penjualan; needMigration = true; }
+            if(bukuKeuangan.length === 0 && d.bukuKeuangan) { bukuKeuangan = d.bukuKeuangan; needMigration = true; }
         }
-        if(labDoc.exists) { let d = labDoc.data(); if(d.ownerBeban) ownerBeban = d.ownerBeban; hasData=true; }
+
+        if(labDoc.exists && labDoc.data().ownerBeban) ownerBeban = labDoc.data().ownerBeban;
         if(authDoc.exists) {
             let d = authDoc.data();
             if(d.daftarUser) daftarUser = d.daftarUser;
@@ -37,41 +62,20 @@ function loadData() {
             if(d.daftarToken) daftarToken = d.daftarToken;
         }
 
-        let oldPesanan = prodDoc.exists ? prodDoc.data().pesanan : null;
-        if (pesananSnap.empty && oldPesanan && oldPesanan.length > 0) {
-            pesanan = oldPesanan; hasData = true; setTimeout(saveData, 3000); 
-        } else {
-            pesanan = [];
-            pesananSnap.forEach(doc => { let pData = doc.data(); pesanan.push(pData); lastPesananHash[pData.id] = JSON.stringify(pData); });
-            if(pesanan.length > 0) hasData = true;
-        }
-
-        let oldKas = oldKasDoc.exists ? oldKasDoc.data().kas : null;
-        if (kasSnap.empty && oldKas && oldKas.length > 0) {
-            kas = oldKas; hasData = true; setTimeout(saveData, 3000); 
-        } else {
-            kas = [];
-            kasSnap.forEach(doc => { let kData = doc.data(); kas.push(kData); lastKasHash[kData.id] = JSON.stringify(kData); });
-            if(kas.length > 0) hasData = true;
-        }
-
-        penjualan = [];
-        if(penjualanSnap && !penjualanSnap.empty) {
-            penjualanSnap.forEach(doc => { let jData = doc.data(); penjualan.push(jData); lastPenjualanHash[jData.id] = JSON.stringify(jData); });
-        }
-
-        if(!hasData) saveData();
         applyLoadedData();
         cekSesiLogin(); 
         hideLoading();
         mulaiSinkronisasiRealtime();
         
+        if(needMigration) {
+            console.log("Menjalankan recovery data...");
+            setTimeout(saveData, 2500); 
+        }
+        
     }).catch(e => {
         console.error("Gagal sinkronisasi data dari Cloud:", e); 
         if (localStorage.getItem(STORAGE_KEY)) {
-            isSafeToSave = true;
-            fallbackLoadLocal(); 
-            hideLoading(); 
+            isSafeToSave = true; fallbackLoadLocal(); hideLoading(); 
             showToast("Gagal koneksi ke server. Mode Offline Aktif.", "error");
         } else {
             blockAppKritis(); 
@@ -484,9 +488,18 @@ async function cetakLaporanHarianChecklist() {
 function showToast(msg, type='success') {
     const container = document.getElementById('toast-container');
     if(!container) return;
-    const toast = document.createElement('div'); toast.className = `toast ${type}`; toast.innerHTML = `<i class="fas ${type==='success'?'fa-check-circle':(type==='accent'?'fa-bell':'fa-exclamation-circle')}"></i> ${msg}`;
-    container.appendChild(toast); requestAnimationFrame(() => toast.classList.add('show'));
-    setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 400); }, 3000);
+    
+    container.style.zIndex = "999999"; 
+    
+    const toast = document.createElement('div'); 
+    toast.className = `toast ${type}`; 
+    toast.innerHTML = `<i class="fas ${type==='success'?'fa-check-circle':(type==='accent'?'fa-bell':'fa-exclamation-circle')}"></i> ${msg}`;
+    container.appendChild(toast); 
+    requestAnimationFrame(() => toast.classList.add('show'));
+    setTimeout(() => { 
+        toast.classList.remove('show'); 
+        setTimeout(() => toast.remove(), 400); 
+    }, 3000);
 }
 
 let deleteActionCallback = null;
@@ -495,7 +508,11 @@ function confirmDelete(message, callback) {
     if(msgEl) msgEl.innerText = message; 
     deleteActionCallback = callback;
     const modal = document.getElementById('confirm-modal'); 
-    if(modal) { modal.style.display = 'flex'; requestAnimationFrame(()=> modal.classList.add('show')); }
+    if(modal) { 
+        modal.style.zIndex = "99999"; 
+        modal.style.display = 'flex'; 
+        requestAnimationFrame(()=> modal.classList.add('show')); 
+    }
 }
 document.getElementById('btn-confirm-delete')?.addEventListener('click', () => {
     if(deleteActionCallback) deleteActionCallback(); 
@@ -2090,7 +2107,7 @@ function simpanModalAwal() {
 }
 
 function hapusRiwayatModal(id) {
-    if (confirm("Hapus riwayat modal ini? Saldo Buku Keuangan akan otomatis terpotong.")) {
+    confirmDelete("Hapus riwayat modal ini? Saldo Buku Keuangan akan otomatis terpotong.", () => {
         let idx = bukuKeuangan.findIndex(bk => bk.id === id);
         if (idx !== -1) {
             bukuKeuangan.splice(idx, 1);
@@ -2107,7 +2124,7 @@ function hapusRiwayatModal(id) {
             if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
             if (typeof showToast === 'function') showToast("Riwayat modal berhasil dihapus!", "success");
         }
-    }
+    });
 }
 
 initModalAwalUI();
@@ -2199,21 +2216,39 @@ async function syncKeCloudSecaraAtomic() {
         writeCount += 3;
         const prosesBatch = (koleksi, dataArray) => {
             if(!dataArray || !Array.isArray(dataArray)) return;
+            
             let cleanArr = typeof cleanData === 'function' ? cleanData({[koleksi]: dataArray})[koleksi] : dataArray;
             if(!cleanArr) cleanArr = dataArray; 
 
+            let currentIds = new Set(); 
             cleanArr.forEach(item => {
                 if (!item.id) item.id = "doc_" + Date.now() + Math.random().toString(36).substring(2,6);
                 if (!item.timestamp) item.timestamp = Date.now();
 
+                currentIds.add(item.id); 
+
                 let strData = JSON.stringify(item);
                 let trackerKey = koleksi + "_" + item.id;
+                
                 if (lastCloudSyncHash[trackerKey] !== strData) {
                     if (writeCount < 450) { 
                         let ref = db.collection(koleksi).doc(item.id);
                         batch.set(ref, item, {merge: true}); 
                         lastCloudSyncHash[trackerKey] = strData; 
                         writeCount++;
+                    }
+                }
+            });
+            Object.keys(lastCloudSyncHash).forEach(trackerKey => {
+                if (trackerKey.startsWith(koleksi + "_")) {
+                    let docId = trackerKey.substring(koleksi.length + 1);
+                    if (!currentIds.has(docId)) {
+                        if (writeCount < 450) {
+                            let ref = db.collection(koleksi).doc(docId);
+                            batch.delete(ref);
+                            delete lastCloudSyncHash[trackerKey];
+                            writeCount++;
+                        }
                     }
                 }
             });
@@ -2230,7 +2265,7 @@ async function syncKeCloudSecaraAtomic() {
 
         if (writeCount > 0) {
             await batch.commit();
-            console.log(`[Sync Pintar] ${writeCount} dokumen diunggah ke Laci Terpisah secara aman.`);
+            console.log(`[Sync Pintar] ${writeCount} Operasi (Tambah/Ubah/Hapus) berhasil dieksekusi di Cloud.`);
         }
 
     } catch (error) {
@@ -2240,16 +2275,18 @@ async function syncKeCloudSecaraAtomic() {
 function initAtomicListeners() {
     if (typeof isFirebaseReady === 'undefined' || !isFirebaseReady || typeof db === 'undefined') return;
 
-    const listenKoleksi = (koleksi, arrayLokal, triggerRender) => {
-        let batasWaktu = Date.now() - (60 * 24 * 60 * 60 * 1000); 
+    const listenKoleksi = (koleksi, arrayLokal, triggerRender, isMasterData = false) => {
+        let query = db.collection(koleksi);
+        if (!isMasterData) {
+            let batasWaktu = Date.now() - (60 * 24 * 60 * 60 * 1000); 
+            query = query.where('timestamp', '>=', batasWaktu);
+        }
         
-        db.collection(koleksi).where('timestamp', '>=', batasWaktu)
-          .onSnapshot((snapshot) => {
+        query.onSnapshot((snapshot) => {
             let adaPerubahan = false;
             snapshot.docChanges().forEach((change) => {
                 let dataAwan = change.doc.data();
                 let idx = arrayLokal.findIndex(item => item.id === dataAwan.id);
-                
                 if (typeof lastCloudSyncHash !== 'undefined') {
                     lastCloudSyncHash[koleksi + "_" + dataAwan.id] = JSON.stringify(dataAwan);
                 }
@@ -2263,15 +2300,184 @@ function initAtomicListeners() {
                     adaPerubahan = true;
                 }
             });
-
             if (adaPerubahan && typeof triggerRender === 'function') {
                 triggerRender();
             }
         });
     };
-    listenKoleksi('resep_bolu', produkBolu, () => { if(typeof renderPenjualan === 'function') renderPenjualan(); });
-    listenKoleksi('checklist_produksi', checklistHistory, () => { if(typeof renderChecklistHistory === 'function') renderChecklistHistory(); });
-    listenKoleksi('bahan_baku', bahanBaku, () => { if(typeof initTabelHPP === 'function') initTabelHPP(); });
-    listenKoleksi('pelanggan', pelanggan, () => { if(typeof renderPelangganList === 'function') renderPelangganList(); });
+
+    listenKoleksi('resep_bolu', produkBolu, () => { if(typeof renderPenjualan === 'function') renderPenjualan(); }, true);
+    listenKoleksi('bahan_baku', bahanBaku, () => { if(typeof initTabelHPP === 'function') initTabelHPP(); }, true);
+    listenKoleksi('pelanggan', pelanggan, () => { if(typeof renderPelangganList === 'function') renderPelangganList(); }, true);
+    listenKoleksi('checklist_produksi', checklistHistory, () => { if(typeof renderChecklistHistory === 'function') renderChecklistHistory(); }, false);
+    listenKoleksi('laporan_bahan', laporanPenggunaan, () => { if(typeof renderLaporanPenggunaan === 'function') renderLaporanPenggunaan(); }, false);
+    listenKoleksi('buku_keuangan', bukuKeuangan, () => { 
+        if(typeof renderBukuKeuangan === 'function') renderBukuKeuangan(); 
+        if(typeof renderRiwayatPiutang === 'function') renderRiwayatPiutang(); 
+    }, false);
+    listenKoleksi('penjualan', penjualan, () => { if(typeof renderPenjualan === 'function') renderPenjualan(); }, false);
+    listenKoleksi('pesanan', pesanan, () => { if(typeof renderPesanan === 'function') renderPesanan(); }, false);
+    listenKoleksi('kas', kas, () => { if(typeof renderKas === 'function') renderKas(); }, false);
 }
 setTimeout(initAtomicListeners, 3000);
+
+function initModalPiutangUI() {
+    if (!document.getElementById('modal-piutang-manual')) {
+        let modalHTML = `
+        <div id="modal-piutang-manual" class="modal-overlay" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.75); z-index: 9999; align-items: center; justify-content: center; backdrop-filter: blur(5px);">
+            <div class="modal-content" style="background: #ffffff; width: 92%; max-width: 420px; border-radius: 20px; overflow: hidden; box-shadow: 0 20px 40px rgba(0,0,0,0.3); animation: slideUp 0.3s ease; box-sizing: border-box; display: flex; flex-direction: column; max-height: 90vh;">
+                
+                <div style="background: linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%); padding: 20px 24px; border-bottom: 1px solid #fca5a5; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
+                    <div style="display: flex; align-items: center; gap: 14px;">
+                        <div style="background: #ffffff; width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(239,68,68,0.2);">
+                            <i class="fas fa-hand-holding-usd" style="color: #ef4444; font-size: 18px;"></i>
+                        </div>
+                        <h2 style="margin: 0; font-size: 16px; color: #7f1d1d; font-weight: 900; letter-spacing: 0.3px;">Catat Piutang (Kas Keluar)</h2>
+                    </div>
+                    <button onclick="document.getElementById('modal-piutang-manual').style.display='none'" style="background: #ffffff; border: none; width: 32px; height: 32px; border-radius: 50%; color: #ef4444; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.2s;"><i class="fas fa-times"></i></button>
+                </div>
+
+                <div style="padding: 24px; overflow-y: auto; box-sizing: border-box;">
+                    
+                    <div style="display: flex; gap: 12px; margin-bottom: 16px;">
+                        <div style="flex: 1;">
+                            <label style="display: block; font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-bottom: 6px;">Tanggal</label>
+                            <input type="date" id="input-piutang-tgl" style="width: 100%; box-sizing: border-box; border: 1.5px solid #cbd5e1; padding: 10px; border-radius: 10px; font-weight: 800; color: #0f172a; outline: none;">
+                        </div>
+                        <div style="flex: 1;">
+                            <label style="display: block; font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-bottom: 6px;">Petugas Input</label>
+                            <input type="text" id="input-piutang-petugas" readonly style="width: 100%; box-sizing: border-box; border: 1.5px solid #e2e8f0; padding: 10px; border-radius: 10px; font-weight: 800; background: #f8fafc; color: #94a3b8; outline: none; text-align: center;">
+                        </div>
+                    </div>
+
+                    <div style="margin-bottom: 16px;">
+                        <label style="display: block; font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-bottom: 6px;">Keterangan / Nama Peminjam</label>
+                        <input type="text" id="input-piutang-ket" placeholder="Catatan...." style="width: 100%; box-sizing: border-box; border: 1.5px solid #cbd5e1; padding: 12px; border-radius: 10px; font-weight: 800; color: #0f172a; outline: none;">
+                    </div>
+                    
+                    <div style="margin-bottom: 16px; border: 2px solid #fca5a5; border-radius: 12px; padding: 4px; display: flex; flex-direction: column; transition: 0.2s;" onfocusin="this.style.borderColor='#ef4444'" onfocusout="this.style.borderColor='#fca5a5'">
+                        <label style="padding: 8px 14px 0 14px; font-size: 11px; font-weight: 900; color: #7f1d1d; text-transform: uppercase;"><i class="fas fa-money-bill-wave" style="color: #ef4444;"></i> Nominal Piutang</label>
+                        <div style="display: flex; align-items: center; width: 100%; box-sizing: border-box;">
+                            <span style="padding: 8px 0 8px 14px; font-weight: 800; color: #ef4444;">Rp</span>
+                            <input type="number" id="input-piutang-nom" placeholder="0" style="flex: 1; border: none; padding: 8px 14px 8px 8px; font-weight: 900; font-size: 20px; outline: none; text-align: right; color: #7f1d1d;">
+                        </div>
+                    </div>
+
+                    <button onclick="simpanPiutangManual()" style="width: 100%; background: #ef4444; color: #ffffff; padding: 14px; border: none; border-radius: 12px; font-weight: 900; font-size: 13px; text-transform: uppercase; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 24px; transition: 0.2s; box-shadow: 0 4px 10px rgba(239,68,68,0.3);" onmousedown="this.style.transform='scale(0.96)'" onmouseup="this.style.transform='scale(1)'">
+                        <i class="fas fa-save" style="font-size: 16px;"></i> Catat Piutang Keluar
+                    </button>
+
+                    <h3 style="font-size: 11px; color: #64748b; text-transform: uppercase; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-bottom: 12px; letter-spacing: 0.5px;"><i class="fas fa-history"></i> Riwayat Piutang Belum Lunas</h3>
+                    <div id="list-riwayat-piutang" style="display: flex; flex-direction: column; gap: 10px;">
+                        </div>
+                </div>
+            </div>
+        </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', modalHTML);
+    }
+}
+
+function bukaModalPiutang() {
+    let elTgl = document.getElementById('input-piutang-tgl');
+    let elPetugas = document.getElementById('input-piutang-petugas');
+    if (elTgl) elTgl.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+    if (elPetugas) elPetugas.value = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : 'System';
+    
+    if (document.getElementById('input-piutang-ket')) document.getElementById('input-piutang-ket').value = '';
+    if (document.getElementById('input-piutang-nom')) document.getElementById('input-piutang-nom').value = '';
+    
+    renderRiwayatPiutang();
+
+    let modal = document.getElementById('modal-piutang-manual');
+    if (modal) {
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => modal.classList.add('show'));
+    }
+}
+
+function renderRiwayatPiutang() {
+    let listEl = document.getElementById('list-riwayat-piutang');
+    if (!listEl) return;
+    let histori = (typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []).filter(bk => bk.kategori === 'Piutang Manual');
+    histori.sort((a,b) => b.timestamp - a.timestamp); 
+    
+    if (histori.length === 0) {
+        listEl.innerHTML = `<div style="text-align: center; color: #94a3b8; font-size: 11px; padding: 15px; font-style: italic; background: #f8fafc; border-radius: 10px;">Belum ada piutang aktif yang tercatat.</div>`;
+        return;
+    }
+    
+    let html = '';
+    histori.forEach(bk => {
+        let nomHtml = typeof rp === 'function' ? rp(bk.nominal) : "Rp " + bk.nominal;
+        html += `
+        <div style="display: flex; justify-content: space-between; align-items: center; background: #ffffff; padding: 12px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="background: #fee2e2; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center;">
+                    <i class="fas fa-hand-holding-usd" style="color: #ef4444; font-size: 14px;"></i>
+                </div>
+                <div>
+                    <div style="font-size: 12px; font-weight: 800; color: #0f172a; margin-bottom: 2px; line-height: 1.3;">${escapeHTML(bk.keterangan)}</div>
+                    <div style="font-size: 9.5px; color: #64748b; font-weight: 600;">${bk.tanggal} • Oleh: ${bk.user_input}</div>
+                </div>
+            </div>
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+                <div style="font-size: 13.5px; font-weight: 900; color: #ef4444;">- ${nomHtml}</div>
+                <button onclick="hapusRiwayatPiutang('${bk.id}')" style="background: #10b981; color: #ffffff; border: none; padding: 5px 10px; border-radius: 6px; font-size: 10px; font-weight: 800; cursor: pointer; transition: 0.2s;" onmouseover="this.style.background='#059669'" onmouseout="this.style.background='#10b981'"><i class="fas fa-check"></i> LUNAS (HAPUS)</button>
+            </div>
+        </div>`;
+    });
+    listEl.innerHTML = html;
+}
+
+function simpanPiutangManual() {
+    let nom = parseFloat(document.getElementById('input-piutang-nom').value) || 0;
+    let ket = document.getElementById('input-piutang-ket').value.trim();
+    let tgl = document.getElementById('input-piutang-tgl').value;
+    let petugas = document.getElementById('input-piutang-petugas').value;
+
+    if (nom <= 0) return (typeof showToast === 'function') && showToast("Masukkan nominal piutang!", "error");
+    if (!ket) return (typeof showToast === 'function') && showToast("Keterangan wajib diisi!", "error");
+
+    let entry = {
+        id: "fin_piutang_" + Date.now(),
+        tanggal: tgl,
+        jenis_transaksi: "Pengeluaran",
+        kategori: "Piutang Manual",
+        akun: "Kas", 
+        akun_tujuan: "",
+        nominal: nom,
+        keterangan: "Piutang: " + ket,
+        user_input: petugas,
+        timestamp: Date.now()
+    };
+
+    if (typeof bukuKeuangan !== 'undefined') {
+        bukuKeuangan.push(entry);
+        if (typeof saveData === 'function') saveData(); 
+    }
+
+    if (typeof logActivity === 'function') logActivity("CREATE", "Mencatat Piutang Keluar: " + ket);
+    if (typeof showToast === 'function') showToast("Piutang berhasil dicatat!", "success");
+    
+    document.getElementById('input-piutang-ket').value = '';
+    document.getElementById('input-piutang-nom').value = '';
+    renderRiwayatPiutang();
+    if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
+}
+
+function hapusRiwayatPiutang(id) {
+    confirmDelete("Tandai piutang ini LUNAS? (Sistem akan menghapus piutang dan mengembalikan saldo Kas menjadi utuh kembali)", () => {
+        let idx = bukuKeuangan.findIndex(bk => bk.id === id);
+        if (idx !== -1) {
+            bukuKeuangan.splice(idx, 1);
+            if (typeof saveData === 'function') saveData();
+            
+            if (typeof logActivity === 'function') logActivity("DELETE", "Menghapus/Melunasi catatan Piutang Manual");
+            renderRiwayatPiutang();
+            if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
+            if (typeof showToast === 'function') showToast("Piutang telah dilunasi!", "success");
+        }
+    });
+}
+setTimeout(initModalPiutangUI, 1500);
