@@ -2,10 +2,6 @@
   "versi": "New V2.1",
   "tanggal": "6 Juni 2026",
   "fitur": [
-    "Migrasi sistem penyimpanan data ke arsitektur Atomic Collection.",
-    "Peningkatan integritas data untuk meminimalkan risiko kehilangan dan korupsi data.",
-    "Penambahan kategori pelanggan Agen, Sub-Agen, Toko, dan Konsumen.",
-    "Pengaturan harga berdasarkan kategori pelanggan dan satuan penjualan.",
-    "Penambahan rincian pesanan harian pada dashboard beranda."
+    "Perbaikan History dan laporan Cheklist bahan"
 ]
 }
