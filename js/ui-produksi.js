@@ -636,83 +636,64 @@ function initTabelHPP() {
         showToast(`Stok ${namaBolu} bertambah ${targetLoyang} Loyang!`, "success");
     }
     function renderChecklistHistory() {
-    if (!sesiAktif) { setTimeout(renderChecklistHistory, 500); return; }
+        if (!sesiAktif) { setTimeout(renderChecklistHistory, 500); return; }
 
-    let userRole = sesiAktif.role || 'guest';
-    let userCabang = sesiAktif.cabang || (typeof daftarCabang !== 'undefined' ? daftarCabang[0] : 'Pusat Tasikmalaya');
-
-    let tbody = document.getElementById('tabel-checklist-history');
-    if(!tbody) return;
-    
-    let searchQ = document.getElementById('search-checklist') ? document.getElementById('search-checklist').value.toLowerCase() : "";
-    let filterDate = document.getElementById('chk-tanggal') ? document.getElementById('chk-tanggal').value : "";
-    
-    let selectOwner = document.getElementById('filter-cabang-checklist-owner');
-    let divPegawai = document.getElementById('filter-cabang-checklist-pegawai');
-    let filterCabang = "";
-
-    if (userRole === 'owner') {
-        if (divPegawai) divPegawai.style.display = 'none';
-        if (selectOwner) {
-            selectOwner.style.display = 'block';
-            selectOwner.innerHTML = `<option value="semua">-- Semua Cabang --</option>`;
-            if (typeof daftarCabang !== 'undefined') daftarCabang.forEach(c => selectOwner.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
-            if (typeof filterCabangOwnerAktif !== 'undefined' && filterCabangOwnerAktif !== "") {
-                selectOwner.value = filterCabangOwnerAktif;
-            } else {
-                selectOwner.value = typeof daftarCabang !== 'undefined' ? daftarCabang[0] : "Pusat Tasikmalaya";
-                filterCabangOwnerAktif = selectOwner.value;
-            }
-            filterCabang = selectOwner.value;
+        let tbody = document.getElementById('tabel-checklist-history');
+        if(!tbody) return;
+        let tglEl = document.getElementById('chk-tanggal');
+        let targetDate = tglEl && tglEl.value ? tglEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10));
+        let targetCabang = "";
+        let userRole = sesiAktif.role || 'guest';
+        if (userRole === 'owner') {
+            let cbEl = document.getElementById('chk-cabang-owner'); 
+            targetCabang = cbEl ? cbEl.value : "";
+            if(targetCabang === 'semua') targetCabang = ""; 
+        } else {
+            targetCabang = sesiAktif.cabang || "";
         }
-    } else {
-        if (selectOwner) selectOwner.style.display = 'none';
-        if (divPegawai) {
-            divPegawai.style.display = 'flex';
-            divPegawai.innerText = escapeHTML(userCabang);
-        }
-        filterCabang = userCabang;
-    }
-
-    let filteredHistory = checklistHistory.filter(chk => {
-        let matchSearch = (chk.no || "").toLowerCase().includes(searchQ) || 
-                          (chk.petugas || "").toLowerCase().includes(searchQ) ||
-                          (chk.prod || "").toLowerCase().includes(searchQ);
-        let tglData = chk.tgl || chk.tanggal || chk.timestamp_str || "";
-        let matchDate = filterDate ? (tglData.substring(0, 10) === filterDate.substring(0, 10)) : true;
-
-        let matchCabang = true;
-        if (userRole !== 'owner') matchCabang = (chk.cabang === userCabang);
-        else if (filterCabang !== "semua") matchCabang = (chk.cabang === filterCabang);
-
-        return matchSearch && matchDate && matchCabang;
-    });
-    
-    let tbodyHtml = '';
-
-    if(filteredHistory.length === 0) {
-        tbodyHtml = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada history produksi di tanggal ini.</td></tr>`;
-    } else {
-        let reversedHistory = [...filteredHistory].reverse();
-        reversedHistory.forEach((chk) => {
-            let realIdx = checklistHistory.findIndex(orig => orig.id === chk.id);
+        let searchEl = document.getElementById('search-checklist');
+        let searchQ = searchEl ? searchEl.value.toLowerCase() : "";
+        let filtered = (typeof checklistHistory !== 'undefined' ? checklistHistory : []).filter(chk => {
+            let passTgl = (chk.tgl === targetDate);
             
-            tbodyHtml += `<tr>
-                <td data-label="Tgl & Waktu" style="font-size:12.5px;">${chk.waktu_generate}</td>
-                <td data-label="No. Adonan" style="font-weight:800; color: var(--primary);">${chk.no}</td>
-                <td data-label="Pegawai">${chk.petugas}</td>
-                <td data-label="Varian Bolu">${chk.prod}</td>
-                <td data-label="Jml Loyang" class="text-right"><b>${chk.qty}</b> Loyang</td>
-                <td data-label="Aksi" class="text-center" style="display: flex; gap: 8px; justify-content: flex-end;">
-                    <button class="btn" onclick="cetakChecklistStrukPDF(${realIdx}, 'download')" title="Cetak Ulang & Unduh Struk Kasir"><i class="fas fa-print"></i></button>
-                    <button class="btn-danger" onclick="hapusChecklistHistory(${realIdx})" title="Hapus"><i class="fas fa-trash"></i></button>
-                </td>
-            </tr>`;
+            let passCabang = true;
+            if (targetCabang !== "") {
+                 passCabang = (chk.cabang === targetCabang);
+            }
+
+            let passSearch = true;
+            if (searchQ) {
+                let sStr = ((chk.no||"") + " " + (chk.petugas||"") + " " + (chk.prod||"")).toLowerCase();
+                if (!sStr.includes(searchQ)) passSearch = false;
+            }
+            return passTgl && passCabang && passSearch;
         });
+        let tbodyHtml = '';
+        if(filtered.length === 0) {
+            tbodyHtml = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada history produksi untuk cabang & tanggal tersebut.</td></tr>`;
+        } else {
+            let reversedHistory = [...filtered].reverse();
+            reversedHistory.forEach(chk => {
+                let realIdx = checklistHistory.findIndex(orig => orig.id === chk.id);
+                let jam = chk.waktu_generate ? chk.waktu_generate.split(' ')[1] || chk.waktu_generate : '--:--';
+                
+                tbodyHtml += `<tr>
+                    <td data-label="Tgl & Waktu" style="padding: 12px 10px; font-size:12.5px;"><strong>${chk.tgl}</strong><br><small style="color: var(--text-muted); font-weight: 600;">${jam}</small></td>
+                    <td data-label="No. Adonan" style="padding: 12px 10px;"><span style="background: var(--primary); color: #fff; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;">${chk.no}</span></td>
+                    <td data-label="Pegawai" style="padding: 12px 10px; font-weight: 600;">${escapeHTML(chk.petugas)}</td>
+                    <td data-label="Varian Bolu" style="padding: 12px 10px; color: var(--primary);"><strong>${escapeHTML(chk.prod)}</strong></td>
+                    <td data-label="Jml Loyang" class="text-right" style="padding: 12px 10px; color: var(--primary);"><strong>${chk.qty}</strong> Lyg</td>
+                    <td data-label="Aksi" class="text-center" style="padding: 12px 10px; display: flex; gap: 8px; justify-content: flex-end;">
+                        <button class="btn" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; padding: 6px 12px; font-size: 11px; border-radius: 8px; cursor: pointer;" onclick="cetakChecklistStrukPDF(${realIdx}, 'download')" title="Cetak Ulang"><i class="fas fa-print"></i></button>
+                        <button class="btn-danger" style="background: #fee2e2; color: #ef4444; border: 1px solid #fca5a5; padding: 6px 12px; font-size: 11px; border-radius: 8px; cursor: pointer;" onclick="hapusChecklistHistory(${realIdx})" title="Hapus"><i class="fas fa-trash-alt"></i></button>
+                    </td>
+                </tr>`;
+            });
+        }
+        
+        tbody.innerHTML = tbodyHtml;
+        if (typeof updateHeroWidget === 'function') updateHeroWidget();
     }
-    tbody.innerHTML = tbodyHtml;
-    if (typeof updateHeroWidget === 'function') updateHeroWidget();
-}
     function hapusChecklistHistory(idx) {
         confirmDelete("Hapus data history checklist ini?", () => {
             checklistHistory.splice(idx, 1);
