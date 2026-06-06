@@ -367,30 +367,37 @@ function toggleFilterChecklist() {
 }
 
 async function cetakLaporanHarianChecklist() {
-    let targetDate = document.getElementById('chk-tanggal') ? document.getElementById('chk-tanggal').value : "";
-    if(!targetDate) return showToast("Pilih tanggal produksi di form atas terlebih dahulu!", "error");
+
+    let tglEl = document.getElementById('chk-tanggal');
+    let targetDate = tglEl && tglEl.value ? tglEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10));
+
     let targetCabang = "";
     let userRole = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
     if (userRole === 'owner') {
-        targetCabang = document.getElementById('chk-cabang-owner') ? document.getElementById('chk-cabang-owner').value : "";
+        let cbEl = document.getElementById('chk-cabang-owner');
+        targetCabang = cbEl ? cbEl.value : "";
+        if(targetCabang === 'semua') targetCabang = "";
     } else {
         targetCabang = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "";
     }
-    let harianChecklist = checklistHistory.filter(chk => {
+    let harianChecklist = (typeof checklistHistory !== 'undefined' ? checklistHistory : []).filter(chk => {
         let matchTgl = chk.tgl === targetDate;
-        let matchCabang = (userRole === 'owner') ? (chk.cabang === targetCabang) : (chk.cabang === targetCabang);
+        let matchCabang = true;
+        if (targetCabang !== "") matchCabang = (chk.cabang === targetCabang);
         return matchTgl && matchCabang;
     });
 
-    if(harianChecklist.length === 0) return showToast("Tidak ada data produksi untuk cabang & tanggal tersebut!", "error");
+    if(harianChecklist.length === 0) return typeof showToast === 'function' ? showToast("Tidak ada data produksi untuk cabang & tanggal tersebut!", "error") : alert("Kosong");
 
-    let ready = await initPdfModules();
+    let ready = typeof initPdfModules === 'function' ? await initPdfModules() : true;
     if (!ready) return;
 
-    showLoading('Menghitung Rekap & Menyiapkan Struk Laporan...');
+    if (typeof showLoading === 'function') showLoading('Menyiapkan Struk Kasir 58mm...');
+
     setTimeout(() => {
         const { jsPDF } = window.jspdf;
-        
+
+  
         let rekapBolu = {};
         harianChecklist.forEach(chk => {
             if(!rekapBolu[chk.prod]) rekapBolu[chk.prod] = 0;
@@ -399,101 +406,129 @@ async function cetakLaporanHarianChecklist() {
 
         let rekapBahan = {};
         harianChecklist.forEach(chk => {
-            if(chk.items && Array.isArray(chk.items)) {
-                chk.items.forEach(item => {
-                    let key = item.nama;
-                    if(!rekapBahan[key]) rekapBahan[key] = { qty: 0, unit: item.unit };
-                    let qtyVal = parseFloat(item.butuh.toString().replace(',', '.')) || 0; 
-                    rekapBahan[key].qty += qtyVal;
+            if(chk.items) {
+                chk.items.forEach(it => {
+                    let val = parseFloat(String(it.butuh || it.rawButuh || 0).replace(',', '.')) || 0;
+                    let unit = (it.unit || "gram").toLowerCase();
+                    let nama = it.nama;
+
+                    if(!rekapBahan[nama]) rekapBahan[nama] = { val: 0, isWeight: false };
+                    if (unit === 'kg' || unit === 'kilogram') {
+                        rekapBahan[nama].val += (val * 1000);
+                        rekapBahan[nama].isWeight = true;
+                    } else if (unit === 'gram' || unit === 'g' || unit === 'gr') {
+                        rekapBahan[nama].val += val;
+                        rekapBahan[nama].isWeight = true;
+                    } else {
+                        rekapBahan[nama].val += val; 
+                    }
                 });
             }
         });
+        let formattedBahan = [];
+        Object.keys(rekapBahan).sort().forEach(nama => {
+            let totalVal = rekapBahan[nama].val;
+            let finalStr = "";
+            const formatAngka = (num) => {
+                return parseFloat(num.toFixed(2)).toString().replace('.', ',');
+            };
 
+            if (rekapBahan[nama].isWeight) {
+                if (totalVal >= 1000) {
+                    finalStr = formatAngka(totalVal / 1000) + " Kg";
+                } else {
+                    finalStr = formatAngka(totalVal) + " Gr";
+                }
+            } else {
+                finalStr = formatAngka(totalVal) + " Pcs";
+            }
+            formattedBahan.push({ nama: nama, nilai: finalStr });
+        });
         let barisAdonan = harianChecklist.length;
         let barisBolu = Object.keys(rekapBolu).length;
-        let barisBahan = Object.keys(rekapBahan).length;
-        let totalPanjang = 65 + (barisAdonan * 10) + (barisBolu * 6) + (barisBahan * 6);
-        
+        let barisBahan = formattedBahan.length;
+        let totalPanjang = 55 + (barisAdonan * 9) + (barisBolu * 5) + (barisBahan * 5) + 30;
         const doc = new jsPDF('p', 'mm', [58, totalPanjang]);
-
-        doc.setFontSize(12); doc.setFont("helvetica", "bold");
-        doc.text("REKAP PRODUKSI HARIAN", 29, 10, {align: 'center'});
-        doc.setFontSize(11); doc.text("BOLU SAKINAH", 29, 15, {align: 'center'});
+        let currentY = 10;
+        doc.setFontSize(11); doc.setFont("helvetica", "bold");
+        doc.text("REKAP HARIAN PRODUKSI", 29, currentY, {align: 'center'}); currentY += 5;
+        doc.setFontSize(10); doc.text("BOLU SAKINAH", 29, currentY, {align: 'center'}); currentY += 7;
         
-        doc.setFont("helvetica", "normal"); doc.setFontSize(9.5);
-        doc.text(`Tgl Cetak: ${new Date().toLocaleString('id-ID')}`, 3, 24);
-        doc.text(`Tgl Prod : ${targetDate}`, 3, 29);
+        doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
+        doc.text(`Tgl Prod: ${targetDate}`, 3, currentY); currentY += 4;
+        let tglCetak = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+        doc.text(`Dicetak : ${tglCetak}`, 3, currentY); currentY += 4;
+        let cbText = targetCabang || 'Semua Cabang';
+        if(cbText.length > 25) cbText = cbText.substring(0, 25) + '..';
+        doc.text(`Cabang  : ${cbText}`, 3, currentY); currentY += 4;
+
+        doc.setLineWidth(0.4); doc.line(3, currentY, 55, currentY); currentY += 5;
+        doc.setFontSize(9.5); doc.setFont("helvetica", "bold");
+        doc.text("1. RINCIAN PER ADONAN", 3, currentY); currentY += 5;
         
-        let currentY = 33;
-        doc.setLineWidth(0.4);
-        doc.line(3, currentY, 55, currentY); 
-        
-        currentY += 5;
-        doc.setFont("helvetica", "bold"); doc.setFontSize(10);
-        doc.text("1. RINCIAN ADONAN", 3, currentY);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(9);
-        
-        harianChecklist.forEach((chk, i) => {
-            currentY += 5;
-            let jam = chk.waktu_generate ? chk.waktu_generate.split(' ')[1] : '--:--';
-            doc.setFont("helvetica", "bold");
-            doc.text(`${jam} | ${chk.no} (${chk.petugas})`, 3, currentY);
-            
-            currentY += 4.5;
-            doc.setFont("helvetica", "normal");
-            let namaBolu = chk.prod || "Bolu";
-            if(namaBolu.length > 18) namaBolu = namaBolu.substring(0, 18) + '..'; 
-            doc.text(`  > ${namaBolu}`, 3, currentY);
-            doc.text(`${chk.qty} Lyg`, 55, currentY, {align: 'right'});
-        });
+        doc.setFontSize(8.5);
+        if(harianChecklist.length === 0) {
+            doc.setFont("helvetica", "italic"); doc.text("- Kosong", 5, currentY); currentY += 5;
+        } else {
+            harianChecklist.forEach(chk => {
+                let jam = chk.waktu_generate ? chk.waktu_generate.split(' ')[1] || "" : "";
+                doc.setFont("helvetica", "bold");
+                doc.text(`${chk.no} | ${jam}`, 3, currentY); currentY += 4;
+                doc.setFont("helvetica", "normal");
+                let nProd = chk.prod || "Bolu";
+                if(nProd.length > 22) nProd = nProd.substring(0, 22) + '..';
+                doc.text(`  > ${nProd}`, 3, currentY);
+                doc.text(`${chk.qty} Lyg`, 55, currentY, {align: 'right'});
+                currentY += 5;
+            });
+        }
 
-        currentY += 4;
-        doc.setLineWidth(0.2);
-        doc.line(3, currentY, 55, currentY);
+        doc.setLineWidth(0.2); doc.setLineDashPattern([1, 1], 0); doc.line(3, currentY, 55, currentY); currentY += 5; doc.setLineDashPattern([], 0);
+        doc.setFontSize(9.5); doc.setFont("helvetica", "bold");
+        doc.text("2. TOTAL PRODUKSI BOLU", 3, currentY); currentY += 5;
 
-        currentY += 5;
-        doc.setFont("helvetica", "bold"); doc.setFontSize(10);
-        doc.text("2. TOTAL PRODUKSI BOLU", 3, currentY);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+        doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
+        let keysBolu = Object.keys(rekapBolu);
+        if(keysBolu.length === 0) {
+            doc.setFont("helvetica", "italic"); doc.text("- Kosong", 5, currentY); currentY += 5;
+        } else {
+            keysBolu.forEach(k => {
+                let nBolu = k; if(nBolu.length > 22) nBolu = nBolu.substring(0,22) + '..';
+                doc.text(nBolu, 3, currentY);
+                doc.text(`${rekapBolu[k]} Lyg`, 55, currentY, {align: 'right'});
+                currentY += 5;
+            });
+        }
 
-        Object.keys(rekapBolu).forEach(k => {
-            currentY += 5.5;
-            let namaBolu = k;
-            if(namaBolu.length > 18) namaBolu = namaBolu.substring(0, 18) + '..';
-            doc.text(namaBolu, 3, currentY);
-            doc.text(`${rekapBolu[k]} Lyg`, 55, currentY, {align: 'right'});
-        });
+        doc.setLineWidth(0.2); doc.setLineDashPattern([1, 1], 0); doc.line(3, currentY, 55, currentY); currentY += 5; doc.setLineDashPattern([], 0);
+        doc.setFontSize(9.5); doc.setFont("helvetica", "bold");
+        doc.text("3. TOTAL GABUNGAN BAHAN", 3, currentY); currentY += 5;
 
-        currentY += 4;
-        doc.line(3, currentY, 55, currentY);
+        doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
+        if(formattedBahan.length === 0) {
+            doc.setFont("helvetica", "italic"); doc.text("- Kosong", 5, currentY); currentY += 5;
+        } else {
+            formattedBahan.forEach(b => {
+                let nBahan = b.nama; if(nBahan.length > 18) nBahan = nBahan.substring(0,18) + '..';
+                doc.text(nBahan, 3, currentY);
+                doc.setFont("helvetica", "bold");
+                doc.text(b.nilai, 55, currentY, {align: 'right'});
+                doc.setFont("helvetica", "normal");
+                currentY += 5;
+            });
+        }
 
-        currentY += 5;
-        doc.setFont("helvetica", "bold"); doc.setFontSize(10);
-        doc.text("3. TOTAL GABUNGAN BAHAN", 3, currentY);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(9);
+        currentY += 2;
+        doc.setLineWidth(0.4); doc.line(3, currentY, 55, currentY); currentY += 5;
 
-        Object.keys(rekapBahan).forEach(k => {
-            currentY += 5.5;
-            let b = rekapBahan[k];
-            let qtyStr = (b.unit === 'kg') ? b.qty.toFixed(3).replace('.', ',') : Math.round(b.qty);
-            
-            let namaBahan = k;
-            if(namaBahan.length > 16) namaBahan = namaBahan.substring(0, 16) + '..';
-            
-            doc.text(namaBahan, 3, currentY);
-            doc.text(`${qtyStr} ${b.unit}`, 55, currentY, {align: 'right'});
-        });
-
-        currentY += 5;
-        doc.setLineWidth(0.4);
-        doc.line(3, currentY, 55, currentY);
-        currentY += 4;
-        doc.setFont("helvetica", "italic"); doc.setFontSize(8.5);
+        doc.setFontSize(8); doc.setFont("helvetica", "italic");
         doc.text("Selesai Rekap Laporan Harian", 29, currentY, {align: 'center'});
 
-        doc.save(`Laporan_Checklist_Harian_${targetDate}.pdf`);
-        hideLoading(); showToast('Laporan Struk Berhasil Diunduh!', 'success');
-    }, 1000);
+        doc.save(`Rekap_Produksi_${targetDate}.pdf`);
+        if (typeof hideLoading === 'function') hideLoading();
+        if (typeof showToast === 'function') showToast("Struk Laporan Harian Diunduh!", "success");
+
+    }, 800);
 }
 
 function showToast(msg, type='success') {
