@@ -1039,33 +1039,19 @@
                         <i class="fas fa-history"></i> <span style="font-size: 18px;">History & Laporan</span>
                     </h2>
                     <div style="display: flex; gap: 10px; align-items: center;">
-                        <button class="btn btn-primary" onclick="toggleFilterChecklist()" style="height: 40px; padding: 0 15px; font-size: 13px;">
-                            <i class="fas fa-filter"></i> <span class="hide-mobile">Laporan Harian</span>
-                        </button>
                         <i class="fas fa-chevron-down" id="icon-toggle-history" style="transition: transform 0.3s; cursor: pointer; font-size: 18px; color: var(--primary);" onclick="toggleHistoryChecklist()"></i>
                     </div>
                 </div>
             </div>
             
-           <div id="area-filter-checklist" style="display: none; margin-top: 20px; border-top: 2px dashed var(--border); padding-top: 20px;">
-                <div class="form-grid" style="background: var(--accent); padding: 20px; border-radius: var(--radius-lg); border: 1px solid var(--border); margin-bottom: 10px;">
-                    <div class="form-group">
-                        <label style="font-size: 11.5px; font-weight: 800; color: var(--primary); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; display: block;">Cabang / Pabrik</label>
-                        <div class="input-group full-width" style="margin: 0; max-width: 100%;">
-                            <span class="input-prefix" style="color: var(--primary); font-size: 14px; left: 15px; z-index: 10;"><i class="fas fa-store"></i></span>
-                            <select id="filter-cabang-checklist-owner" onchange="filterCabangOwnerAktif=this.value; renderPesanan(); renderPenjualan(); renderChecklistHistory();"class="custom-select" style="width: 100%; background: #ffffff; color: var(--primary); border: 2px solid var(--border); padding-left: 45px !important; font-weight: 800; font-size: 14px; height: 44px; display: none;"></select>
-                            <div id="filter-cabang-checklist-pegawai" style="width: 100%; background: #e2e8f0; color: #64748b; border: 2px solid var(--border); padding-left: 45px !important; font-weight: 800; font-size: 14px; height: 44px; border-radius: 8px; display: none; align-items: center;">Pusat</div>
-                        </div>
-                    </div>
-                    <div class="form-group" style="grid-column: 1 / -1;">
-                        <button class="btn btn-gold" style="width: 100%; height: 48px; box-shadow: 3px 3px 0px var(--border);" onclick="cetakLaporanHarianChecklist()">
-                            <i class="fas fa-file-pdf" style="color: #ef4444; font-size: 18px;"></i> Cetak Laporan PDF
-                        </button>
-                    </div>
-                </div>
-            </div>
-            
             <div id="area-history-checklist" style="display: none; margin-top: 15px;">
+                
+                <div style="margin-bottom: 15px; border-bottom: 2px dashed var(--border); padding-bottom: 15px;">
+                    <button class="btn btn-gold" style="width: 100%; height: 48px; box-shadow: 3px 3px 0px var(--border); font-weight: 800; display: flex; justify-content: center; align-items: center; gap: 8px;" onclick="cetakLaporanHarianChecklist()">
+                        <i class="fas fa-file-pdf" style="color: #ef4444; font-size: 18px;"></i> Cetak Laporan PDF
+                    </button>
+                </div>
+
                 <div class="input-group" style="min-width: 200px; margin: 0 0 15px 0;">
                     <span class="input-prefix"><i class="fas fa-search"></i></span>
                     <input type="text" id="search-checklist" placeholder="Cari No. Adonan / Pegawai..." oninput="debouncedRenderChecklist()" class="has-prefix" style="width: 100%;">
