@@ -367,11 +367,22 @@ function toggleFilterChecklist() {
 }
 
 async function cetakLaporanHarianChecklist() {
-    let targetDate = document.getElementById('filter-date-checklist') ? document.getElementById('filter-date-checklist').value : "";
-    if(!targetDate) return showToast("Pilih tanggal laporan terlebih dahulu!", "error");
+    let targetDate = document.getElementById('chk-tanggal') ? document.getElementById('chk-tanggal').value : "";
+    if(!targetDate) return showToast("Pilih tanggal produksi di form atas terlebih dahulu!", "error");
+    let targetCabang = "";
+    let userRole = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
+    if (userRole === 'owner') {
+        targetCabang = document.getElementById('chk-cabang-owner') ? document.getElementById('chk-cabang-owner').value : "";
+    } else {
+        targetCabang = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "";
+    }
+    let harianChecklist = checklistHistory.filter(chk => {
+        let matchTgl = chk.tgl === targetDate;
+        let matchCabang = (userRole === 'owner') ? (chk.cabang === targetCabang) : (chk.cabang === targetCabang);
+        return matchTgl && matchCabang;
+    });
 
-    let harianChecklist = checklistHistory.filter(chk => chk.tgl === targetDate);
-    if(harianChecklist.length === 0) return showToast("Tidak ada data checklist produksi pada tanggal tersebut!", "error");
+    if(harianChecklist.length === 0) return showToast("Tidak ada data produksi untuk cabang & tanggal tersebut!", "error");
 
     let ready = await initPdfModules();
     if (!ready) return;
