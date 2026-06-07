@@ -209,13 +209,15 @@ function toggleMobileMenu() {
     }
 }
 function saveToLocal() {
-    let safePesanan = pesanan.slice(0, 150);     
-    let safePenjualan = penjualan.slice(0, 150); 
-    let safeKas = kas.slice(-200);             
-    let safeLaporan = laporanPenggunaan.slice(-100); 
-    let safeChecklist = checklistHistory.slice(-100);
-    let safeTransaksiKas = (typeof transaksiKas !== 'undefined') ? transaksiKas.slice(-300) : [];
-    let safeBukuKeuangan = (typeof bukuKeuangan !== 'undefined') ? bukuKeuangan.slice(-300) : [];
+    let sortByNewest = (arr) => [...arr].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+    let safePesanan = sortByNewest(pesanan).slice(0, 150);
+    let safePenjualan = sortByNewest(penjualan).slice(0, 150);
+    let safeKas = sortByNewest(kas).slice(0, 200);
+    let safeLaporan = sortByNewest(laporanPenggunaan).slice(0, 100);
+    let safeChecklist = sortByNewest(checklistHistory).slice(0, 100);
+    let safeTransaksiKas = (typeof transaksiKas !== 'undefined') ? sortByNewest(transaksiKas).slice(0, 300) : [];
+    let safeBukuKeuangan = (typeof bukuKeuangan !== 'undefined') ? sortByNewest(bukuKeuangan).slice(0, 300) : [];
 
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ 
         produkBolu, bahanBaku, pesanan: safePesanan, kas: safeKas, ownerBeban, 
@@ -923,18 +925,31 @@ function tambahKas() {
 
 function monitorSyncStatus() {
     if (!isFirebaseReady) return;
-    db.collection('bolu_sakinah').doc('produksi').onSnapshot({ includeMetadataChanges: true }, (doc) => {
-        const indicator = document.getElementById('sync-indicator');
-        if (!indicator) return;
-        
-        if (doc.metadata.hasPendingWrites) {
-            indicator.style.color = "var(--danger)";
-            indicator.title = "Data Menunggu Jaringan...";
-        } else {
-            indicator.style.color = "var(--success)";
-            indicator.title = "Aman Tersinkron ke Cloud";
-        }
-    });
+    const indicator = document.getElementById('sync-indicator');
+    let pendingCount = 0;
+
+    const pantauKoleksi = (ref) => {
+        ref.onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
+            if (!indicator) return;
+            if (snapshot.metadata.hasPendingWrites) {
+                pendingCount++;
+            } else {
+                if (pendingCount > 0) pendingCount--;
+            }
+            if (pendingCount > 0) {
+                indicator.style.color = "var(--danger)";
+                indicator.title = "Data Menunggu Sinkronisasi...";
+            } else {
+                indicator.style.color = "var(--success)";
+                indicator.title = "Semua Data Tersinkron ke Cloud";
+            }
+        });
+    };
+    pantauKoleksi(db.collection('bolu_sakinah').doc('produksi'));
+    pantauKoleksi(db.collection('kas').limit(1));
+    pantauKoleksi(db.collection('penjualan').limit(1));
+    pantauKoleksi(db.collection('pesanan').limit(1));
+    pantauKoleksi(db.collection('buku_keuangan').limit(1));
 }
 let unsubscribePesanan = null;
 let unsubscribeKas = null;
@@ -2289,11 +2304,14 @@ async function syncKeCloudSecaraAtomic() {
                 if (trackerKey.startsWith(koleksi + "_")) {
                     let docId = trackerKey.substring(koleksi.length + 1);
                     if (!currentIds.has(docId)) {
-                        if (writeCount < 450) {
-                            let ref = db.collection(koleksi).doc(docId);
-                            batch.delete(ref);
-                            delete lastCloudSyncHash[trackerKey];
-                            writeCount++;
+                        let hashVal = lastCloudSyncHash[trackerKey];
+                        if (hashVal && hashVal !== "__not_loaded__") {
+                            if (writeCount < 450) {
+                                let ref = db.collection(koleksi).doc(docId);
+                                batch.delete(ref);
+                                delete lastCloudSyncHash[trackerKey];
+                                writeCount++;
+                            }
                         }
                     }
                 }
@@ -2334,7 +2352,10 @@ function initAtomicListeners() {
                 let dataAwan = change.doc.data();
                 let idx = arrayLokal.findIndex(item => item.id === dataAwan.id);
                 if (typeof lastCloudSyncHash !== 'undefined') {
-                    lastCloudSyncHash[koleksi + "_" + dataAwan.id] = JSON.stringify(dataAwan);
+                    let key = koleksi + "_" + dataAwan.id;
+                    if (!lastCloudSyncHash[key]) {
+                        lastCloudSyncHash[key] = "__not_loaded__";
+                    }
                 }
 
                 if (change.type === "added" || change.type === "modified") {
@@ -2365,7 +2386,7 @@ function initAtomicListeners() {
     listenKoleksi('pesanan', pesanan, () => { if(typeof renderPesanan === 'function') renderPesanan(); }, false);
     listenKoleksi('kas', kas, () => { if(typeof renderKas === 'function') renderKas(); }, false);
 }
-setTimeout(initAtomicListeners, 3000);
+//setTimeout(initAtomicListeners, 3000);
 
 function initModalPiutangUI() {
     if (!document.getElementById('modal-piutang-manual')) {
