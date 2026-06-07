@@ -1,7 +1,8 @@
 {
   "versi": "New V2.1",
-  "tanggal": "6 Juni 2026",
+  "tanggal": "8 Juni 2026",
   "fitur": [
-    "Perbaikan History dan laporan Cheklist bahan"
+    "Perbaikan Savedata()",
+    "Penambahan laporan harian keuangan"
 ]
 }
