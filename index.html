@@ -732,7 +732,12 @@
                         <button class="fin-tab-btn" onclick="setFinTab('Mutasi', this)"><i class="fas fa-exchange-alt" style="color: #0284c7;"></i> Mutasi</button>
                     </div>
                 </div>
-
+                <div style="margin-bottom: 15px; border-bottom: 2px dashed var(--border); padding-bottom: 15px; display: flex; gap: 10px;">
+                    <input type="date" id="tgl-cetak-fin-harian" style="flex: 1; border: 1px solid #cbd5e1; border-radius: 12px; padding: 0 15px; font-weight: 800; color: var(--primary); outline: none; background: #f8fafc;">
+                    <button class="btn" style="flex: 2; height: 48px; background: #0f172a; color: #b9ff66; border: none; border-radius: 12px; font-weight: 900; display: flex; justify-content: center; align-items: center; gap: 8px; box-shadow: 0 4px 10px rgba(15, 23, 42, 0.3);" onclick="cetakLaporanKeuanganHarian58mm()">
+                        <i class="fas fa-print"></i> Laporan
+                    </button>
+                </div>
                 <div id="list-buku-keuangan" style="margin-top: 10px;">
                     </div>
             </div>
@@ -800,6 +805,7 @@
                             <label style="font-size: 10px; color: #94a3b8; font-weight: 800; display: block; padding-top: 4px; text-transform: uppercase;">Tanggal</label>
                             <input type="date" id="form-fin-tgl" style="background: transparent; border: none; height: 34px; padding: 0; width: 100%; box-sizing: border-box; font-weight: 800; font-size: 13px; color: var(--primary); outline: none;">
                         </div>
+
                     </div>
                 </div>
                 
