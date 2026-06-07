@@ -979,3 +979,98 @@ async function cetakPDFNeraca() {
         }
     }, 1000);
 }
+
+window.cetakLaporanKeuanganHarian58mm = async function() {
+    let tglFilterInput = document.querySelector('#page-buku-keuangan input[type="date"]'); 
+    let targetDate = tglFilterInput && tglFilterInput.value ? tglFilterInput.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10));
+    let dataHarian = (typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []).filter(bk => {
+        let bkTgl = bk.tanggal || bk.tgl || "";
+        return bkTgl.substring(0, 10) === targetDate;
+    });
+
+    if(dataHarian.length === 0) return typeof showToast === 'function' ? showToast("Tidak ada transaksi keuangan pada tanggal tersebut!", "error") : alert("Kosong");
+
+    let ready = typeof initPdfModules === 'function' ? await initPdfModules() : true;
+    if (!ready) return;
+
+    if (typeof showLoading === 'function') showLoading('Menyiapkan Struk Keuangan 58mm...');
+
+    setTimeout(() => {
+        const { jsPDF } = window.jspdf;
+        let totalMasuk = 0;
+        let totalKeluar = 0;
+        dataHarian.sort((a,b) => (a.timestamp || 0) - (b.timestamp || 0));
+        let barisData = dataHarian.length;
+        let totalPanjang = 60 + (barisData * 11) + 40; 
+        const doc = new jsPDF('p', 'mm', [58, totalPanjang]);
+        let currentY = 10;
+        doc.setFontSize(11); doc.setFont("helvetica", "bold");
+        doc.text("LAPORAN KAS HARIAN", 29, currentY, {align: 'center'}); currentY += 5;
+        doc.setFontSize(10); doc.text("BOLU SAKINAH", 29, currentY, {align: 'center'}); currentY += 7;
+
+        doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
+        doc.text(`Tanggal : ${targetDate}`, 3, currentY); currentY += 4;
+        let tglCetak = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+        let jamCetak = new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'});
+        doc.text(`Dicetak : ${tglCetak} ${jamCetak}`, 3, currentY); currentY += 4;
+
+        let petugasCetak = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : 'Sistem';
+        doc.text(`Petugas : ${petugasCetak}`, 3, currentY); currentY += 4;
+
+        doc.setLineWidth(0.4); doc.line(3, currentY, 55, currentY); currentY += 5;
+        doc.setFontSize(8.5);
+        dataHarian.forEach(bk => {
+            let nom = parseFloat(bk.nominal) || 0;
+            let isMasuk = bk.jenis_transaksi === 'Pemasukan';
+            if(isMasuk) totalMasuk += nom; else totalKeluar += nom;
+
+            let ket = bk.keterangan || bk.kategori || "Transaksi";
+            if(ket.length > 22) ket = ket.substring(0, 22) + '..';
+
+            let jam = "--:--";
+            if(bk.timestamp) {
+                let d = new Date(bk.timestamp);
+                jam = d.getHours().toString().padStart(2,'0') + ":" + d.getMinutes().toString().padStart(2,'0');
+            }
+
+            doc.setFont("helvetica", "bold");
+            doc.text(`${jam} | ${isMasuk ? 'MASUK' : 'KELUAR'} (${bk.akun || 'Kas'})`, 3, currentY); currentY += 4;
+            
+            doc.setFont("helvetica", "normal");
+            doc.text(`  > ${ket}`, 3, currentY);
+            let nomStr = typeof rp === 'function' ? rp(nom) : "Rp " + nom;
+            doc.setFont("helvetica", "bold");
+            doc.text(`${isMasuk ? '+' : '-'} ${nomStr}`, 55, currentY, {align: 'right'});
+            doc.setFont("helvetica", "normal");
+            currentY += 6;
+        });
+
+        doc.setLineWidth(0.2); doc.setLineDashPattern([1, 1], 0); doc.line(3, currentY, 55, currentY); currentY += 5; doc.setLineDashPattern([], 0);
+        doc.setFontSize(9); doc.setFont("helvetica", "bold");
+        let sumMasukStr = typeof rp === 'function' ? rp(totalMasuk) : "Rp " + totalMasuk;
+        let sumKeluarStr = typeof rp === 'function' ? rp(totalKeluar) : "Rp " + totalKeluar;
+        
+        let saldoBersih = totalMasuk - totalKeluar;
+        let saldoBersihStr = typeof rp === 'function' ? rp(saldoBersih) : "Rp " + saldoBersih;
+
+        doc.text("TOTAL MASUK", 3, currentY); doc.text(sumMasukStr, 55, currentY, {align: 'right'}); currentY += 5;
+        doc.text("TOTAL KELUAR", 3, currentY); doc.text(sumKeluarStr, 55, currentY, {align: 'right'}); currentY += 6;
+        
+        doc.setLineWidth(0.4); doc.line(3, currentY, 55, currentY); currentY += 6;
+
+        doc.setFontSize(10);
+        doc.text("SALDO BERSIH", 3, currentY); doc.text(saldoBersihStr, 55, currentY, {align: 'right'}); currentY += 8;
+
+        doc.setFontSize(8); doc.setFont("helvetica", "italic");
+        doc.text("Buku Keuangan Terpadu", 29, currentY, {align: 'center'});
+
+        doc.save(`Keuangan_Harian_${targetDate}.pdf`);
+        if (typeof hideLoading === 'function') hideLoading();
+        if (typeof showToast === 'function') showToast("Struk Keuangan Harian Diunduh!", "success");
+
+    }, 800);
+};
+setTimeout(() => {
+    let elTgl = document.getElementById('tgl-cetak-fin-harian');
+    if(elTgl && !elTgl.value) elTgl.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+                    }, 1000);
