@@ -696,6 +696,11 @@ function loadDataResepBolu() {
 
     let p = produkBolu.find(x => x.id === boluId);
     if(!p) return;
+    let inputLyg = document.getElementById('edit-r-loyang');
+    let inputPcs = document.getElementById('edit-r-pcs');
+    if (inputLyg) inputLyg.value = p.rAdonan || 1;
+    if (inputPcs) inputPcs.value = p.rPcs || 12;
+
     document.getElementById('edit-kon-lyg').value = p.hKonLyg || 0;
     document.getElementById('edit-kon-ksk').value = p.hKonKsk || 0;
     document.getElementById('edit-kon-pak').value = p.hKonPak || 0;
@@ -716,6 +721,7 @@ function loadDataResepBolu() {
     const container = document.getElementById('form-edit-resep-dinamis');
     if(!container) return;
     container.innerHTML = '';
+    
     bahanBaku.forEach(b => {
         let nilaiSekarang = parseFloat(b.resep[p.id]) || 0;
         let satuanResep = b.isKg ? "gram" : "pcs";
@@ -728,6 +734,7 @@ function loadDataResepBolu() {
                 </div>
             </div>`;
     });
+    
     if(areaResep) areaResep.style.display = 'block';
 }
 function simpanPerubahanResep() {
