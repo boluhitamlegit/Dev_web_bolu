@@ -1020,13 +1020,40 @@ function mulaiSinkronisasiRealtime() {
     unsubscribeProduksi = db.collection('bolu_sakinah').doc('produksi').onSnapshot((doc) => {
         if (doc.exists && !doc.metadata.hasPendingWrites) {
             let d = doc.data();
-            if(d.produkBolu) produkBolu = d.produkBolu;
-            if(d.bahanBaku) bahanBaku = d.bahanBaku;
-            if(d.pelanggan) pelanggan = d.pelanggan;
             if(d.daftarSupplier) window.daftarSupplier = d.daftarSupplier;
             let modalPelanggan = document.getElementById('modal-manajemen-pelanggan');
             if (modalPelanggan && modalPelanggan.classList.contains('show') && typeof renderPelangganList === 'function') renderPelangganList();
         }
+    });
+    db.collection('resep_bolu').onSnapshot((snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+            let data = change.doc.data();
+            let idx = produkBolu.findIndex(p => p.id === data.id);
+            if (change.type === "added" || change.type === "modified") {
+                if (idx !== -1) produkBolu[idx] = data;
+                else produkBolu.push(data);
+            } else if (change.type === "removed" && idx !== -1) {
+                produkBolu.splice(idx, 1);
+            }
+        });
+        if (typeof initTabelHPP === 'function') initTabelHPP();
+        if (typeof renderPenjualan === 'function') renderPenjualan();
+        if (typeof renderProduksiList === 'function') renderProduksiList();
+    });
+    db.collection('bahan_baku').onSnapshot((snapshot) => {
+        snapshot.docChanges().forEach((change) => {
+            let data = change.doc.data();
+            let idx = bahanBaku.findIndex(b => b.id === data.id);
+            if (change.type === "added" || change.type === "modified") {
+                if (idx !== -1) bahanBaku[idx] = data;
+                else bahanBaku.push(data);
+            } else if (change.type === "removed" && idx !== -1) {
+                bahanBaku.splice(idx, 1);
+            }
+        });
+        if (typeof initTabelHPP === 'function') initTabelHPP();
+        if (typeof renderStokBahan === 'function') renderStokBahan();
+        if (typeof renderKebutuhanBahan === 'function') renderKebutuhanBahan();
     });
     unsubscribeAuth = db.collection('bolu_sakinah').doc('auth_data').onSnapshot((doc) => {
         if (doc.exists && !doc.metadata.hasPendingWrites) {
