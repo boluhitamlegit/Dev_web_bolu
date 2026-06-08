@@ -54,6 +54,26 @@ function loadData() {
             if(bukuKeuangan.length === 0 && d.bukuKeuangan) { bukuKeuangan = d.bukuKeuangan; needMigration = true; }
         }
 
+        let idSet = new Set();
+        let isHealed = false;
+        produkBolu.forEach((p, idx) => {
+            if (!p.id || idSet.has(p.id)) {
+                let oldId = p.id;
+                p.id = "p_" + Date.now() + "_" + Math.floor(Math.random() * 1000) + "_" + idx;
+                isHealed = true;
+                
+                bahanBaku.forEach(b => {
+                    if (!b.resep) b.resep = {};
+                    if (oldId && typeof b.resep[oldId] !== 'undefined') {
+                        b.resep[p.id] = b.resep[oldId]; 
+                    } else {
+                        b.resep[p.id] = 0;
+                    }
+                });
+            }
+            idSet.add(p.id);
+        });
+
         if(labDoc.exists && labDoc.data().ownerBeban) ownerBeban = labDoc.data().ownerBeban;
         if(authDoc.exists) {
             let d = authDoc.data();
@@ -66,10 +86,10 @@ function loadData() {
         cekSesiLogin(); 
         hideLoading();
         mulaiSinkronisasiRealtime();
-        
-        if(needMigration) {
-            console.log("Menjalankan recovery data...");
-            setTimeout(saveData, 2500); 
+        if(needMigration || isHealed) {
+            console.log("Menjalankan Recovery & Healing Data Master...");
+            saveData();
+            setTimeout(() => { if(typeof syncKeCloudSecaraAtomic === 'function') syncKeCloudSecaraAtomic(); }, 1500); 
         }
         
     }).catch(e => {
@@ -740,12 +760,15 @@ function simpanPerubahanResep() {
     
     bahanBaku.forEach(b => {
         let val = parseFloat(document.getElementById(`edit-bahan-${b.id}`).value) || 0;
+        if (!b.resep) b.resep = {};
         b.resep[boluId] = val;
     });
 
     tutupModal('manajemen-resep-modal');
     if(typeof calcHPP === 'function') calcHPP(); 
     saveData();
+    if (typeof syncKeCloudSecaraAtomic === 'function') syncKeCloudSecaraAtomic(); 
+    
     logActivity("UPDATE", `Mengubah resep & takaran untuk ${produkBolu[pIndex].nama}`);
     showToast("Resep & takaran berhasil diperbarui!", "success");
 
@@ -1025,36 +1048,6 @@ function mulaiSinkronisasiRealtime() {
             if (modalPelanggan && modalPelanggan.classList.contains('show') && typeof renderPelangganList === 'function') renderPelangganList();
         }
     });
-    db.collection('resep_bolu').onSnapshot((snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-            let data = change.doc.data();
-            let idx = produkBolu.findIndex(p => p.id === data.id);
-            if (change.type === "added" || change.type === "modified") {
-                if (idx !== -1) produkBolu[idx] = data;
-                else produkBolu.push(data);
-            } else if (change.type === "removed" && idx !== -1) {
-                produkBolu.splice(idx, 1);
-            }
-        });
-        if (typeof initTabelHPP === 'function') initTabelHPP();
-        if (typeof renderPenjualan === 'function') renderPenjualan();
-        if (typeof renderProduksiList === 'function') renderProduksiList();
-    });
-    db.collection('bahan_baku').onSnapshot((snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-            let data = change.doc.data();
-            let idx = bahanBaku.findIndex(b => b.id === data.id);
-            if (change.type === "added" || change.type === "modified") {
-                if (idx !== -1) bahanBaku[idx] = data;
-                else bahanBaku.push(data);
-            } else if (change.type === "removed" && idx !== -1) {
-                bahanBaku.splice(idx, 1);
-            }
-        });
-        if (typeof initTabelHPP === 'function') initTabelHPP();
-        if (typeof renderStokBahan === 'function') renderStokBahan();
-        if (typeof renderKebutuhanBahan === 'function') renderKebutuhanBahan();
-    });
     unsubscribeAuth = db.collection('bolu_sakinah').doc('auth_data').onSnapshot((doc) => {
         if (doc.exists && !doc.metadata.hasPendingWrites) {
             let d = doc.data();
@@ -1134,7 +1127,7 @@ function simpanBahanBaru() {
     let satEl = document.getElementById('new-b-satuan');
 
     bahanBaku.push({ 
-        id: "b" + Date.now(), 
+        id: "b_" + Date.now() + "_" + Math.floor(Math.random() * 1000), 
         nama: nama, 
         harga: hrgEl ? (parseFloat(hrgEl.value) || 0) : 0, 
         sedia: 0, 
@@ -1149,6 +1142,7 @@ function simpanBahanBaru() {
    
     if(typeof initTabelHPP === 'function') initTabelHPP(); 
     saveData(); 
+    if (typeof syncKeCloudSecaraAtomic === 'function') syncKeCloudSecaraAtomic();
     
     logActivity("CREATE", `Menambah bahan baku baru: ${nama}`); 
     showToast('Bahan berhasil ditambahkan dan disinkronkan'); 
@@ -1556,6 +1550,8 @@ function simpanPerubahanBahan() {
     });
 
     saveData();
+    if (typeof syncKeCloudSecaraAtomic === 'function') syncKeCloudSecaraAtomic();
+    
     if(typeof initTabelHPP === 'function') initTabelHPP(); 
     if(typeof renderPenjualan === 'function') renderPenjualan();
     
@@ -2223,9 +2219,8 @@ window.simpanProdukBaru = function() {
 
     if (!n) return showToast("Nama Bolu wajib diisi!", "error");
 
-    let newProdId = "p_" + Date.now(); // Buat ID unik untuk bolu baru
+    let newProdId = "p_" + Date.now() + "_" + Math.floor(Math.random() * 1000); 
     
-    // 1. Simpan Data Dasar & Matriks Harga
     let newProd = {
         id: newProdId,
         nama: n,
@@ -2259,7 +2254,7 @@ window.simpanProdukBaru = function() {
     });
 
     saveData(); 
-    
+    if (typeof syncKeCloudSecaraAtomic === 'function') syncKeCloudSecaraAtomic(); 
     showToast("Varian Bolu Baru & Resep Tersimpan!", "success");
     tutupModal('produk-modal');
     document.getElementById('new-p-nama').value = '';
@@ -2413,7 +2408,7 @@ function initAtomicListeners() {
     listenKoleksi('pesanan', pesanan, () => { if(typeof renderPesanan === 'function') renderPesanan(); }, false);
     listenKoleksi('kas', kas, () => { if(typeof renderKas === 'function') renderKas(); }, false);
 }
-//setTimeout(initAtomicListeners, 3000);
+setTimeout(initAtomicListeners, 3000);
 
 function initModalPiutangUI() {
     if (!document.getElementById('modal-piutang-manual')) {
