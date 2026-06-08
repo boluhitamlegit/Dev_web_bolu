@@ -1,8 +1,7 @@
 {
-  "versi": "New V2.1",
+  "versi": "maintenance",
   "tanggal": "8 Juni 2026",
   "fitur": [
-    "Perbaikan Savedata()",
-    "Penambahan laporan harian keuangan"
+    "Perbaikan Savedata()"
 ]
 }
