@@ -3,16 +3,38 @@ function initTabelHPP() {
         const gridStokBolu = document.getElementById('grid-stok-bolu');
         const tbodyBeli = document.getElementById('tabel-beli-bahan-body');
         
+        let filterEl = document.getElementById('filter-cabang-stok');
+        let targetCabang = (filterEl && filterEl.value !== 'semua') ? filterEl.value : "";
+        
         let htmlStokBahan = ''; 
         let htmlStokBolu = '';
         let htmlBeli = '';
+        
         if (typeof bahanBaku !== 'undefined') {
             bahanBaku.forEach((b, i) => {
                 let unit = typeof unt === 'function' ? unt(b) : (b.unit || "Gram");
-                let stok = b.stok || 0;
+                let stok = 0;
+                if (targetCabang === "") {
+    
+                    stok = parseFloat(b.stok) || 0;
+                    if (b.stokCabang) {
+                        Object.keys(b.stokCabang).forEach(k => {
+                            if (k !== "Pusat Tasikmalaya") stok += parseFloat(b.stokCabang[k]) || 0;
+                        });
+                    }
+                } else if (targetCabang === "Pusat Tasikmalaya") {
+    
+                    stok = parseFloat(b.stok) || 0;
+                } else {
+       
+                    stok = (b.stokCabang && typeof b.stokCabang[targetCabang] !== 'undefined') ? parseFloat(b.stokCabang[targetCabang]) : 0;
+                }
+
+                
                 let harga = Math.ceil((b.harga || 0) / 50) * 50;
                 let stokTampil = Number.isInteger(stok) ? stok : parseFloat(stok).toFixed(2);
                 let textWarna = stok <= 0 ? '#ef4444' : '#22c55e';
+                
                 htmlStokBahan += `
                     <div style="background: #ffffff; border: 2px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 4px 4px 0px rgba(226, 232, 240, 0.6); display: flex; flex-direction: column; gap: 15px;">
                         <div style="text-align: right; font-weight: 900; color: var(--primary); font-size: 16px;">${escapeHTML(b.nama)}</div>
@@ -22,6 +44,7 @@ function initTabelHPP() {
                             <span style="font-size: 13px; font-weight: 800; color: var(--text-muted); text-transform: lowercase;">${unit}</span>
                         </div>
                     </div>`;
+                    
                 if (tbodyBeli) {
                     htmlBeli += `<tr style="background: #fff; border-bottom: 1px solid #e2e8f0;">
                         <td colspan="2" style="border: none; padding: 0;">
@@ -47,10 +70,24 @@ function initTabelHPP() {
                 }
             });
         }
+        
         if (typeof produkBolu !== 'undefined') {
             produkBolu.forEach(p => {
                 let rPcs = p.rPcs || 12;
-                let stokPcs = p.stokPcs || 0;
+                let stokPcs = 0;
+                if (targetCabang === "") {
+                    stokPcs = parseFloat(p.stokPcs) || 0;
+                    if (p.stokCabang) {
+                        Object.keys(p.stokCabang).forEach(k => {
+                            if (k !== "Pusat Tasikmalaya") stokPcs += parseFloat(p.stokCabang[k]) || 0;
+                        });
+                    }
+                } else if (targetCabang === "Pusat Tasikmalaya") {
+                    stokPcs = parseFloat(p.stokPcs) || 0;
+                } else {
+                    stokPcs = (p.stokCabang && typeof p.stokCabang[targetCabang] !== 'undefined') ? parseFloat(p.stokCabang[targetCabang]) : 0;
+                }
+                
                 let stokLyg = Math.floor(stokPcs / rPcs);
                 let sisaPcs = stokPcs % rPcs;
                 let textWarna = stokPcs <= 0 ? '#ef4444' : 'var(--primary)';
@@ -63,6 +100,7 @@ function initTabelHPP() {
                     layoutNilai += `<div><span style="font-weight: 900; font-size: 24px; color: ${textWarna};">${sisaPcs}</span> <span style="font-size: 12px; font-weight: 800; color: var(--text-muted);">Pcs</span></div>`;
                 }
                 layoutNilai += `</div>`;
+                
                 htmlStokBolu += `
                     <div style="background: #ffffff; border: 2px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 4px 4px 0px rgba(226, 232, 240, 0.6); display: flex; flex-direction: column; gap: 15px;">
                         <div style="text-align: right; font-weight: 900; color: var(--primary); font-size: 16px;">${escapeHTML(p.nama)}</div>
@@ -131,6 +169,14 @@ function initTabelHPP() {
         let petugas = document.getElementById('restock-petugas').value || "Admin";
         let supplierGlobal = document.getElementById('restock-supplier') ? document.getElementById('restock-supplier').value.trim() : "-";
 
+        let role = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
+        let valOwner = document.getElementById('restock-cabang-owner') ? document.getElementById('restock-cabang-owner').value : "";
+        let finalCabang = (role === 'owner') ? valOwner : ((typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "Pusat Tasikmalaya");
+        
+        if (role === 'owner' && finalCabang === 'semua') {
+            return typeof showToast === 'function' ? showToast("Pilih lokasi cabang spesifik sebelum menyimpan!", "error") : alert("Pilih cabang spesifik!");
+        }
+
         let adaPembelian = false; 
         let keranjangBeli = []; 
         let totalKotor = 0;
@@ -143,7 +189,12 @@ function initTabelHPP() {
                 if (qty > 0) {
                     let hargaBaru = parseFloat(hargaEl.value) || 0;
                     b.harga = hargaBaru;
-                    b.stok = (b.stok || 0) + qty; 
+                    if (finalCabang === "Pusat Tasikmalaya") {
+                        b.stok = (b.stok || 0) + qty; 
+                    } else {
+                        if (!b.stokCabang) b.stokCabang = {};
+                        b.stokCabang[finalCabang] = (parseFloat(b.stokCabang[finalCabang]) || 0) + qty;
+                    }
                     adaPembelian = true;
                     let sub = qty * hargaBaru;
                     totalKotor += sub;
@@ -169,7 +220,9 @@ function initTabelHPP() {
             if(itemsMasuk.length === 0) itemsMasuk.push({ prod: "Potongan / Retur Pembelian", qty: 0 });
 
             laporanPenggunaan.push({
-                id: "lap_" + Date.now(), no: "IN-" + Date.now().toString().slice(-6), tgl: tgl, prod: "RESTOCK BAHAN", 
+                id: "lap_" + Date.now(), no: "IN-" + Date.now().toString().slice(-6), tgl: tgl, 
+                cabang: finalCabang, 
+                prod: "RESTOCK BAHAN", 
                 qty: keranjangBeli.length > 0 ? keranjangBeli.length : 1, petugas: petugas, 
                 supplier: supplierGlobal, 
                 items: itemsMasuk
@@ -192,7 +245,7 @@ function initTabelHPP() {
         showLoading('Mencetak Struk Pembelian...');
         setTimeout(() => {
             const { jsPDF } = window.jspdf;
-            let baseHeader = 45; 
+            let baseHeader = 50; 
             let itemHeight = keranjangBeli.length > 0 ? (keranjangBeli.length * 10) : 10;
             let footerHeight = 45; 
             let marginBawah = 25; 
@@ -208,10 +261,14 @@ function initTabelHPP() {
             doc.text(`Tgl : ${tgl}`, 3, 23); 
             doc.text(`Oleh: ${petugas}`, 3, 27);
             
-            let currentY = 31;
+            let cbText = finalCabang || 'Pusat';
+            if(cbText.length > 20) cbText = cbText.substring(0,20)+'.';
+            doc.text(`Toko: ${cbText}`, 3, 31);
+            
+            let currentY = 35;
             if (supplierGlobal && supplierGlobal !== "-") {
                 doc.setFont("helvetica", "bold");
-                doc.text(`Toko: ${supplierGlobal}`, 3, currentY);
+                doc.text(`Supl: ${supplierGlobal}`, 3, currentY);
                 currentY += 4;
             }
             
@@ -259,16 +316,24 @@ function initTabelHPP() {
         let filterDateEl = document.getElementById('restock-tanggal');
         let filterDate = filterDateEl && filterDateEl.value ? filterDateEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
         
-        let dataHarian = laporanPenggunaan.filter(l => l.tgl === filterDate && l.prod === "RESTOCK BAHAN");
+        // Ambil Data Cabang Filter
+        let role = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
+        let valOwner = document.getElementById('restock-cabang-owner') ? document.getElementById('restock-cabang-owner').value : "";
+        let filterCabang = (role === 'owner') ? valOwner : ((typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "");
+
+        let dataHarian = laporanPenggunaan.filter(l => {
+            let passDate = (l.tgl === filterDate && l.prod === "RESTOCK BAHAN");
+            let passCabang = (filterCabang === 'semua' || filterCabang === "") ? true : ((l.cabang || "") === filterCabang);
+            return passDate && passCabang;
+        });
         
         if(dataHarian.length === 0) {
-            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada riwayat pembelian bahan di tanggal ini.</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada riwayat pembelian bahan di tanggal dan cabang ini.</td></tr>`;
             return;
         }
         
         let htmlContent = ''; 
         let rekapMasuk = {};
-
         let reversedLaporan = [...dataHarian].reverse();
         
         reversedLaporan.forEach((l) => {
@@ -279,10 +344,8 @@ function initTabelHPP() {
             let detailItemsHtml = '';
             if (l.items && l.items.length > 0) {
                 detailItemsHtml = `<div style="margin-top: 10px; font-size: 12px; color: var(--text-muted); display: flex; flex-direction: column; width: 100%;">`;
-                
                 l.items.forEach(it => {
                     let displayQty = Number.isInteger(it.qty) ? it.qty : parseFloat(it.qty).toFixed(2);
-                    
                     detailItemsHtml += `
                     <div style="display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dashed #e2e8f0; padding-bottom: 6px; margin-bottom: 6px;">
                         <span style="text-align: left; font-weight: 600;">${it.prod}</span> 
@@ -330,7 +393,7 @@ function initTabelHPP() {
                 <div style="background: #f8fafc; border-radius: 16px; border: 2px solid var(--primary); padding: 25px 20px; box-shadow: 4px 4px 0 var(--primary);">
                     <div style="text-align: center; margin-bottom: 20px;">
                         <h4 style="margin: 0 0 12px 0; color: var(--primary); font-size: 16px; text-transform: uppercase; letter-spacing: 1px; font-weight: 900;">
-                            <i class="fas fa-shopping-basket" style="color: var(--secondary);"></i> Ringkasan Belanja Harian
+                            <i class="fas fa-shopping-basket" style="color: var(--secondary);"></i> Ringkasan Belanja (${filterCabang || 'Semua Cabang'})
                         </h4>
                     </div>
                     <div style="background: #fff; padding: 15px 20px; border-radius: 12px; border: 2px solid #22c55e; box-shadow: 2px 2px 0 #22c55e;">
@@ -356,8 +419,17 @@ function initTabelHPP() {
         let filterDateEl = document.getElementById('restock-tanggal');
         let tgl = filterDateEl && filterDateEl.value ? filterDateEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
         
-        let dataHarian = laporanPenggunaan.filter(l => l.tgl === tgl);
-        if(dataHarian.length === 0) return showToast("Tidak ada pergerakan bahan tercatat di tanggal ini.", "error");
+        let role = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
+        let valOwner = document.getElementById('restock-cabang-owner') ? document.getElementById('restock-cabang-owner').value : "";
+        let filterCabang = (role === 'owner') ? valOwner : ((typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "");
+
+        let dataHarian = laporanPenggunaan.filter(l => {
+            let passDate = (l.tgl === tgl);
+            let passCabang = (filterCabang === 'semua' || filterCabang === "") ? true : ((l.cabang || "") === filterCabang);
+            return passDate && passCabang;
+        });
+
+        if(dataHarian.length === 0) return showToast("Tidak ada pergerakan bahan tercatat di tanggal & cabang ini.", "error");
 
         let rekapMasuk = {}; let rekapKeluar = {};
         let pdfLines = [];
@@ -420,7 +492,7 @@ function initTabelHPP() {
         showLoading('Menyusun PDF Logistik...');
         setTimeout(() => {
             const { jsPDF } = window.jspdf;
-            let totalHeight = 45 + (pdfLines.length * 4.5);
+            let totalHeight = 55 + (pdfLines.length * 4.5);
             if (totalHeight < 90) totalHeight = 90;
 
             const doc = new jsPDF('p', 'mm', [58, totalHeight]);
@@ -433,11 +505,14 @@ function initTabelHPP() {
 
             doc.setFontSize(8.5); 
             doc.text(`Tgl : ${tgl}`, 3, 23); 
+            let cbText = filterCabang || 'Semua Cabang';
+            if(cbText.length > 20) cbText = cbText.substring(0,20)+'.';
+            doc.text(`Toko: ${cbText}`, 3, 27);
             let waktuCetak = new Date().toLocaleTimeString('id-ID', {hour: '2-digit', minute:'2-digit'});
-            doc.text(`Jam : ${waktuCetak}`, 3, 27);
-            doc.line(3, 30, 55, 30);
+            doc.text(`Jam : ${waktuCetak}`, 3, 31);
+            doc.line(3, 34, 55, 34);
             
-            let currentY = 35;
+            let currentY = 39;
             pdfLines.forEach(line => {
                 doc.setFontSize(8.5);
                 if (line.bold) doc.setFont("helvetica", "bold");
@@ -571,6 +646,7 @@ function initTabelHPP() {
         let checkboxes = document.querySelectorAll('#preview-checklist-content input[type="checkbox"]');
         
         let bahanDigunakan = []; 
+        let finalCabang = currentChecklistData.cabang || "Pusat Tasikmalaya"; 
 
         currentChecklistData.items.forEach((item, index) => {
             if(checkboxes[index]) item.checked = checkboxes[index].checked; 
@@ -585,8 +661,13 @@ function initTabelHPP() {
                 } else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) {
                     nilaiButuh = nilaiButuh / 1000;
                 }
-                
-                bObj.stok = (bObj.stok || 0) - nilaiButuh;
+                if (finalCabang === "Pusat Tasikmalaya") {
+                    bObj.stok = (bObj.stok || 0) - nilaiButuh;
+                } else {
+                    if (!bObj.stokCabang) bObj.stokCabang = {};
+                    bObj.stokCabang[finalCabang] = (parseFloat(bObj.stokCabang[finalCabang]) || 0) - nilaiButuh;
+                }
+
                 bahanDigunakan.push({
                     prod: `${bObj.nama} (${unitGudang})`,
                     qty: nilaiButuh
@@ -595,10 +676,12 @@ function initTabelHPP() {
         });
 
         checklistHistory.push(currentChecklistData);
+        
         laporanPenggunaan.push({
             id: "lap_" + Date.now(),
             no: currentChecklistData.no, 
             tgl: currentChecklistData.tgl,
+            cabang: finalCabang, 
             prod: currentChecklistData.prod,
             qty: currentChecklistData.qty,
             petugas: currentChecklistData.petugas,
@@ -611,7 +694,7 @@ function initTabelHPP() {
         cetakChecklistStrukPDF(checklistHistory.length - 1, 'download');
         
         if (typeof selesaiProduksiTambahStok === 'function') {
-            selesaiProduksiTambahStok(currentChecklistData.prod, currentChecklistData.qty);
+            selesaiProduksiTambahStok(currentChecklistData.prod, currentChecklistData.qty, finalCabang);
         }
 
         document.getElementById('chk-produk').value = '';
@@ -622,18 +705,21 @@ function initTabelHPP() {
         
         initTabelHPP(); 
     }
-    function selesaiProduksiTambahStok(namaBolu, targetLoyang) {
+    function selesaiProduksiTambahStok(namaBolu, targetLoyang, cabangDibuat = "Pusat Tasikmalaya") {
         let pObj = produkBolu.find(x => x.nama === namaBolu);
         if (!pObj) return;
         
         let pcsPerLoyang = pObj.rPcs || 12;
         let totalPcsMasuk = parseInt(targetLoyang) * pcsPerLoyang;
-        
-        pObj.stokPcs = (pObj.stokPcs || 0) + totalPcsMasuk;
-        
+        if (cabangDibuat === "Pusat Tasikmalaya") {
+            pObj.stokPcs = (pObj.stokPcs || 0) + totalPcsMasuk;
+        } else {
+            if (!pObj.stokCabang) pObj.stokCabang = {};
+            pObj.stokCabang[cabangDibuat] = (parseFloat(pObj.stokCabang[cabangDibuat]) || 0) + totalPcsMasuk;
+        }
         saveData(); 
         if (typeof renderPenjualan === 'function') renderPenjualan();
-        showToast(`Stok ${namaBolu} bertambah ${targetLoyang} Loyang!`, "success");
+        showToast(`Stok ${namaBolu} bertambah ${targetLoyang} Loyang di ${cabangDibuat}!`, "success");
     }
     function renderChecklistHistory() {
         if (!sesiAktif) { setTimeout(renderChecklistHistory, 500); return; }
@@ -777,34 +863,59 @@ function initTabelHPP() {
     }
     setInterval(() => {
         if (!sesiAktif) return;
+        
         let petEl = document.getElementById('restock-petugas');
         if(petEl && !petEl.value) petEl.value = sesiAktif.username;
-
         let chkPetEl = document.getElementById('chk-petugas');
         if(chkPetEl && !chkPetEl.value) chkPetEl.value = sesiAktif.username;
-        let selectOwner = document.getElementById('chk-cabang-owner');
-        let divPegawai = document.getElementById('chk-cabang-pegawai');
-        
-        if (sesiAktif.role === 'owner') {
-            if (divPegawai) divPegawai.style.display = 'none';
-            if (selectOwner) {
-                selectOwner.style.display = 'block';
-                if (selectOwner.options.length === 0) {
-                    if (typeof daftarCabang !== 'undefined') daftarCabang.forEach(c => selectOwner.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
-                }
-                if (typeof filterCabangOwnerAktif !== 'undefined' && filterCabangOwnerAktif !== "") {
-                    selectOwner.value = filterCabangOwnerAktif;
-                } else {
-                    let defaultVal = typeof daftarCabang !== 'undefined' ? daftarCabang[0] : "Pusat Tasikmalaya";
-                    selectOwner.value = defaultVal;
-                    filterCabangOwnerAktif = defaultVal;
+
+        let userRole = sesiAktif.role || 'guest';
+        let userCabang = sesiAktif.cabang || "Pusat Tasikmalaya";
+        let selectOwnerChk = document.getElementById('chk-cabang-owner');
+        let divPegawaiChk = document.getElementById('chk-cabang-pegawai');
+        if (userRole === 'owner') {
+            if (divPegawaiChk) divPegawaiChk.style.display = 'none';
+            if (selectOwnerChk) {
+                selectOwnerChk.style.display = 'block';
+                if (selectOwnerChk.options.length === 0 && typeof daftarCabang !== 'undefined') {
+                    daftarCabang.forEach(c => selectOwnerChk.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
                 }
             }
         } else {
-            if (selectOwner) selectOwner.style.display = 'none';
-            if (divPegawai) {
-                divPegawai.style.display = 'flex';
-                divPegawai.innerText = escapeHTML(sesiAktif.cabang || "Pusat Tasikmalaya");
+            if (selectOwnerChk) selectOwnerChk.style.display = 'none';
+            if (divPegawaiChk) {
+                divPegawaiChk.style.display = 'flex';
+                divPegawaiChk.innerText = escapeHTML(userCabang);
+            }
+        }
+        let selectOwnerRes = document.getElementById('restock-cabang-owner');
+        let divPegawaiRes = document.getElementById('restock-cabang-pegawai');
+        if (userRole === 'owner') {
+            if (divPegawaiRes) divPegawaiRes.style.display = 'none';
+            if (selectOwnerRes) {
+                selectOwnerRes.style.display = 'block';
+                if (selectOwnerRes.options.length <= 1 && typeof daftarCabang !== 'undefined') {
+                    selectOwnerRes.innerHTML = '<option value="semua">-- Semua Cabang --</option>';
+                    daftarCabang.forEach(c => selectOwnerRes.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+                }
+            }
+        } else {
+            if (selectOwnerRes) selectOwnerRes.style.display = 'none';
+            if (divPegawaiRes) {
+                divPegawaiRes.style.display = 'flex';
+                divPegawaiRes.innerText = escapeHTML(userCabang);
+            }
+        }
+        let selectFilterStok = document.getElementById('filter-cabang-stok');
+        if (userRole === 'owner') {
+            if (selectFilterStok && selectFilterStok.options.length <= 1 && typeof daftarCabang !== 'undefined') {
+                selectFilterStok.innerHTML = '<option value="semua">-- Semua Cabang (Stok Global) --</option>';
+                daftarCabang.forEach(c => selectFilterStok.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+            }
+        } else {
+            if (selectFilterStok) {
+                selectFilterStok.innerHTML = `<option value="${escapeHTML(userCabang)}">${escapeHTML(userCabang)}</option>`;
+                selectFilterStok.disabled = true;
             }
         }
     }, 1000);
