@@ -1303,9 +1303,7 @@
                 </div>
                 <div style="margin-bottom: 12px; width: 100%; display: flex; flex-direction: column; align-items: flex-start;">
                             <label style="font-size: 11.5px; font-weight: 800; color: #64748b; margin-bottom: 5px; text-align: left; width: 100%;">Lokasi Cabang</label>
-                            <select id="filter-cabang-neraca-ui" class="custom-select" style="width: 100%; height: 44px; border-radius: 8px; font-weight: bold; color: var(--primary); background: #f8fafc; border: 1px solid #cbd5e1; text-align: left;" 
-                                onfocus="if(document.getElementById('fin-filter-cabang-owner')) { this.innerHTML = document.getElementById('fin-filter-cabang-owner').innerHTML; this.value = document.getElementById('fin-filter-cabang-owner').value; }"
-                                onchange="if(document.getElementById('fin-filter-cabang-owner')) document.getElementById('fin-filter-cabang-owner').value = this.value; if(typeof renderNeraca === 'function') renderNeraca();">
+                            <select id="filter-cabang-laba-ui" class="custom-select" style="width: 100%; height: 44px; border-radius: 8px; font-weight: bold; color: var(--primary); background: #f8fafc; border: 1px solid #cbd5e1; text-align: left;" onchange="if(typeof renderLaporanLabaRugi === 'function') renderLaporanLabaRugi();">
                                 <option value="semua">-- Semua Cabang --</option>
                             </select>
                         </div>
@@ -1377,11 +1375,9 @@
                 <div style="position: relative; z-index: 2;">
                     <div style="text-align: center; margin-bottom: 20px; border-bottom: 1px dashed #cbd5e1; padding-bottom: 15px;">
                         <h2 style="margin: 0; font-size: 14px; font-weight: 900; color: var(--primary); text-transform: uppercase; letter-spacing: 1px;">Sistem Operasional Bolu Sakinah</h2>
-                        <div style="margin-bottom: 12px;">
-                            <label style="font-size: 11px; font-weight: 800; color: #64748b;">Lokasi Cabang</label>
-                            <select id="filter-cabang-neraca-ui" class="custom-select" style="width: 100%; height: 44px; border-radius: 8px; font-weight: bold; color: var(--primary); background: #f8fafc; border: 1px solid #cbd5e1;" 
-                                onfocus="if(document.getElementById('fin-filter-cabang-owner')) { this.innerHTML = document.getElementById('fin-filter-cabang-owner').innerHTML; this.value = document.getElementById('fin-filter-cabang-owner').value; }"
-                                onchange="if(document.getElementById('fin-filter-cabang-owner')) document.getElementById('fin-filter-cabang-owner').value = this.value; if(typeof renderNeraca === 'function') renderNeraca();">
+                        <div style="margin-bottom: 12px; width: 100%; display: flex; flex-direction: column; align-items: flex-start;">
+                            <label style="font-size: 11.5px; font-weight: 800; color: #64748b; margin-bottom: 5px; text-align: left; width: 100%;">Lokasi Cabang</label>
+                            <select id="filter-cabang-neraca-ui" class="custom-select" style="width: 100%; height: 44px; border-radius: 8px; font-weight: bold; color: var(--primary); background: #f8fafc; border: 1px solid #cbd5e1; text-align: left;" onchange="if(typeof renderNeraca === 'function') renderNeraca();">
                                 <option value="semua">-- Semua Cabang --</option>
                             </select>
                         </div>
