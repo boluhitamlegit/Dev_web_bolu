@@ -1,7 +1,11 @@
 {
-  "versi": "maintenance",
-  "tanggal": "8 Juni 2026",
+  "versi": "Update V 2.2",
+  "tanggal": "11 Juni 2026",
   "fitur": [
-    "Perbaikan Savedata()"
+    "Penambahan filter cabang pada halaman Laba Rugi",
+    "Penambahan filter cabang pada halaman Neraca Aset",
+    "Penambahan filter cabang pada halaman Buku Kas",
+    "Penambahan filter cabang pada halaman Checklist Bahan",
+    "Penambahan filter cabang pada halaman Stok"
 ]
 }
