@@ -1,6 +1,6 @@
 function loadData() {
     if(!isFirebaseReady) { 
-        if (localStorage.getItem(STORAGE_KEY)) { isSafeToSave = true; fallbackLoadLocal(); } 
+        if (localStorage.getItem(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'boluSakinahData_CloudV6')) { isSafeToSave = true; fallbackLoadLocal(); } 
         else { blockAppKritis(); }
         return; 
     }
@@ -8,19 +8,20 @@ function loadData() {
     const BATAS_WAKTU_MS = 60 * 24 * 60 * 60 * 1000;
     const cutoffTimestamp = Date.now() - BATAS_WAKTU_MS;
 
+    // OPTIMASI: Melindungi masing-masing request agar tidak saling menggagalkan (Anti-Crash)
     Promise.all([
-        db.collection('resep_bolu').get(),
-        db.collection('bahan_baku').get(),
-        db.collection('pelanggan').get(),
-        db.collection('checklist_produksi').where('timestamp', '>=', cutoffTimestamp).get(),
-        db.collection('laporan_bahan').where('timestamp', '>=', cutoffTimestamp).get(),
-        db.collection('buku_keuangan').where('timestamp', '>=', cutoffTimestamp).get(),
-        db.collection('bolu_sakinah').doc('produksi').get(), 
-        db.collection('bolu_sakinah').doc('laba').get(),
-        db.collection('bolu_sakinah').doc('auth_data').get(),
-        db.collection('pesanan').where('timestamp', '>=', cutoffTimestamp).get(),
-        db.collection('kas').get(), 
-        db.collection('penjualan').where('timestamp', '>=', cutoffTimestamp).get() 
+        db.collection('resep_bolu').get().catch(e => { console.warn("Gagal load resep", e); return { empty: true, forEach: ()=>{} }; }),
+        db.collection('bahan_baku').get().catch(e => { console.warn("Gagal load bahan", e); return { empty: true, forEach: ()=>{} }; }),
+        db.collection('pelanggan').get().catch(e => { console.warn("Gagal load pelanggan", e); return { empty: true, forEach: ()=>{} }; }),
+        db.collection('checklist_produksi').where('timestamp', '>=', cutoffTimestamp).get().catch(e => { return { empty: true, forEach: ()=>{} }; }),
+        db.collection('laporan_bahan').where('timestamp', '>=', cutoffTimestamp).get().catch(e => { return { empty: true, forEach: ()=>{} }; }),
+        db.collection('buku_keuangan').where('timestamp', '>=', cutoffTimestamp).get().catch(e => { return { empty: true, forEach: ()=>{} }; }),
+        db.collection('bolu_sakinah').doc('produksi').get().catch(e => { return { exists: false }; }), 
+        db.collection('bolu_sakinah').doc('laba').get().catch(e => { return { exists: false }; }),
+        db.collection('bolu_sakinah').doc('auth_data').get().catch(e => { return { exists: false }; }),
+        db.collection('pesanan').where('timestamp', '>=', cutoffTimestamp).get().catch(e => { return { empty: true, forEach: ()=>{} }; }),
+        db.collection('kas').get().catch(e => { return { empty: true, forEach: ()=>{} }; }), 
+        db.collection('penjualan').where('timestamp', '>=', cutoffTimestamp).get().catch(e => { return { empty: true, forEach: ()=>{} }; }) 
     ]).then(([
         resepSnap, bahanSnap, pelangganSnap, checklistSnap, laporanSnap, keuanganSnap,
         prodDoc, labDoc, authDoc, 
@@ -38,6 +39,7 @@ function loadData() {
         pesanan = []; pesananSnap.forEach(doc => pesanan.push(doc.data()));
         kas = []; kasSnap.forEach(doc => kas.push(doc.data()));
         penjualan = []; penjualanSnap.forEach(doc => penjualan.push(doc.data()));
+        
         let needMigration = false;
         if(prodDoc.exists) { 
             let d = prodDoc.data(); 
@@ -85,7 +87,7 @@ function loadData() {
         applyLoadedData();
         cekSesiLogin(); 
         hideLoading();
-        mulaiSinkronisasiRealtime();
+        initAtomicListeners();
         if(needMigration || isHealed) {
             console.log("Menjalankan Recovery & Healing Data Master...");
             saveData();
@@ -94,7 +96,7 @@ function loadData() {
         
     }).catch(e => {
         console.error("Gagal sinkronisasi data dari Cloud:", e); 
-        if (localStorage.getItem(STORAGE_KEY)) {
+        if (localStorage.getItem(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'boluSakinahData_CloudV6')) {
             isSafeToSave = true; fallbackLoadLocal(); hideLoading(); 
             showToast("Gagal koneksi ke server. Mode Offline Aktif.", "error");
         } else {
@@ -164,12 +166,15 @@ function renderPelangganList() {
     const tbody = document.getElementById('list-pelanggan-db-body');
     const datalist = document.getElementById('customer-list-datalist');
     if(!tbody || !datalist) return;
-
-    let tbodyHtml = '';
     let datalistHtml = '';
-    [...pelanggan].sort((a,b) => (a.nama || "").localeCompare(b.nama || "")).forEach((c) => {
+    
+    let urutanPelanggan = [...pelanggan].sort((a,b) => (a.nama || "").localeCompare(b.nama || ""));
+    
+    tbody.innerHTML = urutanPelanggan.map((c) => {
         let catColor = c.kategori === 'Agen' ? '#ef4444' : (c.kategori === 'Sub-Agen' ? '#8b5cf6' : (c.kategori === 'Toko' ? '#f59e0b' : '#3b82f6'));
-        tbodyHtml += `
+        datalistHtml += `<option value="${escapeHTML(c.nama)}">${escapeHTML(c.alamat)}</option>`;
+        
+        return `
             <tr>
                 <td style="padding:10px; font-weight:800;">${escapeHTML(c.nama)}</td>
                 <td style="padding:10px;"><span style="background: ${catColor}15; color: ${catColor}; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; border: 1px solid ${catColor}40;">${escapeHTML(c.kategori || 'Konsumen')}</span></td>
@@ -180,10 +185,8 @@ function renderPelangganList() {
                     </button>
                 </td>
             </tr>`;
-        datalistHtml += `<option value="${escapeHTML(c.nama)}">${escapeHTML(c.alamat)}</option>`;
-    });
+    }).join('');
     
-    tbody.innerHTML = tbodyHtml;
     datalist.innerHTML = datalistHtml;
 }
 
@@ -785,54 +788,57 @@ function simpanPerubahanResep() {
 }
 let filterPelangganTimer;
 function filterPelanggan(inputEl, realIdx, tipe) {
-    let val = (inputEl.value || "").toLowerCase();
-    let listEl = document.getElementById(`list-pelanggan-${tipe}-${realIdx}`);
-    if (!listEl) return;
+    clearTimeout(filterPelangganTimer);
     
-    listEl.innerHTML = '';
+    filterPelangganTimer = setTimeout(() => {
+        let val = (inputEl.value || "").toLowerCase();
+        let listEl = document.getElementById(`list-pelanggan-${tipe}-${realIdx}`);
+        if (!listEl) return;
+        
+        listEl.innerHTML = '';
 
-    let cabangTransaksi = "Pusat Tasikmalaya";
-    if (tipe === 'penjualan' && penjualan[realIdx]) cabangTransaksi = penjualan[realIdx].cabang || "Pusat Tasikmalaya";
-    else if (tipe === 'pesanan' && pesanan[realIdx]) cabangTransaksi = pesanan[realIdx].cabang || "Pusat Tasikmalaya";
+        let cabangTransaksi = "Pusat Tasikmalaya";
+        if (tipe === 'penjualan' && penjualan[realIdx]) cabangTransaksi = penjualan[realIdx].cabang || "Pusat Tasikmalaya";
+        else if (tipe === 'pesanan' && pesanan[realIdx]) cabangTransaksi = pesanan[realIdx].cabang || "Pusat Tasikmalaya";
 
-    let matches = pelanggan.filter(c => {
-        let cbg = c.cabang || "Pusat Tasikmalaya"; 
-        let namaMatch = val === '' ? true : (c.nama || "").toLowerCase().includes(val);
-        return namaMatch && (cbg === cabangTransaksi);
-    });
-
-    matches.sort((a, b) => (a.nama || "").localeCompare(b.nama || ""));
-    
-    if (matches.length > 0) {
-        matches.forEach(c => {
-            let li = document.createElement('li');
-            li.innerHTML = `
-                <strong><i class="fas fa-user-circle" style="color:var(--secondary); margin-right:5px;"></i> ${escapeHTML(c.nama)} 
-                <span style="font-size:11px; color:var(--text-muted); font-weight:600; margin-left:4px;">[${c.kategori || 'Konsumen'}]</span></strong>
-            `;
-            li.onmousedown = function(e) { 
-                e.preventDefault(); 
-                inputEl.value = c.nama; 
-                listEl.style.display = 'none'; 
-                
-                if (tipe === 'penjualan') {
-                    penjualan[realIdx].n = c.nama;
-                    saveData();
-                    debouncedRenderPenjualan();
-                } else if (tipe === 'pesanan') {
-                    pesanan[realIdx].n = c.nama;
-                    saveData();
-                    debouncedRenderPesanan(); 
-                }
-            };
-            listEl.appendChild(li);
+        let matches = pelanggan.filter(c => {
+            let cbg = c.cabang || "Pusat Tasikmalaya"; 
+            let namaMatch = val === '' ? true : (c.nama || "").toLowerCase().includes(val);
+            return namaMatch && (cbg === cabangTransaksi);
         });
-        listEl.style.display = 'block';
-    } else {
-        listEl.style.display = 'none';
-    }
-}
 
+        matches.sort((a, b) => (a.nama || "").localeCompare(b.nama || ""));
+        
+        if (matches.length > 0) {
+            matches.forEach(c => {
+                let li = document.createElement('li');
+                li.innerHTML = `
+                    <strong><i class="fas fa-user-circle" style="color:var(--secondary); margin-right:5px;"></i> ${escapeHTML(c.nama)} 
+                    <span style="font-size:11px; color:var(--text-muted); font-weight:600; margin-left:4px;">[${c.kategori || 'Konsumen'}]</span></strong>
+                `;
+                li.onmousedown = function(e) { 
+                    e.preventDefault(); 
+                    inputEl.value = c.nama; 
+                    listEl.style.display = 'none'; 
+                    
+                    if (tipe === 'penjualan') {
+                        penjualan[realIdx].n = c.nama;
+                        saveData();
+                        debouncedRenderPenjualan();
+                    } else if (tipe === 'pesanan') {
+                        pesanan[realIdx].n = c.nama;
+                        saveData();
+                        debouncedRenderPesanan(); 
+                    }
+                };
+                listEl.appendChild(li);
+            });
+            listEl.style.display = 'block';
+        } else {
+            listEl.style.display = 'none';
+        }
+    }, 300); 
+}
 function pilihPelanggan(realIdx, nama, alamat, kategori, type) {
     if (type === 'pesanan') {
         pesanan[realIdx].n = nama;
@@ -992,93 +998,7 @@ function monitorSyncStatus() {
     pantauKoleksi(db.collection('pesanan').limit(1));
     pantauKoleksi(db.collection('buku_keuangan').limit(1));
 }
-let unsubscribePesanan = null;
-let unsubscribeKas = null;
-let unsubscribePenjualan = null;
-let unsubscribeBukuKeuangan = null;
-let unsubscribeProduksi = null; 
-let unsubscribeAuth = null;     
-function mulaiSinkronisasiRealtime() {
-    if (!isFirebaseReady) return;
-    const BATAS_WAKTU_MS = 60 * 24 * 60 * 60 * 1000;
-    const cutoffTimestamp = Date.now() - BATAS_WAKTU_MS;
-    if(unsubscribePesanan) unsubscribePesanan();
-    if(unsubscribeKas) unsubscribeKas();
-    if(unsubscribePenjualan) unsubscribePenjualan();
-    if(unsubscribeBukuKeuangan) unsubscribeBukuKeuangan();
-    if(unsubscribeProduksi) unsubscribeProduksi();
-    if(unsubscribeAuth) unsubscribeAuth();
-    unsubscribePesanan = db.collection('pesanan')
-        .where('timestamp', '>=', cutoffTimestamp)
-        .onSnapshot((snapshot) => {
-            snapshot.docChanges().forEach((change) => {
-                let data = change.doc.data();
-                if (change.type === "added" || change.type === "modified") {
-                    let index = pesanan.findIndex(p => p.id === data.id);
-                    if (index !== -1) pesanan[index] = data; else pesanan.push(data);
-                }
-                if (change.type === "removed") pesanan = pesanan.filter(p => p.id !== data.id);
-            });
-            if(typeof renderPesanan === 'function') renderPesanan();
-        });
-    unsubscribePenjualan = db.collection('penjualan')
-        .where('timestamp', '>=', cutoffTimestamp)
-        .onSnapshot((snapshot) => {
-            snapshot.docChanges().forEach((change) => {
-                let data = change.doc.data();
-                if (change.type === "added" || change.type === "modified") {
-                    let index = penjualan.findIndex(j => j.id === data.id);
-                    if (index !== -1) penjualan[index] = data; else penjualan.push(data);
-                }
-                if (change.type === "removed") penjualan = penjualan.filter(j => j.id !== data.id);
-            });
-            if(typeof renderPenjualan === 'function') renderPenjualan();
-        });
-    unsubscribeKas = db.collection('kas').onSnapshot((snapshot) => {
-        snapshot.docChanges().forEach((change) => {
-            let data = change.doc.data();
-            if (change.type === "added" || change.type === "modified") {
-                let index = kas.findIndex(k => k.id === data.id);
-                if (index !== -1) kas[index] = data; else kas.push(data);
-            }
-            if (change.type === "removed") kas = kas.filter(k => k.id !== data.id);
-        });
-        if(typeof renderKas === 'function') renderKas();
-    });
-    unsubscribeBukuKeuangan = db.collection('buku_keuangan')
-        .where('timestamp', '>=', cutoffTimestamp)
-        .onSnapshot((snapshot) => {
-            snapshot.docChanges().forEach((change) => {
-                let data = change.doc.data();
-                if (change.type === "added" || change.type === "modified") {
-                    let index = bukuKeuangan.findIndex(bk => bk.id === data.id);
-                    if (index !== -1) bukuKeuangan[index] = data; else bukuKeuangan.push(data);
-                }
-                if (change.type === "removed") bukuKeuangan = bukuKeuangan.filter(bk => bk.id !== data.id);
-            });
-            if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
-        });
-    unsubscribeProduksi = db.collection('bolu_sakinah').doc('produksi').onSnapshot((doc) => {
-        if (doc.exists && !doc.metadata.hasPendingWrites) {
-            let d = doc.data();
-            if(d.daftarSupplier) window.daftarSupplier = d.daftarSupplier;
-            let modalPelanggan = document.getElementById('modal-manajemen-pelanggan');
-            if (modalPelanggan && modalPelanggan.classList.contains('show') && typeof renderPelangganList === 'function') renderPelangganList();
-        }
-    });
-    unsubscribeAuth = db.collection('bolu_sakinah').doc('auth_data').onSnapshot((doc) => {
-        if (doc.exists && !doc.metadata.hasPendingWrites) {
-            let d = doc.data();
-            if(d.daftarUser) daftarUser = d.daftarUser;
-            if(d.daftarCabang) daftarCabang = d.daftarCabang;
-            if(d.daftarToken) daftarToken = d.daftarToken;
-            let modalAdmin = document.getElementById('admin-auth-modal');
-            if (modalAdmin && modalAdmin.classList.contains('show') && typeof bukaModalAdminAuth === 'function') {
-                bukaModalAdminAuth(); 
-            }
-        }
-    });
-}
+
 
 function bukaModalProduk() { 
     const container = document.getElementById('form-resep-dinamis'); 
@@ -1748,17 +1668,22 @@ function bukaModalManajemenSupplier() {
 function renderSupplierList() {
     const tbody = document.getElementById('list-supplier-db-body');
     if(!tbody) return;
-    let html = '';
-    [...window.daftarSupplier].sort((a,b) => (a.nama || "").localeCompare(b.nama || "")).forEach(s => {
-        html += `<tr>
+    let urutanSupplier = [...window.daftarSupplier].sort((a,b) => (a.nama || "").localeCompare(b.nama || ""));
+    
+    if (urutanSupplier.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" class="text-center">Belum ada data toko/supplier</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = urutanSupplier.map(s => `
+        <tr>
             <td style="padding:12px; font-weight:900; color: var(--primary);">${escapeHTML(s.nama)}</td>
             <td style="padding:12px; color: var(--text-muted);">${escapeHTML(s.alamat || '-')}</td>
             <td style="padding:12px; text-align:center;">
                 <button class="btn-danger" style="padding:8px 12px; border-radius: 8px;" onclick="hapusSupplierDariDB('${s.id}')"><i class="fas fa-trash"></i></button>
             </td>
-        </tr>`;
-    });
-    tbody.innerHTML = html === '' ? '<tr><td colspan="3" class="text-center">Belum ada data toko/supplier</td></tr>' : html;
+        </tr>
+    `).join('');
 }
 
 function tambahSupplierKeDB() {
@@ -2329,18 +2254,21 @@ window.simpanProdukBaru = function() {
 
 let lastCloudSyncHash = {};
 let syncTimer = null;
+let _localSaveTimer = null; 
 
 window.saveData = function() {
     if (!isSafeToSave) {
         console.warn("DANGER: Blokir penyimpanan aktif karena data lokal rusak.");
         return; 
     }
-    setTimeout(() => { saveToLocal(); }, 0);
+    clearTimeout(_localSaveTimer);
+    _localSaveTimer = setTimeout(() => { saveToLocal(); }, 300);
 
     if (!navigator.onLine) {
         let indicator = document.getElementById('sync-indicator');
         if(indicator) { indicator.style.color = "var(--danger)"; indicator.title = "Offline (Tersimpan Lokal)"; }
     }
+    
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(() => {
         if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady) {
@@ -2348,6 +2276,7 @@ window.saveData = function() {
         }
     }, 2000);
 };
+
 
 async function syncKeCloudSecaraAtomic() {
     try {
@@ -2363,6 +2292,15 @@ async function syncKeCloudSecaraAtomic() {
         batch.set(authDocRef, { daftarUser: daftarUser, daftarCabang: daftarCabang, daftarToken: daftarToken }, { merge: true });
 
         writeCount += 3;
+        const hashData = (obj) => {
+            if (obj === null || typeof obj !== 'object') return obj;
+            if (Array.isArray(obj)) return obj.map(hashData);
+            let keys = Object.keys(obj).sort();
+            let result = {};
+            keys.forEach(k => { result[k] = hashData(obj[k]); });
+            return result;
+        };
+
         const prosesBatch = (koleksi, dataArray) => {
             if(!dataArray || !Array.isArray(dataArray)) return;
             
@@ -2375,10 +2313,8 @@ async function syncKeCloudSecaraAtomic() {
                 if (!item.timestamp) item.timestamp = Date.now();
 
                 currentIds.add(item.id); 
-
-                let strData = JSON.stringify(item);
+                let strData = JSON.stringify(hashData(item));
                 let trackerKey = koleksi + "_" + item.id;
-                
                 if (lastCloudSyncHash[trackerKey] !== strData) {
                     if (writeCount < 450) { 
                         let ref = db.collection(koleksi).doc(item.id);
@@ -2388,6 +2324,7 @@ async function syncKeCloudSecaraAtomic() {
                     }
                 }
             });
+
             Object.keys(lastCloudSyncHash).forEach(trackerKey => {
                 if (trackerKey.startsWith(koleksi + "_")) {
                     let docId = trackerKey.substring(koleksi.length + 1);
@@ -2405,6 +2342,7 @@ async function syncKeCloudSecaraAtomic() {
                 }
             });
         };
+
         prosesBatch('resep_bolu', produkBolu);
         prosesBatch('checklist_produksi', checklistHistory);
         prosesBatch('bahan_baku', bahanBaku);
@@ -2424,8 +2362,22 @@ async function syncKeCloudSecaraAtomic() {
         console.error("Gagal Sinkronisasi Atomic:", error);
     }
 }
+
+// ========================================================
+// OPTIMASI: initAtomicListeners (Mesin Pengingat Data Cloud)
+// ========================================================
 function initAtomicListeners() {
     if (typeof isFirebaseReady === 'undefined' || !isFirebaseReady || typeof db === 'undefined') return;
+
+    // Helper untuk menyamakan urutan objek (Harus kembar dengan yang ada di fungsi Sync)
+    const hashData = (obj) => {
+        if (obj === null || typeof obj !== 'object') return obj;
+        if (Array.isArray(obj)) return obj.map(hashData);
+        let keys = Object.keys(obj).sort();
+        let result = {};
+        keys.forEach(k => { result[k] = hashData(obj[k]); });
+        return result;
+    };
 
     const listenKoleksi = (koleksi, arrayLokal, triggerRender, isMasterData = false) => {
         let query = db.collection(koleksi);
@@ -2439,10 +2391,15 @@ function initAtomicListeners() {
             snapshot.docChanges().forEach((change) => {
                 let dataAwan = change.doc.data();
                 let idx = arrayLokal.findIndex(item => item.id === dataAwan.id);
+                
                 if (typeof lastCloudSyncHash !== 'undefined') {
                     let key = koleksi + "_" + dataAwan.id;
-                    if (!lastCloudSyncHash[key]) {
-                        lastCloudSyncHash[key] = "__not_loaded__";
+                    
+                    // PERBAIKAN: Sistem kini "menghafal" wujud asli data langsung dari Cloud
+                    if (change.type === "removed") {
+                        delete lastCloudSyncHash[key];
+                    } else {
+                        lastCloudSyncHash[key] = JSON.stringify(hashData(dataAwan));
                     }
                 }
 
@@ -2473,8 +2430,30 @@ function initAtomicListeners() {
     listenKoleksi('penjualan', penjualan, () => { if(typeof renderPenjualan === 'function') renderPenjualan(); }, false);
     listenKoleksi('pesanan', pesanan, () => { if(typeof renderPesanan === 'function') renderPesanan(); }, false);
     listenKoleksi('kas', kas, () => { if(typeof renderKas === 'function') renderKas(); }, false);
+
+    db.collection('bolu_sakinah').doc('produksi').onSnapshot((doc) => {
+        if (doc.exists && !doc.metadata.hasPendingWrites) {
+            let d = doc.data();
+            if(d.daftarSupplier) window.daftarSupplier = d.daftarSupplier;
+            let modalPelanggan = document.getElementById('modal-manajemen-pelanggan');
+            if (modalPelanggan && modalPelanggan.classList.contains('show') && typeof renderPelangganList === 'function') renderPelangganList();
+        }
+    });
+
+    db.collection('bolu_sakinah').doc('auth_data').onSnapshot((doc) => {
+        if (doc.exists && !doc.metadata.hasPendingWrites) {
+            let d = doc.data();
+            if(d.daftarUser) daftarUser = d.daftarUser;
+            if(d.daftarCabang) daftarCabang = d.daftarCabang;
+            if(d.daftarToken) daftarToken = d.daftarToken;
+            let modalAdmin = document.getElementById('admin-auth-modal');
+            if (modalAdmin && modalAdmin.classList.contains('show') && typeof bukaModalAdminAuth === 'function') {
+                bukaModalAdminAuth(); 
+            }
+        }
+    });
 }
-setTimeout(initAtomicListeners, 3000);
+
 
 function initModalPiutangUI() {
     if (!document.getElementById('modal-piutang-manual')) {
