@@ -78,7 +78,7 @@ function hapusPesanan(index) {
         
         try {
             if(typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
-                db.collection('pesanan').doc(idPesananYangDihapus).delete();
+                db.collection('pesanan').doc(idPesananYangDihapus).delete().catch(e => console.warn("Gagal hapus dari Cloud:", e));
                 if (typeof lastPesananHash !== 'undefined') delete lastPesananHash[idPesananYangDihapus];
             }
         } catch (e) {
@@ -165,27 +165,18 @@ function renderPesanan() {
     if (filteredPesanan.length === 0) { 
         tbodyHtml = `<tr><td colspan="4" class="empty-state" style="border-radius: 12px;"><i class="fas fa-folder-open"></i><br>Belum ada pesanan di cabang ini pada tanggal/pencarian tersebut.</td></tr>`; 
     } else {
-        filteredPesanan.forEach(p => {
+        tbodyHtml = filteredPesanan.map(p => {
             let realIdx = pesanan.findIndex(orig => orig.id === p.id);
-            let tr = `<tr>
-                <td data-label="Info Pemesan">
-                    <div class="autocomplete-wrapper">
-                       <input type="text" id="input-nama-pesanan-${realIdx}" class="wide" value="${escapeHTML(p.n)}" placeholder="Ketik/Pilih Nama..." oninput="filterPelanggan(this, ${realIdx}, 'pesanan')" onfocus="filterPelanggan(this, ${realIdx}, 'pesanan')" onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-pesanan-${realIdx}'); if(el) el.style.display='none'; }, 200)" style="margin-bottom: 0; font-weight: 800; color: var(--primary); background: #ffffff; border: 2px solid var(--border); border-radius: 8px;">
-                       <ul id="list-pelanggan-pesanan-${realIdx}" class="autocomplete-list"></ul>
-                    </div>
-                    <input type="text" class="wide" value="${escapeHTML(p.al || '')}" placeholder="Ketik Alamat Lengkap..." onchange="pesanan[${realIdx}].al=this.value; saveData();" style="font-size: 13.5px; background: ${p.al ? '#f0f9ff' : '#ffffff'}; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </td>
-                <td data-label="Untuk Tanggal"><input type="date" value="${p.tgl || ''}" onchange="pesanan[${realIdx}].tgl=this.value; saveData(); renderPesanan();"></td>`;
-            
             let itemsHtml = `<div style="background: var(--surface); padding: 10px; border-radius: var(--radius-sm); border: 1px dashed var(--border);">`;
             
             if(p.items && Array.isArray(p.items)) {
-                p.items.forEach((item, itemIdx) => {
+            
+                itemsHtml += p.items.map((item, itemIdx) => {
                     let productOptions = `<option value="">-- Pilih Varian --</option>`;
                     if(typeof produkBolu !== 'undefined') {
                         produkBolu.forEach(prod => { productOptions += `<option value="${escapeHTML(prod.nama)}" ${item.name === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)}</option>`; });
                     }
-                    itemsHtml += `
+                    return `
                         <div class="pesanan-item-row">
                             <select class="wide" onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'name', this)" style="flex: 1; min-height: 48px; font-weight: 700; border: 1px solid var(--border); border-radius: var(--radius-sm); background-color: white;">${productOptions}</select>
                             <div class="input-group" style="display: flex !important; flex-direction: row !important; gap: 8px !important; width: 100% !important; max-width: 200px !important; margin: 0 !important;">
@@ -199,16 +190,27 @@ function renderPesanan() {
                             </div>
                             <button class="btn-danger" style="padding: 10px; border-radius: 6px;" onclick="hapusPesananItem(${realIdx}, ${itemIdx})" title="Hapus Varian"><i class="fas fa-times"></i></button>
                         </div>`;
-                });
+                }).join(''); 
             }
             
             itemsHtml += `<button class="btn" style="padding: 8px 12px; font-size: 12px; background: var(--accent); margin-top: 10px; width: 100%; border-style: dashed;" onclick="tambahPesananItem(${realIdx})"><i class="fas fa-plus"></i> Tambah Varian Bolu</button></div>`;
-            tr += `<td data-label="Rincian Varian">${itemsHtml}</td><td data-label="Aksi" class="text-center"><button class="btn-danger" style="border:none; border-radius:8px; padding: 15px;" onclick="hapusPesanan(${realIdx})" title="Hapus Pesanan Ini"><i class="fas fa-trash"></i></button></td></tr>`;
-            tbodyHtml += tr;
-        });
+            
+            return `<tr>
+                <td data-label="Info Pemesan">
+                    <div class="autocomplete-wrapper">
+                       <input type="text" id="input-nama-pesanan-${realIdx}" class="wide" value="${escapeHTML(p.n)}" placeholder="Ketik/Pilih Nama..." oninput="filterPelanggan(this, ${realIdx}, 'pesanan')" onfocus="filterPelanggan(this, ${realIdx}, 'pesanan')" onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-pesanan-${realIdx}'); if(el) el.style.display='none'; }, 200)" style="margin-bottom: 0; font-weight: 800; color: var(--primary); background: #ffffff; border: 2px solid var(--border); border-radius: 8px;">
+                       <ul id="list-pelanggan-pesanan-${realIdx}" class="autocomplete-list"></ul>
+                    </div>
+                    <input type="text" class="wide" value="${escapeHTML(p.al || '')}" placeholder="Ketik Alamat Lengkap..." onchange="pesanan[${realIdx}].al=this.value; saveData();" style="font-size: 13.5px; background: ${p.al ? '#f0f9ff' : '#ffffff'}; border: 1px solid #cbd5e1; border-radius: 8px;">
+                </td>
+                <td data-label="Untuk Tanggal"><input type="date" value="${p.tgl || ''}" onchange="pesanan[${realIdx}].tgl=this.value; saveData(); renderPesanan();"></td>
+                <td data-label="Rincian Varian">${itemsHtml}</td>
+                <td data-label="Aksi" class="text-center"><button class="btn-danger" style="border:none; border-radius:8px; padding: 15px;" onclick="hapusPesanan(${realIdx})" title="Hapus Pesanan Ini"><i class="fas fa-trash"></i></button></td>
+            </tr>`;
+        }).join(''); 
     }
     
-    if(tbody) tbody.innerHTML = tbodyHtml; 
+    if(tbody) tbody.innerHTML = tbodyHtml;
     
     let summaryPak = [], summaryLoyang = [], summaryKresek = [];
     if (typeof produkBolu !== 'undefined') {
