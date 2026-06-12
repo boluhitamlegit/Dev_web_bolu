@@ -26,9 +26,10 @@ function renderKas() {
     });
     
     filteredKas.sort((a, b) => (a.t || "").localeCompare(b.t || ""));
-
+    let barisTabel = []; 
+    
     if (filteredKas.length === 0) { 
-        tbodyHtml = `<tr><td colspan="10" class="empty-state"><i class="fas fa-folder-open"></i><br>Tidak ada catatan kas ditemukan untuk filter ini.</td></tr>`; 
+        barisTabel.push(`<tr><td colspan="10" class="empty-state"><i class="fas fa-folder-open"></i><br>Tidak ada catatan kas ditemukan untuk filter ini.</td></tr>`); 
     } else {
         let lastDate = "";
         filteredKas.forEach((k, displayIndex) => {
@@ -49,11 +50,11 @@ function renderKas() {
             if (k.t !== lastDate && !fSearch) {
                 let dateObj = new Date(k.t); 
                 let dateStr = isNaN(dateObj) ? k.t : dateObj.toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'});
-                tbodyHtml += `<tr class="date-group-header"><td colspan="10" style="font-weight: 800; color: var(--primary); padding: 16px; background: var(--accent); border-bottom: 2px solid var(--border);"><i class="fas fa-calendar-day" style="color:var(--primary); margin-right:8px;"></i> ${dateStr}</td></tr>`; 
+                barisTabel.push(`<tr class="date-group-header"><td colspan="10" style="font-weight: 800; color: var(--primary); padding: 16px; background: var(--accent); border-bottom: 2px solid var(--border);"><i class="fas fa-calendar-day" style="color:var(--primary); margin-right:8px;"></i> ${dateStr}</td></tr>`); 
                 lastDate = k.t;
             }
             
-            tbodyHtml += `
+            barisTabel.push(`
             <tr>
                 <td data-label="No" class="text-center">${displayIndex + 1}</td>
                 <td data-label="Tanggal"><input type="date" value="${k.t}" onchange="kas[${i}].t=this.value; renderKas(); saveData();"></td>
@@ -65,10 +66,10 @@ function renderKas() {
                 <td data-label="Jumlah(Rp)" class="auto-value text-right" style="font-size:14.5px; font-weight:900;">${typeof rp === 'function' ? rp(jumlah) : "Rp "+jumlah}</td>
                 <td data-label="Selisih(Rp)"><div class="input-group"><span class="input-prefix">Rp</span><input type="number" class="text-right has-prefix" value="${amanSel}" onchange="kas[${i}].sel=validateNumInput(this); saveData()" onfocus="this.select()"></div></td>
                 <td data-label="Aksi" class="text-center"><button onclick="hapusKas(${i})" class="btn-danger" style="padding:10px 14px; border-radius:8px;"><i class="fas fa-trash"></i></button></td>
-            </tr>`;
+            </tr>`);
         });
     }
-    tbody.innerHTML = tbodyHtml;
+    tbody.innerHTML = barisTabel.join('');
     let compareHtml = "";
     if(fMonth) {
         let [y, m] = fMonth.split('-'); 
@@ -247,18 +248,29 @@ function updateAnalytics(filteredKas, sumKas, sumBnk, sumBol, sumSis) {
         }
     }
 }
-function cetakPDFLabaRugi() {
-    let fBulanEl = document.getElementById('filter-bulan-laba');
-    if(!fBulanEl) return;
-    
-    let bulanVal = fBulanEl.value;
-    if (bulanVal) {
-        let [yyyy, mm] = bulanVal.split('-');
-        let namaBulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-        let pPeriode = document.getElementById('print-periode');
-        if(pPeriode) pPeriode.innerText = "Periode: " + namaBulan[parseInt(mm)-1] + " " + yyyy;
+    let isProcessingPrint = false; 
+
+    function cetakPDFLabaRugi() {
+        if (isProcessingPrint) return; 
+        isProcessingPrint = true;      
+
+        let fBulanEl = document.getElementById('filter-bulan-laba');
+        if(!fBulanEl) { 
+            isProcessingPrint = false; 
+            return; 
+        }
+        
+        let bulanVal = fBulanEl.value;
+        if (bulanVal) {
+            let [yyyy, mm] = bulanVal.split('-');
+            let namaBulan = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+            let pPeriode = document.getElementById('print-periode');
+            if(pPeriode) pPeriode.innerText = "Periode: " + namaBulan[parseInt(mm)-1] + " " + yyyy;
+        }
+        
+        setTimeout(() => {
+            window.print();
+            
+            setTimeout(() => { isProcessingPrint = false; }, 1500);
+        }, 300);
     }
-    setTimeout(() => {
-        window.print();
-    }, 300);
-}
