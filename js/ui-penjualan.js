@@ -34,25 +34,7 @@ function getPcsMultiplier(unit, rPcs = 12) {
     if (unit === 'Ksk') return PENGALI_SATUAN.PCS_PER_PAK * PENGALI_SATUAN.PAK_PER_KRESEK;
     return PENGALI_SATUAN.PCS_PER_PAK; 
 }
-setInterval(() => {
-    if (typeof penjualan !== 'undefined' && typeof produkBolu !== 'undefined') {
-        let activeSales = penjualan.slice(0, 20); 
-        activeSales.forEach(j => {
-            if (j.items) {
-                j.items.forEach(item => {
-                    if (typeof item._recordedPcs === 'undefined' && item.prodNama) {
-                        let pObj = produkBolu.find(x => x.nama === item.prodNama);
-                        let pcsPerLoyang = pObj ? (pObj.rPcs || 12) : 12;
-                        let mult = getPcsMultiplier(item.unitJual, pcsPerLoyang);
-                        
-                        item._recordedPcs = (parseFloat(item.qtyJual) || 0) * mult;
-                        item._recordedProd = item.prodNama;
-                    }
-                });
-            }
-        });
-    }
-}, 3000); 
+
 function tambahPenjualan() {
     let filterDate = document.getElementById('filter-date-penjualan').value || (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10));
     let userRole = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
@@ -73,11 +55,9 @@ function tambahPenjualan() {
     scrollKeFormBaru('penjualan-aktif-wrapper');
     showToast("Faktur dibuat untuk " + finalCabang, "success");
 }
-
 function hapusPenjualan(idx) {
     confirmDelete("Hapus keseluruhan faktur transaksi ini?", () => {
         let deletedId = penjualan[idx].id; 
-
         if (penjualan[idx].items) {
             penjualan[idx].items.forEach(item => {
                 if (item.prodNama) {
@@ -92,14 +72,18 @@ function hapusPenjualan(idx) {
                 }
             });
         }
-
         penjualan.splice(idx, 1);
-        renderPenjualan(); 
+        debouncedRenderPenjualan(); 
         saveData();
-        if(isFirebaseReady) { 
-            db.collection('penjualan').doc(deletedId).delete(); 
-            delete lastPenjualanHash[deletedId]; 
+        try {
+            if(typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') { 
+                db.collection('penjualan').doc(deletedId).delete().catch(e => console.warn("Gagal menghapus dari Cloud", e)); 
+                if(typeof lastCloudSyncHash !== 'undefined') delete lastCloudSyncHash["penjualan_" + deletedId]; 
+            }
+        } catch(e) {
+            console.error("Gagal mengeksekusi penghapusan Cloud:", e);
         }
+        
         showToast("Faktur dihapus & Stok Gudang telah dikembalikan!", "success");
     });
 }
@@ -270,9 +254,9 @@ function renderPenjualan() {
     
     if(filtered.length === 0) {
         tbodyHtml = `<div class="empty-state" style="background: #fff; border-radius: 16px;"><i class="fas fa-receipt"></i><br>Belum ada faktur transaksi di cabang ini pada pencarian/waktu tersebut.</div>`;
-        if(totalOmsetEl) totalOmsetEl.innerText = rp(0);
+        if(totalOmsetEl) totalOmsetEl.innerText = typeof rp === 'function' ? rp(0) : "Rp 0";
     } else {
-        filtered.forEach(j => {
+        tbodyHtml = filtered.map(j => {
             let realIdx = penjualan.findIndex(orig => orig.id === j.id);
             grandTotalOmset += (j.total || 0);
 
@@ -311,8 +295,7 @@ function renderPenjualan() {
                 </div>`;
             }
             
-            let innerItemsHtml = '';
-            j.items.forEach((item, itemIdx) => {
+            let innerItemsHtml = j.items.map((item, itemIdx) => {
                let prodOptions = `<option value="">-- Pilih Varian Bolu --</option>`;
                 produkBolu.forEach(prod => { 
                     let sPcs = parseFloat(prod.stokPcs) || 0;
@@ -322,7 +305,7 @@ function renderPenjualan() {
                     let teksStok = `${sLyg} Lyg${sSisa > 0 ? ' ' + sSisa + ' Pcs' : ''}`;
                     prodOptions += `<option value="${escapeHTML(prod.nama)}" ${item.prodNama === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)} (Stok: ${teksStok})</option>`; 
                 });
-                innerItemsHtml += `
+                return `
                     <div style="margin-bottom: 15px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
                         <select onchange="penjualan[${realIdx}].items[${itemIdx}].prodNama=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="width: 100%; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px; height: 44px; border-radius: 8px; margin-bottom: 10px; outline: none; cursor: pointer;">
                             ${prodOptions}
@@ -373,8 +356,9 @@ function renderPenjualan() {
                         </button>
                     </div>
                     `;
-            });
-            tbodyHtml += `
+            }).join(''); 
+
+            return `
             <div style="background: #ffffff; border-radius: 18px; border: 1px solid #cbd5e1; box-shadow: 0 6px 20px rgba(0,0,0,0.05); margin-bottom: 20px; position: relative;">
                 <div style="position: absolute; inset: 0; border-radius: 18px; overflow: hidden; pointer-events: none; z-index: 0;">
                     ${statusWatermark}
@@ -452,7 +436,7 @@ function renderPenjualan() {
                     ${actionButton}
                 </div>
             </div>`;
-        });
+        }).join(''); 
     }
     
     tbody.innerHTML = tbodyHtml;
@@ -549,110 +533,123 @@ function eksekusiTerimaBayar() {
     if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
     setTimeout(() => { isProcessingBayar = false; }, 1000); 
 }
-
 async function cetakStrukPenjualan(idx) {
+    if (typeof isDownloadingPDF !== 'undefined' && isDownloadingPDF) return;
+    window.isDownloadingPDF = true;
+
     let j = penjualan[idx];
     let ready = await initPdfModules();
-    if (!ready) return;
+    if (!ready) {
+        window.isDownloadingPDF = false;
+        return;
+    }
 
     showLoading('Menyiapkan Struk Kasir...');
     setTimeout(() => {
-        const { jsPDF } = window.jspdf;
-        let baseHeight = 115; 
-        let itemHeight = j.items.length * 15; 
-        let totalHeight = Math.max(120, baseHeight + itemHeight);
+        try {
+            const { jsPDF } = window.jspdf;
+            let baseHeight = 115; 
+            let itemHeight = j.items.length * 15; 
+            let totalHeight = Math.max(120, baseHeight + itemHeight);
 
-        const doc = new jsPDF('p', 'mm', [58, totalHeight]);
-        doc.setFontSize(12); doc.setFont("helvetica", "bold");
-        doc.text("BOLU SAKINAH", 29, 10, {align: 'center'});
-        doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
-        doc.text("Pusat Bolu & Kue Basah", 29, 14, {align: 'center'});
-        
-        doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1], 0);
-        doc.line(3, 18, 55, 18);
-
-        doc.setFontSize(8.5);
-        doc.text(`Tgl : ${j.tgl}`, 3, 23);
-        doc.text(`Plg : ${j.n || 'Umum / Walk-in'}`, 3, 27);
-        doc.text(`Ksr : ${sesiAktif ? sesiAktif.username : 'Kasir'}`, 3, 31);
-        doc.text(`No  : ${j.id}`, 3, 35);
-        
-        doc.line(3, 38, 55, 38);
-        
-        let currentY = 43;
-        let globalJual = 0;
-        let globalRetur = 0;
-
-        doc.setFont("helvetica", "bold");
-        doc.text("Penjualan", 3, currentY);
-        currentY += 5;
-
-        j.items.forEach(item => {
-            let pObj = produkBolu.find(x => x.nama === item.prodNama);
-            let hrgSatuanJual = item.harga || 0; 
-            let hrgSatuanRetur = typeof getHargaMatriks === 'function' ? getHargaMatriks(pObj, item.tier, item.unitRetur) : 0;
+            const doc = new jsPDF('p', 'mm', [58, totalHeight]);
+            doc.setFontSize(12); doc.setFont("helvetica", "bold");
+            doc.text("BOLU SAKINAH", 29, 10, {align: 'center'});
+            doc.setFontSize(8.5); doc.setFont("helvetica", "normal");
+            doc.text("Pusat Bolu & Kue Basah", 29, 14, {align: 'center'});
             
-            let totJual = hrgSatuanJual * (parseFloat(item.qtyJual) || 0);
-            let totRetur = hrgSatuanRetur * (parseFloat(item.qtyRetur) || 0);
+            doc.setLineWidth(0.3); doc.setLineDashPattern([1, 1], 0);
+            doc.line(3, 18, 55, 18);
+
+            doc.setFontSize(8.5);
+            doc.text(`Tgl : ${j.tgl}`, 3, 23);
+            doc.text(`Plg : ${j.n || 'Umum / Walk-in'}`, 3, 27);
+            doc.text(`Ksr : ${sesiAktif ? sesiAktif.username : 'Kasir'}`, 3, 31);
+            doc.text(`No  : ${j.id}`, 3, 35);
             
-            globalJual += totJual;
-            globalRetur += totRetur;
+            doc.line(3, 38, 55, 38);
+            
+            let currentY = 43;
+            let globalJual = 0;
+            let globalRetur = 0;
 
-            if (totJual > 0) { 
-                doc.setFont("helvetica", "bold");
-                let namaBolu = item.prodNama || "Bolu";
-                if(namaBolu.length > 20) namaBolu = namaBolu.substring(0,20)+'...';
-                doc.text(namaBolu, 3, currentY);
-                currentY += 4.5;
-                
-                doc.setFont("helvetica", "normal");
-                let formatHrgSatuan = typeof rp === 'function' ? rp(hrgSatuanJual) : hrgSatuanJual;
-                let formatTotJual = typeof rp === 'function' ? rp(totJual) : totJual;
-                
-                doc.text(`${item.qtyJual} ${item.unitJual} x ${formatHrgSatuan}`, 3, currentY);
-                doc.text(`${formatTotJual}`, 55, currentY, {align: 'right'});
-                currentY += 5;
-            }
-        });
-        
-        doc.setLineWidth(0.2); doc.setLineDashPattern([1, 1], 0);
-        doc.line(3, currentY, 55, currentY);
-        currentY += 5;
-
-        doc.setFont("helvetica", "normal");
-        doc.text("Sub total", 3, currentY); doc.text(rp(globalJual), 55, currentY, {align: 'right'}); currentY += 5;
-        
-        if(globalRetur > 0) {
-            doc.text("Retur", 3, currentY); doc.text(`-${rp(globalRetur)}`, 55, currentY, {align: 'right'}); currentY += 5;
-        }
-
-        if(j.diskon > 0) { doc.text("Diskon", 3, currentY); doc.text("-" + rp(j.diskon), 55, currentY, {align: 'right'}); currentY += 5; }
-        if(j.ppn > 0) { doc.text("PPN 11%", 3, currentY); doc.text(rp(j.ppn), 55, currentY, {align: 'right'}); currentY += 5; }
-        
-        doc.setLineWidth(0.3); doc.setLineDashPattern([], 0);
-        doc.line(3, currentY-2, 55, currentY-2);
-
-        doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
-        doc.text("Total bayar", 3, currentY + 3); doc.text(rp(j.total), 55, currentY + 3, {align: 'right'}); currentY += 9;
-        
-        doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
-        doc.text("Tunai", 3, currentY); doc.text(rp(j.dibayar), 55, currentY, {align: 'right'}); currentY += 5;
-        
-        let kembali = j.dibayar - j.total;
-        if (kembali >= 0) {
-            doc.text("Kembali", 3, currentY); doc.text(rp(kembali), 55, currentY, {align: 'right'});
-        } else {
             doc.setFont("helvetica", "bold");
-            doc.text("Sisa / Piutang", 3, currentY); doc.text(rp(Math.abs(kembali)), 55, currentY, {align: 'right'});
-        }
-        currentY += 8;
+            doc.text("Penjualan", 3, currentY);
+            currentY += 5;
 
-        doc.setFont("helvetica", "italic"); doc.setFontSize(8);
-        doc.text("Terima kasih telah berbelanja", 29, currentY, {align: 'center'});
-        doc.text("di Bolu Sakinah!", 29, currentY + 4, {align: 'center'});
-        
-        doc.save(`Struk_${j.tgl}_${j.n || 'Umum'}.pdf`);
-        hideLoading(); showToast('Struk Kasir Berhasil Dicetak!', 'success');
+            j.items.forEach(item => {
+                let pObj = produkBolu.find(x => x.nama === item.prodNama);
+                let hrgSatuanJual = item.harga || 0; 
+                let hrgSatuanRetur = typeof getHargaMatriks === 'function' ? getHargaMatriks(pObj, item.tier, item.unitRetur) : 0;
+                
+                let totJual = hrgSatuanJual * (parseFloat(item.qtyJual) || 0);
+                let totRetur = hrgSatuanRetur * (parseFloat(item.qtyRetur) || 0);
+                
+                globalJual += totJual;
+                globalRetur += totRetur;
+
+                if (totJual > 0) { 
+                    doc.setFont("helvetica", "bold");
+                    let namaBolu = item.prodNama || "Bolu";
+                    if(namaBolu.length > 20) namaBolu = namaBolu.substring(0,20)+'...';
+                    doc.text(namaBolu, 3, currentY);
+                    currentY += 4.5;
+                    
+                    doc.setFont("helvetica", "normal");
+                    let formatHrgSatuan = typeof rp === 'function' ? rp(hrgSatuanJual) : hrgSatuanJual;
+                    let formatTotJual = typeof rp === 'function' ? rp(totJual) : totJual;
+                    
+                    doc.text(`${item.qtyJual} ${item.unitJual} x ${formatHrgSatuan}`, 3, currentY);
+                    doc.text(`${formatTotJual}`, 55, currentY, {align: 'right'});
+                    currentY += 5;
+                }
+            });
+            
+            doc.setLineWidth(0.2); doc.setLineDashPattern([1, 1], 0);
+            doc.line(3, currentY, 55, currentY);
+            currentY += 5;
+
+            doc.setFont("helvetica", "normal");
+            doc.text("Sub total", 3, currentY); doc.text(rp(globalJual), 55, currentY, {align: 'right'}); currentY += 5;
+            
+            if(globalRetur > 0) {
+                doc.text("Retur", 3, currentY); doc.text(`-${rp(globalRetur)}`, 55, currentY, {align: 'right'}); currentY += 5;
+            }
+
+            if(j.diskon > 0) { doc.text("Diskon", 3, currentY); doc.text("-" + rp(j.diskon), 55, currentY, {align: 'right'}); currentY += 5; }
+            if(j.ppn > 0) { doc.text("PPN 11%", 3, currentY); doc.text(rp(j.ppn), 55, currentY, {align: 'right'}); currentY += 5; }
+            
+            doc.setLineWidth(0.3); doc.setLineDashPattern([], 0);
+            doc.line(3, currentY-2, 55, currentY-2);
+
+            doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
+            doc.text("Total bayar", 3, currentY + 3); doc.text(rp(j.total), 55, currentY + 3, {align: 'right'}); currentY += 9;
+            
+            doc.setFont("helvetica", "normal"); doc.setFontSize(8.5);
+            doc.text("Tunai", 3, currentY); doc.text(rp(j.dibayar), 55, currentY, {align: 'right'}); currentY += 5;
+            
+            let kembali = j.dibayar - j.total;
+            if (kembali >= 0) {
+                doc.text("Kembali", 3, currentY); doc.text(rp(kembali), 55, currentY, {align: 'right'});
+            } else {
+                doc.setFont("helvetica", "bold");
+                doc.text("Sisa / Piutang", 3, currentY); doc.text(rp(Math.abs(kembali)), 55, currentY, {align: 'right'});
+            }
+            currentY += 8;
+
+            doc.setFont("helvetica", "italic"); doc.setFontSize(8);
+            doc.text("Terima kasih telah berbelanja", 29, currentY, {align: 'center'});
+            doc.text("di Bolu Sakinah!", 29, currentY + 4, {align: 'center'});
+            
+            doc.save(`Struk_${j.tgl}_${j.n || 'Umum'}.pdf`);
+            if(typeof showToast === 'function') showToast('Struk Kasir Berhasil Dicetak!', 'success');
+        } catch(e) {
+            console.error(e);
+            if(typeof showToast === 'function') showToast("Gagal mencetak struk.", "error");
+        } finally {
+            if(typeof hideLoading === 'function') hideLoading();
+            setTimeout(() => { window.isDownloadingPDF = false; }, 1000);
+        }
     }, 800);
 }
 window.isPenjualanDataHabis = false; 
