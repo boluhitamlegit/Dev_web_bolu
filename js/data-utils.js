@@ -4,14 +4,10 @@ let transaksiKas = [];
 let lastTransaksiKasHash = {};
 let bukuKeuangan = [];
 let lastBukuKeuanganHash = {};
+const HTML_ENTITIES = { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' };
 function escapeHTML(str) {
     if (str === null || str === undefined) return '';
-    return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+    return String(str).replace(/[&<>"']/g, match => HTML_ENTITIES[match]);
 }
 
 window.appPin = localStorage.getItem('bolu_pin') || "1234";
@@ -61,8 +57,9 @@ let checklistHistory = [];
 let currentChecklistData = null; 
 let pelanggan = [];
 const rp = (num) => {
-    let n = parseFloat(num);
-    return isNaN(n) ? "Rp 0" : "Rp " + Math.round(n).toLocaleString('id-ID');
+    let n = (typeof num === 'number') ? num : parseFloat(num);
+    if (isNaN(n)) return "Rp 0";
+    return "Rp " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 };
 
 const getVal = (val) => {
@@ -77,27 +74,35 @@ function getTanggalLokal() {
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     return d.toISOString();
 }
-
 const Schema = {
     str: (val, fallback = "") => (val && typeof val !== 'object') ? String(val).trim() : fallback,
-    num: (val, fallback = 0) => { let n = parseFloat(val); return isNaN(n) ? fallback : n; },
+    num: (val, fallback = 0) => { 
+        if (typeof val === 'number') return isNaN(val) ? fallback : val; 
+        let n = parseFloat(val); return isNaN(n) ? fallback : n; 
+    },
     arr: (val, fallback = []) => Array.isArray(val) ? val : fallback,
     obj: (val, fallback = {}) => (val && typeof val === 'object' && !Array.isArray(val)) ? val : fallback
 };
 function stripUndefined(obj) {
     if (Array.isArray(obj)) {
-        return obj.map(item => stripUndefined(item)).filter(item => item !== undefined);
+        let newArr = [];
+        for (let i = 0; i < obj.length; i++) {
+            let val = stripUndefined(obj[i]);
+            if (val !== undefined) newArr.push(val);
+        }
+        return newArr;
     } else if (obj !== null && typeof obj === 'object') {
-        return Object.keys(obj).reduce((acc, key) => {
-            if (obj[key] !== undefined) {
-                acc[key] = stripUndefined(obj[key]);
+        let result = {};
+        for (let key in obj) {
+            let val = obj[key];
+            if (val !== undefined) {
+                result[key] = stripUndefined(val);
             }
-            return acc;
-        }, {});
+        }
+        return result;
     }
     return obj;
 }
-
 function cleanData(obj) {
     let basicClean = stripUndefined(obj);
     
@@ -161,7 +166,6 @@ function cleanData(obj) {
             kategori: Schema.str(c.kategori, "Konsumen") 
         }));
     }
-    
     if (basicClean.penjualan) {
         basicClean.penjualan = basicClean.penjualan.map(j => {
             let itemsArr = Schema.arr(j.items);
@@ -169,7 +173,9 @@ function cleanData(obj) {
                 itemsArr.push({
                     prodNama: Schema.str(j.prodNama), tier: Schema.str(j.tier, "Konsumen"), harga: Schema.num(j.harga, 0),
                     qtyJual: Schema.num(j.qtyJual || j.qty, 1), unitJual: Schema.str(j.unitJual || j.unit, "Pak"),
-                    qtyRetur: Schema.num(j.qtyRetur, 0), unitRetur: Schema.str(j.unitRetur, "Pcs"), totalItem: Schema.num(j.total, 0)
+                    qtyRetur: Schema.num(j.qtyRetur, 0), 
+                    unitRetur: Schema.str(j.unitRetur, "Pcs"),
+                    totalItem: Schema.num(j.total, 0)
                 });
             }
             
