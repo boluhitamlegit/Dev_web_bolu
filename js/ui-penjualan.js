@@ -775,9 +775,23 @@ function filterPencarianPelanggan(inputEl) {
         let val = (inputEl.value || "").toLowerCase();
         let listEl = document.getElementById('list-filter-pelanggan');
         if (!listEl) return;
-        
+        let targetCabang = "";
+        let userRole = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
+        if (userRole === 'owner') {
+            let selectOwner = document.getElementById('filter-cabang-penjualan-owner');
+            if (selectOwner && selectOwner.value !== 'semua') targetCabang = selectOwner.value;
+        } else {
+            targetCabang = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "Pusat Tasikmalaya";
+        }
+
         listEl.innerHTML = '';
-        let matches = val === '' ? [...pelanggan] : pelanggan.filter(c => (c.nama || "").toLowerCase().includes(val));
+        let matches = pelanggan.filter(c => {
+            let cbg = c.cabang || "Pusat Tasikmalaya";
+            let matchCabang = targetCabang === "" ? true : (cbg === targetCabang);
+            let matchNama = val === '' ? true : (c.nama || "").toLowerCase().includes(val);
+            return matchCabang && matchNama;
+        });
+
         matches.sort((a, b) => (a.nama || "").localeCompare(b.nama || ""));
         
         if (matches.length > 0 && val !== '') {
@@ -787,7 +801,7 @@ function filterPencarianPelanggan(inputEl) {
                 li.innerHTML = `
                     <strong><i class="fas fa-user-circle" style="color:var(--secondary); margin-right:5px;"></i> ${escapeHTML(c.nama)} 
                     <span style="font-size:11px; color:var(--text-muted); font-weight:600; margin-left:4px;">${catBadge}</span></strong> 
-                    <small><i class="fas fa-map-marker-alt" style="margin-right:5px;"></i> ${escapeHTML(c.alamat || 'Tidak ada alamat')}</small>
+                    <small><i class="fas fa-store" style="margin-right:5px; color:#16a34a;"></i> ${escapeHTML(c.cabang || 'Pusat Tasikmalaya')}</small>
                 `;
                 li.onmousedown = function(e) { 
                     e.preventDefault(); 
@@ -803,7 +817,6 @@ function filterPencarianPelanggan(inputEl) {
         }
     }, 300); 
 }
-
 let isDownloadingLaporanPenjualan = false;
 
 async function cetakLaporanPenjualanHarian() {
