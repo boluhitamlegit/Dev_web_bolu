@@ -227,8 +227,16 @@ function initTabelHPP() {
                 supplier: supplierGlobal, 
                 items: itemsMasuk
             });
-            if (supplierGlobal && supplierGlobal !== "-" && window.daftarSupplier && !window.daftarSupplier.some(s => s.nama.toLowerCase() === supplierGlobal.toLowerCase())) {
-                window.daftarSupplier.push({ id: "supp_" + Date.now(), nama: supplierGlobal, alamat: "" });
+            if (supplierGlobal && supplierGlobal !== "-" && typeof window.daftarSupplier !== 'undefined') {
+                let exist = window.daftarSupplier.some(s => s.nama.toLowerCase() === supplierGlobal.toLowerCase() && (s.cabang || "Pusat Tasikmalaya") === finalCabang);
+                if (!exist) {
+                    window.daftarSupplier.push({ 
+                        id: "supp_" + Date.now(), 
+                        nama: supplierGlobal, 
+                        alamat: "", 
+                        cabang: finalCabang 
+                    });
+                }
             }
         }
 
