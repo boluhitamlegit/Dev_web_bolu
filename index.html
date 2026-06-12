@@ -249,32 +249,45 @@
         </div>
     </div>
 <div id="modal-manajemen-pelanggan" class="modal-overlay">
-    <div class="modal-box" style="max-width: 600px; width: 95%;">
+    <div class="modal-box" style="max-width: 650px; width: 95%;">
         <button class="btn-close" onclick="tutupModal('modal-manajemen-pelanggan')">&times;</button>
         <h2><i class="fas fa-address-book" style="color:#0ea5e9;"></i> Database Pelanggan Tetap</h2>
         <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">
-            Atur jenis pelanggan. Harga di Kasir akan otomatis menyesuaikan kategori mereka.
+            Atur pelanggan berdasarkan cabang. Mereka hanya akan muncul di kasir cabang tersebut.
         </p>
         
-        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px;">
-            <input type="text" id="db-cust-nama" placeholder="Nama Pelanggan..." style="background: #fff; width: 100%;">
-            <select id="db-cust-kategori" style="background: #fff; width: 100%; border: 1px solid var(--border); border-radius: 8px; font-weight: 800; font-size: 14px; padding: 12px 15px;">
-                <option value="Konsumen">Konsumen / Umum</option>
-                <option value="Toko">Mitra Toko</option>
-                <option value="Sub-Agen">Sub-Agen</option> 
-                <option value="Agen">Agen Besar</option>
-            </select>
-            <input type="text" id="db-cust-alamat" placeholder="Daerah/Alamat (Cth: Garut)..." style="background: #fff; width: 100%;">
-            <button class="btn btn-primary" onclick="tambahPelangganKeDB()" style="width: 100%; justify-content: center; height: 48px;"><i class="fas fa-user-plus"></i> Tambah Pelanggan</button>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+            <div style="grid-column: 1 / -1;">
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">PILIH CABANG PELANGGAN</label>
+                <select id="db-cust-cabang" class="custom-select" style="background: #f0f9ff; border: 1px solid #bae6fd; width: 100%; border-radius: 8px; font-weight: 800; font-size: 14px; padding: 12px 15px; color: #0369a1;"></select>
+            </div>
+            <div>
+                <input type="text" id="db-cust-nama" placeholder="Nama Pelanggan..." style="background: #fff; width: 100%; height: 46px;">
+            </div>
+            <div>
+                <select id="db-cust-kategori" style="background: #fff; width: 100%; border: 1px solid var(--border); border-radius: 8px; font-weight: 800; font-size: 14px; padding: 0 15px; height: 46px;">
+                    <option value="Konsumen">Konsumen / Umum</option>
+                    <option value="Toko">Mitra Toko</option>
+                    <option value="Sub-Agen">Sub-Agen</option> 
+                    <option value="Agen">Agen Besar</option>
+                </select>
+            </div>
+            <div style="grid-column: 1 / -1;">
+                <input type="text" id="db-cust-alamat" placeholder="Daerah/Alamat (Cth: Garut)..." style="background: #fff; width: 100%; height: 46px;">
+            </div>
+            <div style="grid-column: 1 / -1;">
+                <button class="btn btn-primary" onclick="tambahPelangganKeDB()" style="width: 100%; justify-content: center; height: 48px;"><i class="fas fa-user-plus"></i> Tambah Pelanggan</button>
+            </div>
         </div>
+
         <div style="max-height: 40vh; overflow-y: auto; background: #fff; border-radius: 12px; border: 2px solid var(--border);">
             <table style="width: 100%; font-size: 13px;">
                 <thead style="position: sticky; top: 0; background: #f8fafc; z-index: 1;">
                     <tr>
                         <th style="padding: 12px;">Nama</th>
                         <th style="padding: 12px;">Kategori</th>
-                        <th style="padding: 12px;">Daerah</th>
-                        <th style="padding: 12px; text-align: center;">Hapus</th>
+                        <th style="padding: 12px;">Cabang</th>
+                        <th style="padding: 12px; text-align: center;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody id="list-pelanggan-db-body"></tbody>
@@ -1588,36 +1601,164 @@
       <span>Checklist</span>
   </button>
 </nav>
- <div id="modal-manajemen-supplier" class="modal-overlay">
-     <div class="modal-box" style="max-width: 600px; width: 95%;">
-         <button class="btn-close" onclick="tutupModal('modal-manajemen-supplier')">&times;</button>
-         <h2 style="margin-bottom: 20px;"><i class="fas fa-truck-loading" style="color: var(--secondary);"></i> Database Supplier</h2>
+<div id="modal-saldo-awal" class="modal-overlay">
+    <div class="modal-box" style="max-width: 500px; padding: 25px;">
+        <button class="btn-close" onclick="tutupModal('modal-saldo-awal')">&times;</button>
+        <h2 style="font-size: 20px; margin-bottom: 20px;"><i class="fas fa-vault" style="color: #d97706; margin-right: 8px;"></i> Set Saldo Awal / Tambah Modal</h2>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+            <div>
+                <label style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">Lokasi Cabang</label>
+                <select id="form-saldo-cabang" class="custom-select" style="width: 100%; height: 40px; border-radius: 8px; font-weight: 800; background: #f8fafc; border: 1px solid #cbd5e1; color: var(--primary);"></select>
+            </div>
+            <div>
+                <label style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">Simpan Ke Akun</label>
+                <select id="form-saldo-akun" class="custom-select" style="width: 100%; height: 40px; border-radius: 8px; font-weight: 800; background: #f8fafc; border: 1px solid #cbd5e1; color: var(--primary);">
+                    <option value="Kas">💵 Laci Kas (Tunai)</option>
+                    <option value="Bank">💳 Rek. Bank (TF)</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">Petugas</label>
+                <input type="text" id="form-saldo-petugas" readonly style="width: 100%; height: 40px; border-radius: 8px; font-weight: 800; border: 1px solid #cbd5e1; padding: 0 10px; color: var(--primary); background: #e2e8f0; cursor: not-allowed;">
+            </div>
+            <div>
+                <label style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">Tanggal</label>
+                <input type="date" id="form-saldo-tgl" style="width: 100%; height: 40px; border-radius: 8px; font-weight: 800; border: 1px solid #cbd5e1; padding: 0 10px; color: var(--primary);">
+            </div>
+        </div>
+        
+        <div class="form-group" style="margin-bottom: 20px;">
+            <label style="font-size: 11.5px; font-weight: 800; color: #64748b; text-transform: uppercase;">Nominal Saldo Awal</label>
+            <div style="position: relative;">
+                <span style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); font-weight: 900; color: var(--primary);">Rp</span>
+                <input type="number" id="form-saldo-nominal" class="no-spinner text-right" placeholder="0" style="width: 100%; height: 50px; font-size: 22px; font-weight: 900; border-radius: 10px; border: 2px solid var(--primary); padding: 0 15px; color: var(--primary); outline: none;">
+            </div>
+        </div>
+        
+        <button class="btn btn-primary" style="width: 100%; height: 46px; font-size: 14px; border-radius: 10px; font-weight: 900;" onclick="simpanSaldoAwal()">
+            <i class="fas fa-plus-circle"></i> Tambahkan Saldo
+        </button>
 
-         <div style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px dashed #cbd5e1; margin-bottom: 20px;">
-             <div class="form-group" style="margin-bottom: 12px;">
-                 <label style="font-size: 11px;">Nama Toko / Supplier</label>
-                 <input type="text" id="db-supp-nama" placeholder="Ketik nama toko..." style="font-weight:800;">
-             </div>
-             <div class="form-group" style="margin-bottom: 15px;">
-                 <label style="font-size: 11px;">Alamat / Keterangan Tambahan</label>
-                 <input type="text" id="db-supp-alamat" placeholder="Ketik alamat atau kontak...">
-             </div>
-             <button class="btn btn-success" style="width: 100%; border: none; box-shadow: 0 4px 10px rgba(185, 255, 102, 0.4);" onclick="tambahSupplierKeDB()"><i class="fas fa-save"></i> Simpan Data Toko</button>
-         </div>
+        <div style="margin-top: 25px; border-top: 2px dashed #cbd5e1; padding-top: 15px;">
+            <h4 style="font-size: 13px; color: #475569; margin-bottom: 10px; font-weight: 900;"><i class="fas fa-history" style="color: #0ea5e9;"></i> Riwayat Penambahan Modal</h4>
+            <div class="table-responsive" style="max-height: 200px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
+                <table class="table" style="width: 100%; font-size: 12px; margin: 0;">
+                    <thead style="background: #f8fafc; position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>Tgl & Petugas</th>
+                            <th>Cabang & Akun</th>
+                            <th class="text-right">Nominal</th>
+                            <th class="text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="list-history-saldo"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
 
-         <div class="table-responsive" style="max-height: 350px; overflow-y: auto;">
-             <table class="table" style="width: 100%; margin: 0;">
-                 <thead style="position: sticky; top: 0; background: #f8fafc; z-index: 2;">
-                     <tr>
-                         <th>Nama Toko</th>
-                         <th>Alamat & Keterangan</th>
-                         <th class="text-center" style="width: 60px;">Aksi</th>
-                     </tr>
-                 </thead>
-                 <tbody id="list-supplier-db-body"></tbody>
-             </table>
-         </div>
-     </div>
- </div>
+<div id="modal-piutang" class="modal-overlay">
+    <div class="modal-box" style="max-width: 500px; padding: 25px;">
+        <button class="btn-close" onclick="tutupModal('modal-piutang')">&times;</button>
+        <h2 style="font-size: 20px; margin-bottom: 20px;"><i class="fas fa-hand-holding-usd" style="color: var(--primary); margin-right: 8px;"></i> Catat Piutang Manual</h2>
+        
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+            <div>
+                <label style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">Lokasi Cabang</label>
+                <select id="form-piutang-cabang" class="custom-select" style="width: 100%; height: 40px; border-radius: 8px; font-weight: 800; background: #f8fafc; border: 1px solid #cbd5e1; color: var(--primary);"></select>
+            </div>
+            <div>
+                <label style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">Sumber Dana Kas/Bank</label>
+                <select id="form-piutang-akun" class="custom-select" style="width: 100%; height: 40px; border-radius: 8px; font-weight: 800; background: #f8fafc; border: 1px solid #cbd5e1; color: var(--primary);">
+                    <option value="Kas">💵 Laci Kas (Tunai)</option>
+                    <option value="Bank">💳 Rek. Bank (TF)</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">Petugas</label>
+                <input type="text" id="form-piutang-petugas" readonly style="width: 100%; height: 40px; border-radius: 8px; font-weight: 800; border: 1px solid #cbd5e1; padding: 0 10px; color: var(--primary); background: #e2e8f0; cursor: not-allowed;">
+            </div>
+            <div>
+                <label style="font-size: 11px; font-weight: 800; color: #64748b; text-transform: uppercase;">Tgl Piutang</label>
+                <input type="date" id="form-piutang-tgl" style="width: 100%; height: 40px; border-radius: 8px; font-weight: 800; border: 1px solid #cbd5e1; padding: 0 10px; color: var(--primary);">
+            </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 15px;">
+            <label style="font-size: 11.5px; font-weight: 800; color: #64748b; text-transform: uppercase;">Nama Peminjam / Keterangan</label>
+            <input type="text" id="form-piutang-nama" placeholder="Cth: Ibu Haji Anna" style="width: 100%; height: 46px; border-radius: 10px; font-weight: 800; border: 1px solid #cbd5e1; padding: 0 15px; background: #f8fafc;">
+        </div>
+        
+        <div class="form-group" style="margin-bottom: 20px;">
+            <label style="font-size: 11.5px; font-weight: 800; color: var(--danger); text-transform: uppercase;">Nominal Piutang (Kredit)</label>
+            <div style="position: relative;">
+                <span style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); font-weight: 900; color: var(--danger);">Rp</span>
+                <input type="number" id="form-piutang-nominal" class="no-spinner text-right" placeholder="0" style="width: 100%; height: 50px; font-size: 22px; font-weight: 900; border-radius: 10px; border: 2px solid var(--danger); padding: 0 15px; color: var(--danger); outline: none; background: #fef2f2;">
+            </div>
+        </div>
+        
+        <button class="btn btn-danger" style="width: 100%; height: 46px; font-size: 14px; border-radius: 10px; font-weight: 900;" onclick="simpanPiutang()">
+            <i class="fas fa-hand-holding-usd"></i> Simpan Catatan Piutang
+        </button>
+
+        <div style="margin-top: 25px; border-top: 2px dashed #cbd5e1; padding-top: 15px;">
+            <h4 style="font-size: 13px; color: #475569; margin-bottom: 10px; font-weight: 900;"><i class="fas fa-history" style="color: #0ea5e9;"></i> Riwayat Piutang Aktif</h4>
+            <div class="table-responsive" style="max-height: 200px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
+                <table class="table" style="width: 100%; font-size: 12px; margin: 0;">
+                    <thead style="background: #f8fafc; position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>Keterangan & Tgl</th>
+                            <th>Cabang & Akun</th>
+                            <th class="text-right">Tagihan</th>
+                            <th class="text-center">Lunas?</th>
+                        </tr>
+                    </thead>
+                    <tbody id="list-history-piutang"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="modal-manajemen-supplier" class="modal-overlay">
+    <div class="modal-box" style="max-width: 650px; width: 95%;">
+        <button class="btn-close" onclick="tutupModal('modal-manajemen-supplier')">&times;</button>
+        <h2 style="margin-bottom: 5px;"><i class="fas fa-truck-loading" style="color: var(--secondary);"></i> Database Supplier</h2>
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px;">
+            Atur toko supplier berdasarkan cabang. Hanya akan muncul saat restock di cabang tersebut.
+        </p>
+
+        <div style="background: #f8fafc; padding: 20px; border-radius: 12px; border: 1px dashed #cbd5e1; margin-bottom: 20px;">
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">PILIH CABANG</label>
+                <select id="db-supp-cabang" class="custom-select" style="background: #f0fdf4; border: 1px solid #bbf7d0; width: 100%; border-radius: 8px; font-weight: 800; font-size: 14px; padding: 12px 15px; color: #166534;"></select>
+            </div>
+            <div class="form-group" style="margin-bottom: 12px;">
+                <label style="font-size: 11px;">Nama Toko / Supplier</label>
+                <input type="text" id="db-supp-nama" placeholder="Ketik nama toko..." style="font-weight:800; height: 46px;">
+            </div>
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label style="font-size: 11px;">Alamat / Keterangan Tambahan</label>
+                <input type="text" id="db-supp-alamat" placeholder="Ketik alamat atau kontak..." style="height: 46px;">
+            </div>
+            <button class="btn btn-success" style="width: 100%; height: 48px; border: none; box-shadow: 0 4px 10px rgba(185, 255, 102, 0.4);" onclick="tambahSupplierKeDB()"><i class="fas fa-save"></i> Simpan Data Toko</button>
+        </div>
+
+        <div class="table-responsive" style="max-height: 35vh; overflow-y: auto; border: 2px solid var(--border); border-radius: 12px;">
+            <table class="table" style="width: 100%; margin: 0; font-size: 13px;">
+                <thead style="position: sticky; top: 0; background: #f8fafc; z-index: 2;">
+                    <tr>
+                        <th>Nama Toko</th>
+                        <th>Keterangan</th>
+                        <th>Cabang</th>
+                        <th class="text-center" style="width: 60px;">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="list-supplier-db-body"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
 </body>
 </html>
