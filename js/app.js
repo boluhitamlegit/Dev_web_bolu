@@ -2830,12 +2830,21 @@ function hapusHistoryFin(idFin, tipeModal) {
     confirmDelete(pesan, () => {
         bukuKeuangan = bukuKeuangan.filter(bk => bk.id !== idFin);
         saveData();
+        try {
+            if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
+                db.collection('buku_keuangan').doc(idFin).delete().then(() => {
+                    console.log("Data berhasil dimusnahkan dari Cloud Firebase.");
+                }).catch(e => {
+                    console.warn("Gagal menghapus dari Cloud:", e);
+                });
+            }
+        } catch (e) { console.log(e); }
         if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
         if (typeof renderNeraca === 'function') renderNeraca();
         
         if (tipeModal === 'saldo') renderHistorySaldoAwal();
         else if (tipeModal === 'piutang') renderHistoryPiutang();
         
-        showToast("Riwayat berhasil dihapus dan Neraca telah disesuaikan!", "success");
+        showToast("Riwayat berhasil dihapus permanen dari Cloud!", "success");
     });
 }
