@@ -1,4 +1,3 @@
-
 const WAKTU_KUNCI_LAYAR = 5 * 60 * 1000;   
 const WAKTU_LOGOUT_TOTAL = 15 * 60 * 1000;
 
@@ -6,19 +5,18 @@ let lockTimer;
 let logoutTimer;
 let lastActivityTime = 0;
 let isProcessingAuth = false;
-
 async function hashPIN(pin) {
     const utf8 = new TextEncoder().encode(pin);
     const hashBuffer = await crypto.subtle.digest('SHA-256', utf8);
     const hashArray = Array.from(new Uint8Array(hashBuffer));
     return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
+
 function setupActivityListeners() {
     ['mousedown', 'mousemove', 'keypress', 'scroll', 'touchstart'].forEach(evt => {
         document.addEventListener(evt, resetActivityTimer, { passive: true });
     });
 }
-
 function resetActivityTimer() {
     if (!sesiAktif) return;
     
@@ -44,6 +42,7 @@ function kunciLayar() {
     modalLock.style.display = 'flex';
     requestAnimationFrame(() => modalLock.classList.add('show'));
 }
+
 window.addEventListener('offline', () => {
     if (sesiAktif) {
         kunciLayar();
@@ -101,10 +100,11 @@ async function prosesLogin() {
         if(typeof showToast === 'function') return showToast("Username dan PIN harus diisi!", "error");
         return;
     }
-
+    let searchUser = u.toLowerCase();
     let hashedInputPIN = await hashPIN(p);
+    
     let userAktif = daftarUser.find(x => 
-        x.username.toLowerCase() === u.toLowerCase() && 
+        x.username.toLowerCase() === searchUser && 
         (x.pin === hashedInputPIN || x.pin === p) 
     );
     
@@ -137,8 +137,10 @@ function buatSesiAktif(userObj) {
     document.getElementById('auth-screen').style.display = 'none';
     document.getElementById('main-header').style.display = 'flex';
     
-    if(document.getElementById('log-petugas')) document.getElementById('log-petugas').value = userObj.username;
-    if(document.getElementById('chk-petugas')) document.getElementById('chk-petugas').value = userObj.username;
+    const logPetugas = document.getElementById('log-petugas');
+    const chkPetugas = document.getElementById('chk-petugas');
+    if(logPetugas) logPetugas.value = userObj.username;
+    if(chkPetugas) chkPetugas.value = userObj.username;
     
     document.getElementById('display-user-name').innerText = userObj.username;
     const ownerMenu = document.getElementById('owner-menu');
@@ -168,16 +170,16 @@ function buatSesiAktif(userObj) {
         if (typeof renderChecklistHistory === 'function') renderChecklistHistory();
     }, 300);
 }
-
 function renderHomeMenu() {
     if (!sesiAktif) return;
     
-    if(document.getElementById('home-user-text')) document.getElementById('home-user-text').innerText = sesiAktif.username;
-    if(document.getElementById('home-cabang-text')) document.getElementById('home-cabang-text').innerText = sesiAktif.cabang;
+    const userText = document.getElementById('home-user-text');
+    const cabangText = document.getElementById('home-cabang-text');
+    if(userText) userText.innerText = sesiAktif.username;
+    if(cabangText) cabangText.innerText = sesiAktif.cabang;
 
     let gridEl = document.getElementById('home-grid-menu');
     if (!gridEl) return;
-    gridEl.innerHTML = '';
     
     let daftarMenuStruktur = [
         { id: 'page-penjualan', name: 'Kasir Penjualan', icon: 'fa-cash-register', bg: '#b9ff66' },
@@ -188,19 +190,16 @@ function renderHomeMenu() {
         { id: 'page-kas', name: 'Buku Kas', icon: 'fa-wallet', bg: '#fee2e2', ownerOnly: true },
         { id: 'page-pengaturan', name: 'Database Master', icon: 'fa-tools', bg: '#f1f5f9', ownerOnly: true }
     ];
-
-    daftarMenuStruktur.forEach(m => {
-        if (m.ownerOnly && sesiAktif.role !== 'owner') return;
-
-        gridEl.innerHTML += `
+    gridEl.innerHTML = daftarMenuStruktur
+        .filter(m => !(m.ownerOnly && sesiAktif.role !== 'owner'))
+        .map(m => `
             <div class="accurate-menu-btn" onclick="bukaPage('${m.id}', null)">
                 <div class="icon-wrapper" style="background: ${m.bg}; color: var(--primary);">
                     <i class="fas ${m.icon}"></i>
                 </div>
                 <span>${m.name}</span>
             </div>
-        `;
-    });
+        `).join('');
 }
 
 function cekSesiLogin() {
@@ -245,44 +244,46 @@ function logoutUser() {
     
     if(typeof showToast === 'function') showToast("Berhasil Keluar dari Sistem", "success");
 }
+
 function bukaModalAdminAuth() {
     let ulCabang = document.getElementById('list-cabang-admin');
-    let cabangHtml = '';
-    daftarCabang.forEach((c, i) => {
-        cabangHtml += `<li style="display:flex; justify-content:space-between; padding:8px 10px; background:#fff; margin-bottom:5px; border-radius:6px; border:1px solid #eee; align-items:center;">
-            ${escapeHTML(c)} <button class="btn-danger" style="padding:4px 8px; font-size:10px; border:none; background:transparent; color:var(--danger);" onclick="hapusCabang(${i})"><i class="fas fa-trash"></i></button>
-        </li>`;
-    });
-    if(ulCabang) ulCabang.innerHTML = cabangHtml; 
+    if(ulCabang) {
+        ulCabang.innerHTML = daftarCabang.map((c, i) => `
+            <li style="display:flex; justify-content:space-between; padding:8px 10px; background:#fff; margin-bottom:5px; border-radius:6px; border:1px solid #eee; align-items:center;">
+                ${escapeHTML(c)} <button class="btn-danger" style="padding:4px 8px; font-size:10px; border:none; background:transparent; color:var(--danger);" onclick="hapusCabang(${i})"><i class="fas fa-trash"></i></button>
+            </li>
+        `).join('');
+    }
     
     let selCabangPegawai = document.getElementById('new-pegawai-cabang');
     if(selCabangPegawai) {
-        selCabangPegawai.innerHTML = '<option value="">-- Pilih Cabang --</option>';
-        daftarCabang.forEach(c => selCabangPegawai.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+        let options = ['<option value="">-- Pilih Cabang --</option>'];
+        options.push(...daftarCabang.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`));
+        selCabangPegawai.innerHTML = options.join('');
     }
     
     let ulPegawai = document.getElementById('list-akun-pegawai');
-    let pegawaiHtml = ''; 
-    
-    daftarUser.forEach((u, i) => {
-        let badgeRole = u.role === 'owner' 
-            ? '<span style="background:var(--primary); color:var(--secondary); padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:5px;">OWNER</span>' 
-            : '<span style="background:var(--accent); color:var(--text-muted); padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:5px;">PEGAWAI</span>';
+    if(ulPegawai) {
+        ulPegawai.innerHTML = daftarUser.map((u, i) => {
+            let badgeRole = u.role === 'owner' 
+                ? '<span style="background:var(--primary); color:var(--secondary); padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:5px;">OWNER</span>' 
+                : '<span style="background:var(--accent); color:var(--text-muted); padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:5px;">PEGAWAI</span>';
 
-        let infoPin = `<button class="btn" style="background: #fee2e2; color: #b91c1c; padding: 4px 8px; border-radius: 6px; font-weight: 800; border: 1px dashed #ef4444; font-size: 11px; cursor: pointer;" onclick="resetPinPegawai(${i}, '${escapeHTML(u.username)}')">
-            <i class="fas fa-sync-alt"></i> Reset PIN ke 1234
-        </button>`;
+            let infoPin = `<button class="btn" style="background: #fee2e2; color: #b91c1c; padding: 4px 8px; border-radius: 6px; font-weight: 800; border: 1px dashed #ef4444; font-size: 11px; cursor: pointer;" onclick="resetPinPegawai(${i}, '${escapeHTML(u.username)}')">
+                <i class="fas fa-sync-alt"></i> Reset PIN ke 1234
+            </button>`;
 
-        pegawaiHtml += `<li style="display:flex; justify-content:space-between; padding:12px; border-bottom:1px solid var(--border-light); align-items:center; background: ${u.role === 'owner' ? '#f8fafc' : '#fff'};">
-            <div style="line-height: 1.6;">
-                <b style="color:var(--primary); font-size:14px;">${escapeHTML(u.username)}</b> ${badgeRole}<br>
-                <span style="font-size:11.5px; color:var(--text-muted);"><i class="fas fa-store"></i> ${escapeHTML(u.cabang)}</span><br>
-                ${infoPin}
-            </div>
-            <button class="btn-danger" onclick="hapusPegawai(${i}, '${u.role}')" title="Hapus Akun" style="padding: 10px; border-radius: 8px;"><i class="fas fa-trash"></i></button>
-        </li>`;
-    });
-    if(ulPegawai) ulPegawai.innerHTML = pegawaiHtml; 
+            return `
+            <li style="display:flex; justify-content:space-between; padding:12px; border-bottom:1px solid var(--border-light); align-items:center; background: ${u.role === 'owner' ? '#f8fafc' : '#fff'};">
+                <div style="line-height: 1.6;">
+                    <b style="color:var(--primary); font-size:14px;">${escapeHTML(u.username)}</b> ${badgeRole}<br>
+                    <span style="font-size:11.5px; color:var(--text-muted);"><i class="fas fa-store"></i> ${escapeHTML(u.cabang)}</span><br>
+                    ${infoPin}
+                </div>
+                <button class="btn-danger" onclick="hapusPegawai(${i}, '${u.role}')" title="Hapus Akun" style="padding: 10px; border-radius: 8px;"><i class="fas fa-trash"></i></button>
+            </li>`;
+        }).join('');
+    }
     
     if (typeof renderPelangganList === 'function') renderPelangganList();
     const modal = document.getElementById('admin-auth-modal');
@@ -382,6 +383,7 @@ function hapusCabang(idx) {
         }); 
     }
 }
+
 function bukaModalGantiPinUser() {
     let oldPinEl = document.getElementById('change-pin-old');
     let newPinEl = document.getElementById('change-pin-new');
