@@ -164,6 +164,8 @@ function initTabelHPP() {
     function calcHPP() { return true; } function updateHPPFromLaporan() { return true; }
 
     async function simpanPembelianBahan() {
+        if (typeof isDownloadingPDF !== 'undefined' && isDownloadingPDF) return;
+        window.isDownloadingPDF = true;
         let tglEl = document.getElementById('restock-tanggal');
         let tgl = tglEl ? tglEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
         let petugas = document.getElementById('restock-petugas').value || "Admin";
@@ -315,6 +317,7 @@ function initTabelHPP() {
             doc.save(`Pembelian_${tgl}_${Date.now()}.pdf`);
             hideLoading(); showToast("Data Disimpan & Struk Dicetak!", "success");
         }, 800);
+        setTimeout(() => { window.isDownloadingPDF = false; }, 1500);
     }
 
     function renderLaporanPenggunaan() {
@@ -323,8 +326,6 @@ function initTabelHPP() {
         
         let filterDateEl = document.getElementById('restock-tanggal');
         let filterDate = filterDateEl && filterDateEl.value ? filterDateEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
-        
-        // Ambil Data Cabang Filter
         let role = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
         let valOwner = document.getElementById('restock-cabang-owner') ? document.getElementById('restock-cabang-owner').value : "";
         let filterCabang = (role === 'owner') ? valOwner : ((typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "");
@@ -424,6 +425,8 @@ function initTabelHPP() {
     }
 
     async function cetakLaporanPenggunaanHarian() {
+        if (typeof isDownloadingPDF !== 'undefined' && isDownloadingPDF) return;
+        window.isDownloadingPDF = true;
         let filterDateEl = document.getElementById('restock-tanggal');
         let tgl = filterDateEl && filterDateEl.value ? filterDateEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
         
@@ -549,6 +552,7 @@ function initTabelHPP() {
             doc.save(`AuditBahan_${tgl}.pdf`); 
             hideLoading(); showToast('Laporan Audit Harian Selesai Diunduh!', 'success');
         }, 1000);
+        setTimeout(() => { window.isDownloadingPDF = false; }, 1500);
     }
     function updateAutoNoAdonan() {
         let tglChk = document.getElementById('chk-tanggal') ? document.getElementById('chk-tanggal').value : null;
@@ -766,12 +770,11 @@ function initTabelHPP() {
         if(filtered.length === 0) {
             tbodyHtml = `<tr><td colspan="6" class="empty-state"><i class="fas fa-folder-open"></i><br>Belum ada history produksi untuk cabang & tanggal tersebut.</td></tr>`;
         } else {
-            let reversedHistory = [...filtered].reverse();
-            reversedHistory.forEach(chk => {
+            tbodyHtml = [...filtered].reverse().map(chk => {
                 let realIdx = checklistHistory.findIndex(orig => orig.id === chk.id);
                 let jam = chk.waktu_generate ? chk.waktu_generate.split(' ')[1] || chk.waktu_generate : '--:--';
                 
-                tbodyHtml += `<tr>
+                return `<tr>
                     <td data-label="Tgl & Waktu" style="padding: 12px 10px; font-size:12.5px;"><strong>${chk.tgl}</strong><br><small style="color: var(--text-muted); font-weight: 600;">${jam}</small></td>
                     <td data-label="No. Adonan" style="padding: 12px 10px;"><span style="background: var(--primary); color: #fff; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.5px;">${chk.no}</span></td>
                     <td data-label="Pegawai" style="padding: 12px 10px; font-weight: 600;">${escapeHTML(chk.petugas)}</td>
@@ -782,7 +785,7 @@ function initTabelHPP() {
                         <button class="btn-danger" style="background: #fee2e2; color: #ef4444; border: 1px solid #fca5a5; padding: 6px 12px; font-size: 11px; border-radius: 8px; cursor: pointer;" onclick="hapusChecklistHistory(${realIdx})" title="Hapus"><i class="fas fa-trash-alt"></i></button>
                     </td>
                 </tr>`;
-            });
+            }).join('');
         }
         
         tbody.innerHTML = tbodyHtml;
@@ -796,66 +799,78 @@ function initTabelHPP() {
         });
     }
     async function cetakChecklistStrukPDF(idx, mode = 'download') { 
+        if (typeof isDownloadingPDF !== 'undefined' && isDownloadingPDF) return;
+        window.isDownloadingPDF = true;
+
         let ready = await initPdfModules();
-        if (!ready) return;
+        if (!ready) { window.isDownloadingPDF = false; return; }
+
         let chk = checklistHistory[idx];
         showLoading('Menyiapkan Struk (Merapikan Margin)...');
 
         setTimeout(() => {
-            const { jsPDF } = window.jspdf;
-            let totalPanjang = 80 + (chk.items.length * 8.5); 
-            const doc = new jsPDF('p', 'mm', [58, totalPanjang]);
+            try {
+                const { jsPDF } = window.jspdf;
+                let totalPanjang = 80 + (chk.items.length * 8.5); 
+                const doc = new jsPDF('p', 'mm', [58, totalPanjang]);
 
-            doc.setFontSize(14); doc.setFont("helvetica", "bold");
-            doc.text("PENGGUNAAN BAHAN", 29, 12, {align: 'center'});
-            doc.setFontSize(12); doc.text("BOLU SAKINAH", 29, 17, {align: 'center'});
-            
-            doc.setFont("helvetica", "normal"); doc.setFontSize(10.5);
-            doc.text(`Tgl : ${chk.waktu_generate}`, 3, 27);
-            doc.text(`Pegawai: ${chk.petugas}`, 3, 33);
-            doc.text(`Adonan : ${chk.no}`, 3, 39);
-            doc.text(`Bolu   : ${chk.prod}`, 3, 45);
-            doc.text(`Jumlah : ${chk.qty} Loyang`, 3, 51);
+                doc.setFontSize(14); doc.setFont("helvetica", "bold");
+                doc.text("PENGGUNAAN BAHAN", 29, 12, {align: 'center'});
+                doc.setFontSize(12); doc.text("BOLU SAKINAH", 29, 17, {align: 'center'});
+                
+                doc.setFont("helvetica", "normal"); doc.setFontSize(10.5);
+                doc.text(`Tgl : ${chk.waktu_generate}`, 3, 27);
+                doc.text(`Pegawai: ${chk.petugas}`, 3, 33);
+                doc.text(`Adonan : ${chk.no}`, 3, 39);
+                doc.text(`Bolu   : ${chk.prod}`, 3, 45);
+                doc.text(`Jumlah : ${chk.qty} Loyang`, 3, 51);
 
-            doc.setLineWidth(0.5);
-            doc.line(3, 55, 55, 55);
+                doc.setLineWidth(0.5);
+                doc.line(3, 55, 55, 55);
 
-            let currentY = 63;
-            doc.setFontSize(10.5); doc.setFont("helvetica", "bold");
-            
-            chk.items.forEach(item => {
-                let finalButuh = item.butuh;
-                let finalUnit = item.unit;
-    
-                let namaBahan = item.nama;
-                if (namaBahan.length > 12) {
-                    namaBahan = namaBahan.substring(0, 12) + '..';
+                let currentY = 63;
+                doc.setFontSize(10.5); doc.setFont("helvetica", "bold");
+                
+                chk.items.forEach(item => {
+                    let finalButuh = item.butuh;
+                    let finalUnit = item.unit;
+        
+                    let namaBahan = item.nama;
+                    if (namaBahan.length > 12) {
+                        namaBahan = namaBahan.substring(0, 12) + '..';
+                    }
+
+                    doc.rect(3, currentY - 3.5, 4.5, 4.5); 
+                    
+                    if (item.checked) {
+                        doc.setLineWidth(0.8); 
+                        doc.line(3.8, currentY - 1.5, 4.8, currentY - 0.2); 
+                        doc.line(4.8, currentY - 0.2, 6.8, currentY - 2.8); 
+                        doc.setLineWidth(0.5); 
+                    }
+                    
+                    doc.text(`${namaBahan}`, 9, currentY);
+                    doc.text(`${finalButuh} ${finalUnit}`, 55, currentY, {align: 'right'});
+                    
+                    currentY += 8.5; 
+                });
+                
+                if (mode === 'open') {
+                    window.open(URL.createObjectURL(doc.output("blob")), "_blank");
+                    hideLoading();
+                    if(typeof showToast === 'function') showToast('Struk Berhasil Dibuka di Tab Baru!', 'success');
+                } else {
+                    doc.save(`Struk_${chk.no}.pdf`);
+                    hideLoading();
+                    if(typeof showToast === 'function') showToast('Struk Berhasil Diunduh!', 'success');
                 }
-
-                doc.rect(3, currentY - 3.5, 4.5, 4.5); 
-                
-                if (item.checked) {
-                    doc.setLineWidth(0.8); 
-                    doc.line(3.8, currentY - 1.5, 4.8, currentY - 0.2); 
-                    doc.line(4.8, currentY - 0.2, 6.8, currentY - 2.8); 
-                    doc.setLineWidth(0.5); 
-                }
-                
-                doc.text(`${namaBahan}`, 9, currentY);
-                doc.text(`${finalButuh} ${finalUnit}`, 55, currentY, {align: 'right'});
-                
-                currentY += 8.5; 
-            });
-            if (mode === 'open') {
-                window.open(URL.createObjectURL(doc.output("blob")), "_blank");
-                hideLoading();
-                showToast('Struk Berhasil Dibuka di Tab Baru!', 'success');
-            } else {
-                doc.save(`Struk_${chk.no}.pdf`);
-                hideLoading();
-                showToast('Struk Berhasil Diunduh!', 'success');
+            } catch (e) {
+                console.error("Gagal cetak PDF:", e);
+                if(typeof showToast === 'function') showToast("Gagal mencetak struk.", "error");
+            } finally {
+                if(typeof hideLoading === 'function') hideLoading();
+                setTimeout(() => { window.isDownloadingPDF = false; }, 1000);
             }
-            
         }, 500);
     }
     function renderHppInput() {
@@ -869,7 +884,7 @@ function initTabelHPP() {
     function updateHPPFromLaporan() { 
         if (typeof initTabelHPP === 'function') initTabelHPP(); 
     }
-    setInterval(() => {
+    let _produksiInitTimer = setInterval(() => {
         if (!sesiAktif) return;
         
         let petEl = document.getElementById('restock-petugas');
@@ -925,5 +940,8 @@ function initTabelHPP() {
                 selectFilterStok.innerHTML = `<option value="${escapeHTML(userCabang)}">${escapeHTML(userCabang)}</option>`;
                 selectFilterStok.disabled = true;
             }
+        }
+        if (typeof daftarCabang !== 'undefined' && daftarCabang.length > 0) {
+            clearInterval(_produksiInitTimer);
         }
     }, 1000);
