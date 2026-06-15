@@ -7,8 +7,6 @@ function loadData() {
     showLoading('Menyiapkan Sistem (Menarik Data Atomic)...');
     const BATAS_WAKTU_MS = 60 * 24 * 60 * 60 * 1000;
     const cutoffTimestamp = Date.now() - BATAS_WAKTU_MS;
-
-    // OPTIMASI: Melindungi masing-masing request agar tidak saling menggagalkan (Anti-Crash)
     Promise.all([
         db.collection('resep_bolu').get().catch(e => { console.warn("Gagal load resep", e); return { empty: true, forEach: ()=>{} }; }),
         db.collection('bahan_baku').get().catch(e => { console.warn("Gagal load bahan", e); return { empty: true, forEach: ()=>{} }; }),
@@ -2641,18 +2639,21 @@ function renderListPelangganDB() {
         
         tbody.innerHTML += `
             <tr style="border-bottom: 1px solid #e2e8f0;">
-                <td style="padding: 12px; font-weight: 800; color: var(--primary);">
+                <td style="padding: 8px 4px; font-weight: 800; color: var(--primary); font-size: 11.5px; line-height: 1.2;">
                     ${escapeHTML(p.nama)}
-                    <br><small style="color: var(--text-muted); font-weight: 600;">${escapeHTML(p.alamat || '-')}</small>
+                    <br><small style="color: var(--text-muted); font-weight: 600; font-size: 9.5px;">${escapeHTML(p.alamat || '-')}</small>
                 </td>
-                <td style="padding: 12px;">
-                    <span style="background: #e0f2fe; color: #0284c7; padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 800;">${escapeHTML(p.kategori)}</span>
+                <td style="padding: 8px 4px;">
+                    <span style="background: #e0f2fe; color: #0284c7; padding: 3px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 800; white-space: nowrap;">${escapeHTML(p.kategori)}</span>
                 </td>
-                <td style="padding: 12px; color: #16a34a; font-weight: 800; font-size: 12px;">
+                <td style="padding: 8px 4px; color: #16a34a; font-weight: 800; font-size: 10.5px; line-height: 1.2;">
                     <i class="fas fa-store"></i> ${escapeHTML(p.cabang)}
                 </td>
-                <td style="padding: 12px; text-align: center;">
-                    <button onclick="hapusPelangganDB(${originalIdx})" style="background: #fee2e2; color: #ef4444; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer;"><i class="fas fa-trash-alt"></i></button>
+                <td style="padding: 8px 4px; text-align: center;">
+                    <div style="display: flex; gap: 4px; justify-content: center;">
+                        <button onclick="bukaEditPelanggan('${p.id}')" style="background: #fef3c7; color: #d97706; border: none; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; font-size: 11px; padding: 0;"><i class="fas fa-edit"></i></button>
+                        <button onclick="hapusPelangganDB(${originalIdx})" style="background: #fee2e2; color: #ef4444; border: none; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; font-size: 11px; padding: 0;"><i class="fas fa-trash-alt"></i></button>
+                    </div>
                 </td>
             </tr>
         `;
@@ -2674,11 +2675,14 @@ function renderListSupplierDB() {
         let originalIdx = window.daftarSupplier.findIndex(orig => orig.id === s.id);
         tbody.innerHTML += `
             <tr style="border-bottom: 1px solid #e2e8f0;">
-                <td style="padding: 12px; font-weight: 800; color: var(--primary);">${escapeHTML(s.nama)}</td>
-                <td style="padding: 12px; color: var(--text-muted);">${escapeHTML(s.alamat || '-')}</td>
-                <td style="padding: 12px; color: #16a34a; font-weight: 800;"><i class="fas fa-store"></i> ${escapeHTML(s.cabang)}</td>
-                <td style="padding: 12px; text-align: center;">
-                    <button onclick="hapusSupplierDB(${originalIdx})" style="background: #fee2e2; color: #ef4444; border: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer;"><i class="fas fa-trash-alt"></i></button>
+                <td style="padding: 8px 4px; font-weight: 800; color: var(--primary); font-size: 11.5px; line-height: 1.2;">${escapeHTML(s.nama)}</td>
+                <td style="padding: 8px 4px; color: var(--text-muted); font-size: 10.5px; line-height: 1.2;">${escapeHTML(s.alamat || '-')}</td>
+                <td style="padding: 8px 4px; color: #16a34a; font-weight: 800; font-size: 10.5px; line-height: 1.2;"><i class="fas fa-store"></i> ${escapeHTML(s.cabang)}</td>
+                <td style="padding: 8px 4px; text-align: center;">
+                    <div style="display: flex; gap: 4px; justify-content: center;">
+                        <button onclick="bukaEditSupplier('${s.id}')" style="background: #fef3c7; color: #d97706; border: none; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; font-size: 11px; padding: 0;"><i class="fas fa-edit"></i></button>
+                        <button onclick="hapusSupplierDB(${originalIdx})" style="background: #fee2e2; color: #ef4444; border: none; width: 26px; height: 26px; border-radius: 6px; cursor: pointer; font-size: 11px; padding: 0;"><i class="fas fa-trash-alt"></i></button>
+                    </div>
                 </td>
             </tr>
         `;
@@ -2826,4 +2830,106 @@ function hapusHistoryFin(idFin, tipeModal) {
         
         showToast("Riwayat berhasil dihapus permanen dari Cloud!", "success");
     });
+}
+// ========================================================
+// LOGIKA SISTEM EDIT PELANGGAN & SUPPLIER (AKURASI 100%)
+// ========================================================
+
+function bukaEditPelanggan(id) {
+    let p = pelanggan.find(x => x.id === id);
+    if (!p) return;
+    
+    document.getElementById('edit-cust-id').value = p.id;
+    document.getElementById('edit-cust-nama').value = p.nama;
+    document.getElementById('edit-cust-kategori').value = p.kategori || "Konsumen";
+    document.getElementById('edit-cust-alamat').value = p.alamat || "";
+    
+    let selectCbg = document.getElementById('edit-cust-cabang');
+    if (selectCbg && typeof daftarCabang !== 'undefined') {
+        selectCbg.innerHTML = '';
+        daftarCabang.forEach(c => {
+            selectCbg.innerHTML += `<option value="${escapeHTML(c)}" ${p.cabang === c ? 'selected' : ''}>${escapeHTML(c)}</option>`;
+        });
+    }
+
+    let modal = document.getElementById('modal-edit-pelanggan');
+    if (modal) {
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => modal.classList.add('show'));
+    }
+}
+
+function simpanEditPelanggan() {
+    let id = document.getElementById('edit-cust-id').value;
+    let nama = document.getElementById('edit-cust-nama').value.trim();
+    let kategori = document.getElementById('edit-cust-kategori').value;
+    let alamat = document.getElementById('edit-cust-alamat').value.trim();
+    let cabang = document.getElementById('edit-cust-cabang').value;
+
+    if (!nama) return showToast("Nama pelanggan wajib diisi!", "error");
+
+    let pIndex = pelanggan.findIndex(x => x.id === id);
+    if (pIndex === -1) return showToast("Data tidak ditemukan!", "error");
+    let exist = pelanggan.find(p => p.id !== id && p.nama.toLowerCase() === nama.toLowerCase() && p.cabang === cabang);
+    if (exist) return showToast("Nama ini sudah dipakai di cabang tersebut!", "error");
+
+    pelanggan[pIndex].nama = nama;
+    pelanggan[pIndex].kategori = kategori;
+    pelanggan[pIndex].alamat = alamat;
+    pelanggan[pIndex].cabang = cabang;
+
+    saveData(); 
+    renderListPelangganDB(); 
+    if(typeof renderPelangganList === 'function') renderPelangganList(); 
+    
+    tutupModal('modal-edit-pelanggan');
+    showToast("Data pelanggan berhasil diperbarui!", "success");
+}
+
+function bukaEditSupplier(id) {
+    let s = window.daftarSupplier.find(x => x.id === id);
+    if (!s) return;
+    
+    document.getElementById('edit-supp-id').value = s.id;
+    document.getElementById('edit-supp-nama').value = s.nama;
+    document.getElementById('edit-supp-alamat').value = s.alamat || "";
+    
+    let selectCbg = document.getElementById('edit-supp-cabang');
+    if (selectCbg && typeof daftarCabang !== 'undefined') {
+        selectCbg.innerHTML = '';
+        daftarCabang.forEach(c => {
+            selectCbg.innerHTML += `<option value="${escapeHTML(c)}" ${s.cabang === c ? 'selected' : ''}>${escapeHTML(c)}</option>`;
+        });
+    }
+
+    let modal = document.getElementById('modal-edit-supplier');
+    if (modal) {
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => modal.classList.add('show'));
+    }
+}
+
+function simpanEditSupplier() {
+    let id = document.getElementById('edit-supp-id').value;
+    let nama = document.getElementById('edit-supp-nama').value.trim();
+    let alamat = document.getElementById('edit-supp-alamat').value.trim();
+    let cabang = document.getElementById('edit-supp-cabang').value;
+
+    if (!nama) return showToast("Nama supplier wajib diisi!", "error");
+
+    let sIndex = window.daftarSupplier.findIndex(x => x.id === id);
+    if (sIndex === -1) return showToast("Data tidak ditemukan!", "error");
+    let exist = window.daftarSupplier.find(s => s.id !== id && s.nama.toLowerCase() === nama.toLowerCase() && s.cabang === cabang);
+    if (exist) return showToast("Nama toko sudah dipakai di cabang tersebut!", "error");
+
+    window.daftarSupplier[sIndex].nama = nama;
+    window.daftarSupplier[sIndex].alamat = alamat;
+    window.daftarSupplier[sIndex].cabang = cabang;
+
+    saveData(); 
+    renderListSupplierDB();
+    if(typeof renderSupplierList === 'function') renderSupplierList(); 
+
+    tutupModal('modal-edit-supplier');
+    showToast("Data supplier berhasil diperbarui!", "success");
 }
