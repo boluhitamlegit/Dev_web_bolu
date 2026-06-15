@@ -1,7 +1,7 @@
 {
-  "versi": "Update V 2.3",
-  "tanggal": "13 Juni 2026",
+  "versi": "Patch V 2.3",
+  "tanggal": "16 Juni 2026",
   "fitur": [
-    "Optimaslisasi Performa Aplikasi"
+    "Penambahan fitur edit database Pelanggan dan Toko"
 ]
 }
