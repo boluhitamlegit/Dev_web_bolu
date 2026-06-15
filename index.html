@@ -284,10 +284,10 @@
             <table style="width: 100%; font-size: 13px;">
                 <thead style="position: sticky; top: 0; background: #f8fafc; z-index: 1;">
                     <tr>
-                        <th style="padding: 12px;">Nama</th>
-                        <th style="padding: 12px;">Kategori</th>
-                        <th style="padding: 12px;">Cabang</th>
-                        <th style="padding: 12px; text-align: center;">Aksi</th>
+                        <th style="padding: 8px 4px; font-size: 11px;">Nama</th>
+                        <th style="padding: 8px 4px; font-size: 11px;">Kategori</th>
+                        <th style="padding: 8px 4px; font-size: 11px;">Cabang</th>
+                        <th style="padding: 8px 4px; font-size: 11px; text-align: center; width: 60px;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody id="list-pelanggan-db-body"></tbody>
@@ -1749,10 +1749,10 @@
             <table class="table" style="width: 100%; margin: 0; font-size: 13px;">
                 <thead style="position: sticky; top: 0; background: #f8fafc; z-index: 2;">
                     <tr>
-                        <th>Nama Toko</th>
-                        <th>Keterangan</th>
-                        <th>Cabang</th>
-                        <th class="text-center" style="width: 60px;">Aksi</th>
+                        <th style="padding: 8px 4px; font-size: 11px;">Nama Toko</th>
+                        <th style="padding: 8px 4px; font-size: 11px;">Keterangan</th>
+                        <th style="padding: 8px 4px; font-size: 11px;">Cabang</th>
+                        <th style="padding: 8px 4px; font-size: 11px; text-align: center; width: 60px;">Aksi</th>
                     </tr>
                 </thead>
                 <tbody id="list-supplier-db-body"></tbody>
@@ -1760,5 +1760,57 @@
         </div>
     </div>
 </div>
+<div id="modal-edit-pelanggan" class="modal-overlay" style="z-index: 3500;">
+        <div class="modal-box" style="max-width: 500px; width: 95%;">
+            <button class="btn-close" onclick="tutupModal('modal-edit-pelanggan')">&times;</button>
+            <h2 style="margin-bottom: 20px;"><i class="fas fa-user-edit" style="color:#f59e0b;"></i> Edit Data Pelanggan</h2>
+            
+            <input type="hidden" id="edit-cust-id">
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">UBAH CABANG</label>
+                <select id="edit-cust-cabang" class="custom-select" style="background: #f8fafc; border: 1px solid #cbd5e1; width: 100%; border-radius: 8px; font-weight: 800; height: 46px;"></select>
+            </div>
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">NAMA PELANGGAN</label>
+                <input type="text" id="edit-cust-nama" style="background: #fff; width: 100%; height: 46px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 15px; font-weight: 800;">
+            </div>
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">KATEGORI</label>
+                <select id="edit-cust-kategori" style="background: #fff; width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; font-weight: 800; height: 46px; padding: 0 15px;">
+                    <option value="Konsumen">Konsumen / Umum</option>
+                    <option value="Toko">Mitra Toko</option>
+                    <option value="Sub-Agen">Sub-Agen</option> 
+                    <option value="Agen">Agen Besar</option>
+                </select>
+            </div>
+            <div class="form-group" style="margin-bottom: 25px;">
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">ALAMAT / DAERAH</label>
+                <input type="text" id="edit-cust-alamat" style="background: #fff; width: 100%; height: 46px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 15px;">
+            </div>
+            <button class="btn btn-warning" onclick="simpanEditPelanggan()" style="width: 100%; height: 48px; background: #f59e0b; color: white; border: none; font-weight: 800;"><i class="fas fa-save"></i> Simpan Perubahan</button>
+        </div>
+    </div>
+
+    <div id="modal-edit-supplier" class="modal-overlay" style="z-index: 3500;">
+        <div class="modal-box" style="max-width: 500px; width: 95%;">
+            <button class="btn-close" onclick="tutupModal('modal-edit-supplier')">&times;</button>
+            <h2 style="margin-bottom: 20px;"><i class="fas fa-edit" style="color:#f59e0b;"></i> Edit Data Toko/Supplier</h2>
+            
+            <input type="hidden" id="edit-supp-id">
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">UBAH CABANG</label>
+                <select id="edit-supp-cabang" class="custom-select" style="background: #f8fafc; border: 1px solid #cbd5e1; width: 100%; border-radius: 8px; font-weight: 800; height: 46px;"></select>
+            </div>
+            <div class="form-group" style="margin-bottom: 15px;">
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">NAMA TOKO/SUPPLIER</label>
+                <input type="text" id="edit-supp-nama" style="background: #fff; width: 100%; height: 46px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 15px; font-weight: 800;">
+            </div>
+            <div class="form-group" style="margin-bottom: 25px;">
+                <label style="font-size: 11px; font-weight: 800; color: var(--text-muted);">KETERANGAN / ALAMAT</label>
+                <input type="text" id="edit-supp-alamat" style="background: #fff; width: 100%; height: 46px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 15px;">
+            </div>
+            <button class="btn btn-warning" onclick="simpanEditSupplier()" style="width: 100%; height: 48px; background: #f59e0b; color: white; border: none; font-weight: 800;"><i class="fas fa-save"></i> Simpan Perubahan</button>
+        </div>
+    </div>
 </body>
 </html>
