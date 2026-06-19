@@ -1787,8 +1787,9 @@ window.renderHomeMenu = function() {
     let cTxt = document.getElementById("home-cabang-text");
     if(uTxt) uTxt.innerText = sesiAktif.username;
     if(cTxt) cTxt.innerText = sesiAktif.cabang;
-  
+
     if (typeof updateHeroWidget === 'function') updateHeroWidget();
+
     let omsetCard = document.getElementById("omset-global-card");
     if(omsetCard) {
         if(sesiAktif.role === 'owner') {
@@ -1803,20 +1804,25 @@ window.renderHomeMenu = function() {
     e.innerHTML = "";
     
     let a = [
-        {id:"page-penjualan", name:"Kasir Penjualan", icon:"fa-cash-register", bg:"#b9ff66", ownerOnly: false},
-        {id:"page-stok", name:"Pemantauan Stok", icon:"fa-boxes", bg:"#fef3c7", ownerOnly: false}, 
-        {id:"page-pesanan", name:"Rekap Pesanan", icon:"fa-clipboard-list", bg:"#e0f2fe", ownerOnly: false},
-        {id:"page-checklist", name:"Checklist Bahan", icon:"fa-clipboard-check", bg:"#f3e8ff", ownerOnly: false},
-        {id:"page-hpp", name:"Restock Bahan", icon:"fa-shopping-cart", bg:"#ffedd5", ownerOnly: true},
-        {id:"page-buku-keuangan", name:"Buku Keuangan Terpadu", icon:"fa-landmark", bg:"#dcfce7", ownerOnly: true},
-        {id:"page-dashboard", name:"Laba Dan Rugi", icon:"fa-chart-pie", bg:"#ccfbf1", ownerOnly: true},
-        {id:"page-pengaturan", name:"Database Master", icon:"fa-tools", bg:"#f1f5f9", ownerOnly: true}
+        { id: 'page-absensi', name: 'Absensi Harian', icon: 'fa-fingerprint', bg: '#bae6fd', ownerOnly: false }, 
+        { id: 'page-penjualan', name: 'Kasir Penjualan', icon: 'fa-cash-register', bg: '#b9ff66', ownerOnly: false },
+        { id: 'page-pesanan', name: 'Rekap Pesanan', icon: 'fa-clipboard-list', bg: '#e0f2fe', ownerOnly: false },
+        { id: 'page-checklist', name: 'Checklist Bahan', icon: 'fa-clipboard-check', bg: '#f3e8ff', ownerOnly: false },
+        { id: 'page-hpp', name: 'Pembelian Bahan', icon: 'fa-boxes', bg: '#ffedd5', ownerOnly: true },
+        { id: 'page-dashboard', name: 'Dashboard Laba', icon: 'fa-chart-pie', bg: '#ccfbf1', ownerOnly: true },
+        { id: 'page-kas', name: 'Buku Kas', icon: 'fa-wallet', bg: '#fee2e2', ownerOnly: true },
+        { id: 'page-pengaturan', name: 'Database Master', icon: 'fa-tools', bg: '#f1f5f9', ownerOnly: true }
     ];
     
     a.forEach(item => {
         if(item.ownerOnly && sesiAktif.role !== "owner") return;
+        let actionClick = `bukaPage('${item.id}', null)`;
+        if (item.id === 'page-absensi') {
+            actionClick = `bukaPage('page-absensi', null); if(typeof renderAbsensi === 'function') renderAbsensi();`;
+        }
+        
         e.innerHTML += `
-            <div class="accurate-menu-btn" onclick="bukaPage('${item.id}', null)">
+            <div class="accurate-menu-btn" onclick="${actionClick}">
                 <div class="icon-wrapper" style="background: ${item.bg}; color: var(--primary);">
                     <i class="fas ${item.icon}"></i>
                 </div>
@@ -2361,13 +2367,8 @@ async function syncKeCloudSecaraAtomic() {
     }
 }
 
-// ========================================================
-// OPTIMASI: initAtomicListeners (Mesin Pengingat Data Cloud)
-// ========================================================
 function initAtomicListeners() {
     if (typeof isFirebaseReady === 'undefined' || !isFirebaseReady || typeof db === 'undefined') return;
-
-    // Helper untuk menyamakan urutan objek (Harus kembar dengan yang ada di fungsi Sync)
     const hashData = (obj) => {
         if (obj === null || typeof obj !== 'object') return obj;
         if (Array.isArray(obj)) return obj.map(hashData);
@@ -2392,8 +2393,6 @@ function initAtomicListeners() {
                 
                 if (typeof lastCloudSyncHash !== 'undefined') {
                     let key = koleksi + "_" + dataAwan.id;
-                    
-                    // PERBAIKAN: Sistem kini "menghafal" wujud asli data langsung dari Cloud
                     if (change.type === "removed") {
                         delete lastCloudSyncHash[key];
                     } else {
@@ -2831,9 +2830,6 @@ function hapusHistoryFin(idFin, tipeModal) {
         showToast("Riwayat berhasil dihapus permanen dari Cloud!", "success");
     });
 }
-// ========================================================
-// LOGIKA SISTEM EDIT PELANGGAN & SUPPLIER (AKURASI 100%)
-// ========================================================
 
 function bukaEditPelanggan(id) {
     let p = pelanggan.find(x => x.id === id);
@@ -2932,4 +2928,360 @@ function simpanEditSupplier() {
 
     tutupModal('modal-edit-supplier');
     showToast("Data supplier berhasil diperbarui!", "success");
+}
+let dataAbsensi = []; 
+
+window.renderAbsensi = function() {
+    const listBody = document.getElementById('tabel-absensi-body');
+    if (!listBody) return;
+
+    let userRole = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
+    let userCabang = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "Pusat Tasikmalaya";
+    let username = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : "";
+    let tglFilterEl = document.getElementById('filter-tgl-absensi');
+    let targetDate = (tglFilterEl && tglFilterEl.value) ? tglFilterEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10));
+    if(tglFilterEl && !tglFilterEl.value) tglFilterEl.value = targetDate;
+    
+    let headerDateEl = document.getElementById('header-date-absensi');
+    if(headerDateEl) {
+        let optionsDate = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+        headerDateEl.innerText = "Periode: " + new Date(targetDate).toLocaleDateString('id-ID', optionsDate);
+    }
+
+    let selectOwner = document.getElementById('filter-cabang-owner-absensi');
+    let selectStatus = document.getElementById('filter-status-absensi');
+    let filterCabang = "";
+    let filterStatus = selectStatus ? selectStatus.value : "semua";
+    let wrapTgl = document.getElementById('filter-box-tgl');
+    let wrapCabang = document.getElementById('wrapper-cabang-absensi');
+    let divPegawai = document.getElementById('filter-cabang-pegawai-absensi');
+    let cardBelum = document.getElementById('card-sum-belum');
+    let panelAdmin = document.getElementById('panel-aksi-absensi-admin');
+    let panelPegawai = document.getElementById('panel-aksi-absensi-pegawai');
+
+    if (userRole === 'owner') {
+        if (divPegawai) divPegawai.style.display = 'none';
+        if (selectOwner) {
+            selectOwner.style.display = 'block';
+            if (selectOwner.options.length === 0 && typeof daftarCabang !== 'undefined') {
+                selectOwner.innerHTML = `<option value="semua">-- Semua Cabang --</option>`;
+                daftarCabang.forEach(c => selectOwner.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+            }
+            filterCabang = selectOwner.value;
+        }
+        if(wrapTgl) wrapTgl.style.display = "block";
+        if(wrapCabang) wrapCabang.style.display = "block";
+        if(cardBelum) cardBelum.style.display = "flex";
+        if(panelAdmin) panelAdmin.style.display = "block";
+        if(panelPegawai) panelPegawai.style.display = "none";
+    } else {
+        if (selectOwner) selectOwner.style.display = 'none';
+        if (divPegawai) {
+            divPegawai.style.display = 'flex';
+            divPegawai.innerHTML = `<i class="fas fa-store" style="margin-right:8px; color:var(--text-muted);"></i> ${escapeHTML(userCabang)}`;
+        }
+        filterCabang = userCabang;
+        if(wrapTgl) wrapTgl.style.display = "none";
+        if(wrapCabang) wrapCabang.style.display = "block";
+        if(cardBelum) cardBelum.style.display = "none";
+        if(panelAdmin) panelAdmin.style.display = "none";
+        if(panelPegawai) panelPegawai.style.display = "block";
+    }
+
+    let totalHadir = 0;
+    let totalTelat = 0;
+    let totalBelum = 0;
+    let cardsHtml = '';
+    if (userRole === 'owner') {
+        let listPegawai = (typeof daftarUser !== 'undefined' ? daftarUser : []).filter(u => u.role === 'pegawai');
+        if (filterCabang !== 'semua' && filterCabang !== '') {
+            listPegawai = listPegawai.filter(u => u.cabang === filterCabang);
+        }
+
+        let renderedData = [];
+        listPegawai.forEach(pegawai => {
+            let absenRecord = dataAbsensi.find(a => a.user === pegawai.username && a.tgl === targetDate);
+            let status = "Belum";
+            let jamInfo = "-";
+
+            if (absenRecord) {
+                let isTelat = absenRecord.jam_masuk > "08:15"; 
+                status = isTelat ? "Terlambat" : "Hadir";
+                jamInfo = absenRecord.jam_masuk;
+            }
+
+            if (filterStatus === "semua" || filterStatus === status) {
+                renderedData.push({ nama: pegawai.username, cabang: pegawai.cabang, status: status, jam: jamInfo });
+            }
+            
+            if (status === "Hadir") totalHadir++;
+            else if (status === "Terlambat") totalTelat++;
+            else totalBelum++;
+        });
+
+        renderedData.sort((a,b) => a.nama.localeCompare(b.nama));
+
+        if (renderedData.length === 0) {
+            cardsHtml = `<div style="text-align:center; padding:40px 20px; font-weight:700; color:var(--text-muted); font-size:13px; background:#ffffff; border-radius:12px; border:2px dashed var(--border);"><i class="fas fa-folder-open" style="font-size:24px; margin-bottom:10px; color:var(--border);"></i><br>Tidak ada data absensi untuk filter ini.</div>`;
+        } else {
+            cardsHtml = renderedData.map((d) => {
+                let sTheme = { bg: '#f1f5f9', color: '#64748b', badge: '#f1f5f9', badgeBorder: '#cbd5e1', badgeText: '#64748b', text: 'BELUM SCAN', icon: 'fa-user-times' };
+                if (d.status === 'Hadir') sTheme = { bg: '#dcfce7', color: '#16a34a', badge: '#dcfce7', badgeBorder: '#86efac', badgeText: '#16a34a', text: 'HADIR', icon: 'fa-user-check' };
+                else if (d.status === 'Terlambat') sTheme = { bg: '#fee2e2', color: '#dc2626', badge: '#fee2e2', badgeBorder: '#fca5a5', badgeText: '#dc2626', text: 'TELAT', icon: 'fa-user-clock' };
+
+                return `
+                <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 15px; box-shadow: 2px 2px 0 var(--border); display: flex; align-items: center; justify-content: space-between;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="width: 42px; height: 42px; border-radius: 10px; background: ${sTheme.bg}; color: ${sTheme.color}; display: flex; align-items: center; justify-content: center; font-size: 18px; border: 1px solid ${sTheme.badgeBorder};">
+                            <i class="fas ${sTheme.icon}"></i>
+                        </div>
+                        <div>
+                            <div style="font-size: 14px; font-weight: 900; color: var(--primary); margin-bottom: 2px;">${escapeHTML(d.nama)}</div>
+                            <div style="font-size: 11px; color: var(--text-muted); font-weight: 700;"><i class="fas fa-store" style="margin-right: 4px;"></i>${escapeHTML(d.cabang)}</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+                        <span style="background: ${sTheme.badge}; color: ${sTheme.badgeText}; border: 1px solid ${sTheme.badgeBorder}; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.5px;">${sTheme.text}</span>
+                        <div style="font-size: 13px; font-weight: 900; color: var(--primary);"><i class="far fa-clock" style="margin-right: 4px; color: var(--text-muted);"></i>${d.jam}</div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+    } 
+    else {
+        let inputBulanPegawai = document.getElementById('filter-bulan-pegawai-absensi');
+        let isBulanLama = inputBulanPegawai && inputBulanPegawai.value !== "";
+        let renderedData = [];
+        
+        let hariIniStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+        
+        if (isBulanLama) {
+            let thn = parseInt(inputBulanPegawai.value.split('-')[0]);
+            let bln = parseInt(inputBulanPegawai.value.split('-')[1]) - 1;
+            let jmlHari = new Date(thn, bln + 1, 0).getDate();
+            
+            for (let i = jmlHari; i >= 1; i--) {
+                let iterDate = new Date(thn, bln, i);
+                let offset = iterDate.getTimezoneOffset() * 60000;
+                let tglStr = (new Date(iterDate - offset)).toISOString().slice(0, 10);
+                if (tglStr > hariIniStr) continue;
+
+                let absenRecord = dataAbsensi.find(a => a.user === username && a.tgl === tglStr);
+                let status = "Belum";
+                let jamInfo = "-";
+
+                if (absenRecord) {
+                    let isTelat = absenRecord.jam_masuk > "08:15";
+                    status = isTelat ? "Terlambat" : "Hadir";
+                    jamInfo = absenRecord.jam_masuk;
+                }
+
+                if (filterStatus === "semua" || filterStatus === status) {
+                    renderedData.push({ tgl: tglStr, status: status, jam: jamInfo });
+                }
+                
+                if (status === "Hadir") totalHadir++;
+                else if (status === "Terlambat") totalTelat++;
+            }
+        } else {
+            let dObj = new Date();
+            for (let i = 0; i < 7; i++) {
+                let iterDate = new Date(dObj);
+                iterDate.setDate(dObj.getDate() - i);
+                let offset = iterDate.getTimezoneOffset() * 60000;
+                let tglStr = (new Date(iterDate - offset)).toISOString().slice(0, 10);
+                
+                let absenRecord = dataAbsensi.find(a => a.user === username && a.tgl === tglStr);
+                let status = "Belum";
+                let jamInfo = "-";
+
+                if (absenRecord) {
+                    let isTelat = absenRecord.jam_masuk > "08:15";
+                    status = isTelat ? "Terlambat" : "Hadir";
+                    jamInfo = absenRecord.jam_masuk;
+                }
+
+                if (filterStatus === "semua" || filterStatus === status) {
+                    renderedData.push({ tgl: tglStr, status: status, jam: jamInfo });
+                }
+                
+                if (status === "Hadir") totalHadir++;
+                else if (status === "Terlambat") totalTelat++;
+            }
+        }
+
+        if (renderedData.length === 0) {
+            cardsHtml = `<div style="text-align:center; padding:40px 20px; font-weight:700; color:var(--text-muted); font-size:13px; background:#ffffff; border-radius:12px; border:2px dashed var(--border);">Tidak ada riwayat absensi.</div>`;
+        } else {
+            cardsHtml = renderedData.map(d => {
+                let sTheme = { bg: '#f1f5f9', color: '#64748b', badge: '#f1f5f9', badgeBorder: '#cbd5e1', badgeText: '#64748b', text: 'ALPA', icon: 'fa-calendar-times' };
+                if (d.status === 'Hadir') sTheme = { bg: '#dcfce7', color: '#16a34a', badge: '#dcfce7', badgeBorder: '#86efac', badgeText: '#16a34a', text: 'HADIR', icon: 'fa-calendar-check' };
+                else if (d.status === 'Terlambat') sTheme = { bg: '#fee2e2', color: '#dc2626', badge: '#fee2e2', badgeBorder: '#fca5a5', badgeText: '#dc2626', text: 'TELAT', icon: 'fa-calendar-minus' };
+
+                let displayTgl = new Date(d.tgl).toLocaleDateString('id-ID', {weekday:'short', day:'numeric', month:'short', year:'numeric'});
+
+                return `
+                <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 12px; padding: 15px; box-shadow: 2px 2px 0 var(--border); display: flex; align-items: center; justify-content: space-between;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="width: 42px; height: 42px; border-radius: 10px; background: ${sTheme.bg}; color: ${sTheme.color}; display: flex; align-items: center; justify-content: center; font-size: 18px; border: 1px solid ${sTheme.badgeBorder};">
+                            <i class="fas ${sTheme.icon}"></i>
+                        </div>
+                        <div>
+                            <div style="font-size: 13px; font-weight: 900; color: var(--primary); margin-bottom: 2px;">${displayTgl}</div>
+                            <div style="font-size: 11px; color: var(--text-muted); font-weight: 700;">Catatan Harian</div>
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
+                        <span style="background: ${sTheme.badge}; color: ${sTheme.badgeText}; border: 1px solid ${sTheme.badgeBorder}; padding: 4px 8px; border-radius: 6px; font-size: 10px; font-weight: 900; letter-spacing: 0.5px;">${sTheme.text}</span>
+                        <div style="font-size: 13px; font-weight: 900; color: var(--primary);"><i class="far fa-clock" style="margin-right: 4px; color: var(--text-muted);"></i>${d.jam}</div>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+    }
+
+    listBody.innerHTML = cardsHtml;
+    let elHadir = document.getElementById('sum-absen-hadir');
+    let elTelat = document.getElementById('sum-absen-telat');
+    let elBelum = document.getElementById('sum-absen-belum'); 
+    if(elHadir) elHadir.innerText = totalHadir;
+    if(elTelat) elTelat.innerText = totalTelat;
+    if(elBelum) elBelum.innerText = totalBelum;
+}
+
+async function cetakPDFAbsensi() {
+    let ready = typeof initPdfModules === 'function' ? await initPdfModules() : true;
+    if (!ready) return;
+
+    let tglFilterEl = document.getElementById('filter-tgl-absensi');
+    let targetDate = (tglFilterEl && tglFilterEl.value) ? tglFilterEl.value : new Date().toISOString().slice(0,10);
+    let thn = targetDate.split('-')[0];
+    let bln = targetDate.split('-')[1];
+    let periodeStr = thn + "-" + bln; 
+    
+    let selectOwner = document.getElementById('filter-cabang-owner-absensi');
+    let targetCabang = selectOwner ? selectOwner.value : "semua";
+    
+    if (typeof showLoading === 'function') showLoading('Menyiapkan Laporan PDF...');
+
+    setTimeout(() => {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'mm', 'a4');
+        
+        let listPegawai = (typeof daftarUser !== 'undefined' ? daftarUser : []).filter(u => u.role === 'pegawai');
+        if (targetCabang !== 'semua' && targetCabang !== '') {
+            listPegawai = listPegawai.filter(u => u.cabang === targetCabang);
+        }
+        listPegawai.sort((a,b) => a.username.localeCompare(b.username));
+
+        doc.setFontSize(18); doc.setTextColor(25, 26, 35);
+        doc.text("Laporan Absensi Bulanan", 14, 20);
+        doc.setFontSize(11); doc.setTextColor(75, 75, 75);
+        let namaBulan = new Date(thn, parseInt(bln)-1, 1).toLocaleDateString('id-ID', {month:'long', year:'numeric'});
+        doc.text(`Periode: ${namaBulan} | Cabang: ${targetCabang === 'semua' ? 'Semua Cabang' : targetCabang}`, 14, 28);
+        
+        let tableData = [];
+        let no = 1;
+        
+        let jmlHariBulan = new Date(thn, parseInt(bln), 0).getDate();
+        let hariIniStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+        
+        listPegawai.forEach(pegawai => {
+            let hadir = 0, telat = 0, alpa = 0;
+            
+            for(let i=1; i<=jmlHariBulan; i++) {
+                let iterDate = new Date(thn, parseInt(bln)-1, i);
+                let offset = iterDate.getTimezoneOffset() * 60000;
+                let tglStr = (new Date(iterDate - offset)).toISOString().slice(0, 10);
+                if (tglStr > hariIniStr) continue; 
+
+                let absenRecord = dataAbsensi.find(a => a.user === pegawai.username && a.tgl === tglStr);
+                if(absenRecord) {
+                    if(absenRecord.jam_masuk > "08:15") telat++;
+                    else hadir++;
+                } else {
+                    alpa++;
+                }
+            }
+            
+            tableData.push([
+                no++,
+                pegawai.username,
+                pegawai.cabang,
+                hadir + " Hari",
+                telat + " Hari",
+                alpa + " Hari"
+            ]);
+        });
+
+        if(tableData.length === 0) {
+            tableData.push(["-", "Tidak ada data pegawai", "-", "-", "-", "-"]);
+        }
+
+        doc.autoTable({ 
+            startY: 35, 
+            head: [['No', 'Nama Pegawai', 'Cabang', 'Tepat Waktu', 'Terlambat', 'Belum/Alpa']], 
+            body: tableData, 
+            theme: 'grid', 
+            headStyles: { fillColor: [25, 26, 35], textColor: [255, 255, 255] },
+            styles: { fontSize: 9, font: 'helvetica' } 
+        });
+        
+        doc.save(`Absensi_${targetCabang}_${periodeStr}.pdf`);
+        if (typeof hideLoading === 'function') hideLoading();
+        if (typeof showToast === 'function') showToast("Laporan Absensi Diunduh!", "success");
+    }, 800);
+}
+function enrollFingerprint() {
+    let username = document.getElementById('new-pegawai-user').value.trim();
+    if (!username) {
+        return typeof showToast === 'function' ? showToast("Isi Username Pegawai dulu sebelum mendaftarkan sidik jari!", "error") : alert("Isi Username!");
+    }
+    let statusDiv = document.getElementById('status-enroll-sensor');
+    if(statusDiv) {
+        statusDiv.style.display = 'block';
+        statusDiv.style.color = "#d97706";
+        statusDiv.style.background = "#fef3c7";
+        statusDiv.style.borderColor = "#f59e0b";
+        statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menunggu jari <b>' + escapeHTML(username) + '</b> ditempel ke alat...';
+    }
+    if (typeof db !== 'undefined' && typeof isFirebaseReady !== 'undefined' && isFirebaseReady) {
+        let hardwareRef = db.collection('hardware_control').doc('fingerprint');
+        
+        hardwareRef.set({
+            mode: "ENROLL",
+            target_user: username,
+            status: "WAITING",
+            timestamp: Date.now()
+        }, { merge: true }).then(() => {
+            console.log("[IoT Sinyal] Perintah ENROLL dikirim ke ESP32");
+            let unsubscribeIoT = hardwareRef.onSnapshot((doc) => {
+                let data = doc.data();
+                if (data && data.status === "SUCCESS" && data.target_user === username) {
+                    if(statusDiv) {
+                        statusDiv.style.color = "#16a34a";
+                        statusDiv.style.background = "#dcfce7";
+                        statusDiv.style.borderColor = "#86efac";
+                        statusDiv.innerHTML = '<i class="fas fa-check-circle"></i> Sidik Jari berhasil didaftarkan!';
+                    }
+                    if(typeof showToast === 'function') showToast("Sidik Jari " + username + " tersimpan di Alat!", "success");
+                    
+                    unsubscribeIoT(); 
+                    setTimeout(() => { if(statusDiv) statusDiv.style.display = 'none'; }, 4000);
+                } 
+                else if (data && data.status === "FAILED") {
+                    if(statusDiv) {
+                        statusDiv.style.color = "#dc2626";
+                        statusDiv.style.background = "#fee2e2";
+                        statusDiv.style.borderColor = "#fca5a5";
+                        statusDiv.innerHTML = '<i class="fas fa-times-circle"></i> Alat gagal membaca. Bersihkan jari dan coba lagi.';
+                    }
+                    unsubscribeIoT();
+                }
+            });
+        }).catch(e => {
+            console.error("Gagal mengirim perintah IoT ke Cloud:", e);
+            if(statusDiv) statusDiv.style.display = 'none';
+        });
+    }
 }
