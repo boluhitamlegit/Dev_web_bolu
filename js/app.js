@@ -1779,7 +1779,6 @@ setTimeout(() => {
         });
     }
 }, 3000);
-
 window.renderHomeMenu = function() {
     if(!sesiAktif) return;
     
@@ -1787,9 +1786,7 @@ window.renderHomeMenu = function() {
     let cTxt = document.getElementById("home-cabang-text");
     if(uTxt) uTxt.innerText = sesiAktif.username;
     if(cTxt) cTxt.innerText = sesiAktif.cabang;
-
     if (typeof updateHeroWidget === 'function') updateHeroWidget();
-
     let omsetCard = document.getElementById("omset-global-card");
     if(omsetCard) {
         if(sesiAktif.role === 'owner') {
@@ -1802,15 +1799,15 @@ window.renderHomeMenu = function() {
     let e = document.getElementById("home-grid-menu");
     if(!e) return;
     e.innerHTML = "";
-    
     let a = [
         { id: 'page-absensi', name: 'Absensi Harian', icon: 'fa-fingerprint', bg: '#bae6fd', ownerOnly: false }, 
         { id: 'page-penjualan', name: 'Kasir Penjualan', icon: 'fa-cash-register', bg: '#b9ff66', ownerOnly: false },
+        { id: 'page-stok', name: 'Pemantauan Stok', icon: 'fa-boxes', bg: '#fef08a', ownerOnly: false }, 
         { id: 'page-pesanan', name: 'Rekap Pesanan', icon: 'fa-clipboard-list', bg: '#e0f2fe', ownerOnly: false },
         { id: 'page-checklist', name: 'Checklist Bahan', icon: 'fa-clipboard-check', bg: '#f3e8ff', ownerOnly: false },
-        { id: 'page-hpp', name: 'Pembelian Bahan', icon: 'fa-boxes', bg: '#ffedd5', ownerOnly: true },
+        { id: 'page-hpp', name: 'Pembelian Bahan', icon: 'fa-shopping-cart', bg: '#ffedd5', ownerOnly: true },
+        { id: 'page-buku-keuangan', name: 'Buku Keuangan', icon: 'fa-wallet', bg: '#fee2e2', ownerOnly: true },
         { id: 'page-dashboard', name: 'Dashboard Laba', icon: 'fa-chart-pie', bg: '#ccfbf1', ownerOnly: true },
-        { id: 'page-kas', name: 'Buku Kas', icon: 'fa-wallet', bg: '#fee2e2', ownerOnly: true },
         { id: 'page-pengaturan', name: 'Database Master', icon: 'fa-tools', bg: '#f1f5f9', ownerOnly: true }
     ];
     
