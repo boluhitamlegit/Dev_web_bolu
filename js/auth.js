@@ -170,37 +170,7 @@ function buatSesiAktif(userObj) {
         if (typeof renderChecklistHistory === 'function') renderChecklistHistory();
     }, 300);
 }
-function renderHomeMenu() {
-    if (!sesiAktif) return;
-    
-    const userText = document.getElementById('home-user-text');
-    const cabangText = document.getElementById('home-cabang-text');
-    if(userText) userText.innerText = sesiAktif.username;
-    if(cabangText) cabangText.innerText = sesiAktif.cabang;
 
-    let gridEl = document.getElementById('home-grid-menu');
-    if (!gridEl) return;
-    
-    let daftarMenuStruktur = [
-        { id: 'page-penjualan', name: 'Kasir Penjualan', icon: 'fa-cash-register', bg: '#b9ff66' },
-        { id: 'page-pesanan', name: 'Rekap Pesanan', icon: 'fa-clipboard-list', bg: '#e0f2fe' },
-        { id: 'page-checklist', name: 'Checklist Bahan', icon: 'fa-clipboard-check', bg: '#f3e8ff' },
-        { id: 'page-hpp', name: 'Pembelian Bahan', icon: 'fa-boxes', bg: '#ffedd5', ownerOnly: true },
-        { id: 'page-dashboard', name: 'Dashboard Laba', icon: 'fa-chart-pie', bg: '#ccfbf1', ownerOnly: true },
-        { id: 'page-kas', name: 'Buku Kas', icon: 'fa-wallet', bg: '#fee2e2', ownerOnly: true },
-        { id: 'page-pengaturan', name: 'Database Master', icon: 'fa-tools', bg: '#f1f5f9', ownerOnly: true }
-    ];
-    gridEl.innerHTML = daftarMenuStruktur
-        .filter(m => !(m.ownerOnly && sesiAktif.role !== 'owner'))
-        .map(m => `
-            <div class="accurate-menu-btn" onclick="bukaPage('${m.id}', null)">
-                <div class="icon-wrapper" style="background: ${m.bg}; color: var(--primary);">
-                    <i class="fas ${m.icon}"></i>
-                </div>
-                <span>${m.name}</span>
-            </div>
-        `).join('');
-}
 
 function cekSesiLogin() {
     localStorage.removeItem('bs_session_user');
@@ -244,20 +214,20 @@ function logoutUser() {
     
     if(typeof showToast === 'function') showToast("Berhasil Keluar dari Sistem", "success");
 }
-
-function bukaModalAdminAuth() {
+window.bukaHalamanAdmin = function() {
     let ulCabang = document.getElementById('list-cabang-admin');
     if(ulCabang) {
         ulCabang.innerHTML = daftarCabang.map((c, i) => `
-            <li style="display:flex; justify-content:space-between; padding:8px 10px; background:#fff; margin-bottom:5px; border-radius:6px; border:1px solid #eee; align-items:center;">
-                ${escapeHTML(c)} <button class="btn-danger" style="padding:4px 8px; font-size:10px; border:none; background:transparent; color:var(--danger);" onclick="hapusCabang(${i})"><i class="fas fa-trash"></i></button>
+            <li style="display:flex; justify-content:space-between; padding:12px 15px; background:#f8fafc; margin-bottom:8px; border-radius:10px; border:1px solid #cbd5e1; align-items:center; font-size: 14px;">
+                <span><i class="fas fa-store-alt" style="color: #64748b; margin-right: 10px;"></i> ${escapeHTML(c)}</span>
+                <button class="btn-danger" style="padding:8px 12px; font-size:12px; border-radius:8px;" onclick="hapusCabang(${i})" title="Hapus Cabang"><i class="fas fa-trash"></i></button>
             </li>
         `).join('');
     }
     
     let selCabangPegawai = document.getElementById('new-pegawai-cabang');
     if(selCabangPegawai) {
-        let options = ['<option value="">-- Pilih Cabang --</option>'];
+        let options = ['<option value="">-- Pilih Cabang Penempatan --</option>'];
         options.push(...daftarCabang.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`));
         selCabangPegawai.innerHTML = options.join('');
     }
@@ -266,31 +236,27 @@ function bukaModalAdminAuth() {
     if(ulPegawai) {
         ulPegawai.innerHTML = daftarUser.map((u, i) => {
             let badgeRole = u.role === 'owner' 
-                ? '<span style="background:var(--primary); color:var(--secondary); padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:5px;">OWNER</span>' 
-                : '<span style="background:var(--accent); color:var(--text-muted); padding:2px 6px; border-radius:4px; font-size:10px; font-weight:800; margin-left:5px;">PEGAWAI</span>';
+                ? '<span style="background:var(--primary); color:var(--secondary); padding:4px 8px; border-radius:6px; font-size:10px; font-weight:900; margin-left:8px; letter-spacing:0.5px;">OWNER</span>' 
+                : '<span style="background:var(--accent); color:var(--text-muted); padding:4px 8px; border-radius:6px; font-size:10px; font-weight:900; margin-left:8px; letter-spacing:0.5px;">PEGAWAI</span>';
 
-            let infoPin = `<button class="btn" style="background: #fee2e2; color: #b91c1c; padding: 4px 8px; border-radius: 6px; font-weight: 800; border: 1px dashed #ef4444; font-size: 11px; cursor: pointer;" onclick="resetPinPegawai(${i}, '${escapeHTML(u.username)}')">
+            let infoPin = `<button class="btn" style="background: #fee2e2; color: #b91c1c; padding: 6px 12px; border-radius: 8px; font-weight: 800; border: 1px dashed #ef4444; font-size: 11px; cursor: pointer; margin-top: 8px;" onclick="resetPinPegawai(${i}, '${escapeHTML(u.username)}')">
                 <i class="fas fa-sync-alt"></i> Reset PIN ke 1234
             </button>`;
 
             return `
-            <li style="display:flex; justify-content:space-between; padding:12px; border-bottom:1px solid var(--border-light); align-items:center; background: ${u.role === 'owner' ? '#f8fafc' : '#fff'};">
+            <li style="display:flex; justify-content:space-between; padding:15px; border-bottom:1px solid var(--border-light); align-items:center; background: ${u.role === 'owner' ? '#f0f9ff' : '#ffffff'}; border: 1px solid ${u.role === 'owner' ? '#bae6fd' : '#e2e8f0'}; border-radius: 12px; margin-bottom: 10px;">
                 <div style="line-height: 1.6;">
-                    <b style="color:var(--primary); font-size:14px;">${escapeHTML(u.username)}</b> ${badgeRole}<br>
-                    <span style="font-size:11.5px; color:var(--text-muted);"><i class="fas fa-store"></i> ${escapeHTML(u.cabang)}</span><br>
+                    <b style="color:var(--primary); font-size:15px;"><i class="fas fa-user-circle" style="color: ${u.role === 'owner' ? '#0ea5e9' : '#94a3b8'}; margin-right: 6px;"></i>${escapeHTML(u.username)}</b> ${badgeRole}<br>
+                    <span style="font-size:12px; color:var(--text-muted); font-weight:600;"><i class="fas fa-store" style="margin-right: 4px;"></i> ${escapeHTML(u.cabang)}</span><br>
                     ${infoPin}
                 </div>
-                <button class="btn-danger" onclick="hapusPegawai(${i}, '${u.role}')" title="Hapus Akun" style="padding: 10px; border-radius: 8px;"><i class="fas fa-trash"></i></button>
+                <button class="btn-danger" onclick="hapusPegawai(${i}, '${u.role}')" title="Hapus Akun Secara Permanen" style="padding: 12px 15px; border-radius: 10px;"><i class="fas fa-trash-alt" style="font-size: 16px;"></i></button>
             </li>`;
         }).join('');
     }
     
     if (typeof renderPelangganList === 'function') renderPelangganList();
-    const modal = document.getElementById('admin-auth-modal');
-    if(modal) {
-        modal.style.display = 'flex'; 
-        requestAnimationFrame(() => modal.classList.add('show'));
-    }
+    if (typeof bukaPage === 'function') bukaPage('page-admin', null);
 }
 
 async function tambahOwnerBaru() {
@@ -310,7 +276,8 @@ async function tambahOwnerBaru() {
     if(typeof saveData === 'function') saveData();
     document.getElementById('new-owner-user').value = '';
     document.getElementById('new-owner-pin').value = '';
-    bukaModalAdminAuth(); 
+    
+    bukaHalamanAdmin(); 
     if(typeof showToast === 'function') showToast("Akun Owner Baru Berhasil Ditambahkan!", "success");
     
     setTimeout(() => { isProcessingAuth = false; }, 1000);
@@ -332,7 +299,8 @@ async function tambahPegawaiBaru() {
     
     if(typeof saveData === 'function') saveData();
     document.getElementById('new-pegawai-user').value = '';
-    bukaModalAdminAuth();
+    
+    bukaHalamanAdmin(); 
     if(typeof showToast === 'function') showToast("Akun Pegawai Baru Berhasil Dibuat!", "success");
     
     setTimeout(() => { isProcessingAuth = false; }, 1000);
@@ -347,7 +315,7 @@ function hapusPegawai(idx, role) {
         confirmDelete("Hapus akun ini secara permanen?", () => {
             daftarUser.splice(idx, 1); 
             if(typeof saveData === 'function') saveData(); 
-            bukaModalAdminAuth();
+            bukaHalamanAdmin(); 
         });
     }
 }
@@ -358,7 +326,7 @@ async function resetPinPegawai(idx, namaPegawai) {
         daftarUser[idx].pin = hashedDefault;
         if(typeof saveData === 'function') saveData();
         if(typeof showToast === 'function') showToast(`PIN ${namaPegawai} berhasil direset ke 1234`, "success");
-        bukaModalAdminAuth();
+        bukaHalamanAdmin(); 
     }
 }
 
@@ -370,7 +338,7 @@ function tambahCabangBaru() {
     daftarCabang.push(val); 
     input.value = ''; 
     if(typeof saveData === 'function') saveData(); 
-    bukaModalAdminAuth(); 
+    bukaHalamanAdmin(); 
     if(typeof showToast === 'function') showToast("Cabang ditambahkan", "success"); 
 }
 
@@ -379,7 +347,7 @@ function hapusCabang(idx) {
         confirmDelete("Hapus cabang ini?", () => { 
             daftarCabang.splice(idx, 1); 
             if(typeof saveData === 'function') saveData(); 
-            bukaModalAdminAuth(); 
+            bukaHalamanAdmin(); 
         }); 
     }
 }
