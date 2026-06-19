@@ -1,7 +1,7 @@
 {
-  "versi": "Patch V 2.3",
-  "tanggal": "16 Juni 2026",
+  "versi": "Patch V 2.4",
+  "tanggal": "20 Juni 2026",
   "fitur": [
-    "Penambahan fitur edit database Pelanggan dan Toko"
+    "Penambahan fitur dan halaman absensi harian"
 ]
 }
