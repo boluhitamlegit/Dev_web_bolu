@@ -512,8 +512,6 @@ function renderLaporanLabaRugi() {
         if(elBulan) elBulan.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,7) : new Date().toISOString().slice(0,7);
     }
     let filterBulan = elBulan ? elBulan.value : "";
-    
-    // PERBAIKAN: Isi otomatis Dropdown Cabang Laba Rugi dengan Javascript
     let targetCabang = "";
     let filterLabaUI = document.getElementById('filter-cabang-laba-ui');
     let userRole = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
@@ -1003,8 +1001,6 @@ async function cetakPDFPiutang() {
             
             doc.setLineWidth(0.8);
             doc.line(15, 46, 195, 46);
-
-            // Cetak Tabel Menggunakan plugin autoTable
             doc.autoTable({
                 startY: 52,
                 head: [['NO', 'TANGGAL', 'ID REFERENSI', 'KETERANGAN / PEMINJAM', 'PETUGAS', 'NOMINAL']],
