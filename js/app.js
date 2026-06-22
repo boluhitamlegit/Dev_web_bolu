@@ -3229,12 +3229,17 @@ async function cetakPDFAbsensi() {
         if (typeof showToast === 'function') showToast("Laporan Absensi Diunduh!", "success");
     }, 800);
 }
-function enrollFingerprint() {
+window.tempFingerprintId = null; 
+
+function mulaiDaftarJari() {
     let username = document.getElementById('new-pegawai-user').value.trim();
     if (!username) {
-        return typeof showToast === 'function' ? showToast("Isi Username Pegawai dulu sebelum mendaftarkan sidik jari!", "error") : alert("Isi Username!");
+        return typeof showToast === 'function' ? showToast("Isi Username Pegawai terlebih dahulu!", "error") : alert("Isi Username!");
     }
+    
     let statusDiv = document.getElementById('status-enroll-sensor');
+    let btnDaftar = document.getElementById('btn-daftar-jari-pegawai');
+    
     if(statusDiv) {
         statusDiv.style.display = 'block';
         statusDiv.style.color = "#d97706";
@@ -3242,6 +3247,8 @@ function enrollFingerprint() {
         statusDiv.style.borderColor = "#f59e0b";
         statusDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menunggu jari <b>' + escapeHTML(username) + '</b> ditempel ke alat...';
     }
+    if(btnDaftar) btnDaftar.disabled = true;
+
     if (typeof db !== 'undefined' && typeof isFirebaseReady !== 'undefined' && isFirebaseReady) {
         let hardwareRef = db.collection('hardware_control').doc('fingerprint');
         
@@ -3252,6 +3259,7 @@ function enrollFingerprint() {
             timestamp: Date.now()
         }, { merge: true }).then(() => {
             console.log("[IoT Sinyal] Perintah ENROLL dikirim ke ESP32");
+            
             let unsubscribeIoT = hardwareRef.onSnapshot((doc) => {
                 let data = doc.data();
                 if (data && data.status === "SUCCESS" && data.target_user === username) {
@@ -3259,26 +3267,193 @@ function enrollFingerprint() {
                         statusDiv.style.color = "#16a34a";
                         statusDiv.style.background = "#dcfce7";
                         statusDiv.style.borderColor = "#86efac";
-                        statusDiv.innerHTML = '<i class="fas fa-check-circle"></i> Sidik Jari berhasil didaftarkan!';
+                        statusDiv.innerHTML = '<i class="fas fa-check-circle"></i> Sidik Jari direkam! Silakan klik Buat Akun.';
                     }
-                    if(typeof showToast === 'function') showToast("Sidik Jari " + username + " tersimpan di Alat!", "success");
+                    if(typeof showToast === 'function') showToast("Sidik Jari terekam di Mesin!", "success");
+                    window.tempFingerprintId = data.registered_id || 0;
+                    if(btnDaftar) btnDaftar.style.display = 'none';
+                    let btnBuat = document.getElementById('btn-buat-akun-pegawai');
+                    if(btnBuat) btnBuat.style.display = 'block';
+                    hardwareRef.update({
+                        status: 'WAITING',
+                        mode: 'SCAN'
+                    }).catch(e => console.warn(e));
                     
                     unsubscribeIoT(); 
-                    setTimeout(() => { if(statusDiv) statusDiv.style.display = 'none'; }, 4000);
                 } 
+           
                 else if (data && data.status === "FAILED") {
                     if(statusDiv) {
                         statusDiv.style.color = "#dc2626";
                         statusDiv.style.background = "#fee2e2";
                         statusDiv.style.borderColor = "#fca5a5";
-                        statusDiv.innerHTML = '<i class="fas fa-times-circle"></i> Alat gagal membaca. Bersihkan jari dan coba lagi.';
+                        statusDiv.innerHTML = '<i class="fas fa-times-circle"></i> Alat gagal membaca/Memori penuh. Coba lagi.';
                     }
+                    if(btnDaftar) btnDaftar.disabled = false; 
+                    
                     unsubscribeIoT();
+                    setTimeout(() => { if(statusDiv) statusDiv.style.display = 'none'; }, 4000);
                 }
             });
         }).catch(e => {
             console.error("Gagal mengirim perintah IoT ke Cloud:", e);
             if(statusDiv) statusDiv.style.display = 'none';
+            if(btnDaftar) btnDaftar.disabled = false;
         });
     }
+}
+function eksekusiBuatAkun() {
+    let username = document.getElementById('new-pegawai-user').value.trim();
+    if(!username || window.tempFingerprintId === null) {
+        return typeof showToast === 'function' ? showToast("Selesaikan rekam sidik jari terlebih dahulu!", "error") : alert("Error");
+    }
+    if(typeof tambahPegawaiBaru === 'function') {
+        tambahPegawaiBaru(); 
+        setTimeout(() => {
+            let userIndex = daftarUser.findIndex(u => u.username === username);
+            if (userIndex !== -1) {
+                daftarUser[userIndex].fingerprint_id = window.tempFingerprintId;
+                saveData(); 
+                console.log("ID Fingerprint " + window.tempFingerprintId + " diikat ke " + username);
+            }
+            window.tempFingerprintId = null;
+            document.getElementById('btn-buat-akun-pegawai').style.display = 'none';
+            
+            let btnDaftar = document.getElementById('btn-daftar-jari-pegawai');
+            if(btnDaftar) {
+                btnDaftar.style.display = 'block';
+                btnDaftar.disabled = false;
+            }
+            
+            let statusDiv = document.getElementById('status-enroll-sensor');
+            if(statusDiv) statusDiv.style.display = 'none';
+            
+        }, 800);
+    } else {
+        console.error("Fungsi tambahPegawaiBaru() tidak ditemukan di sistem!");
+    }
+}
+setTimeout(() => {
+    if(typeof db !== 'undefined') {
+        db.collection('absensi').onSnapshot(snap => {
+            if (typeof dataAbsensi !== 'undefined') {
+                dataAbsensi.length = 0; 
+                snap.forEach(doc => {
+                    dataAbsensi.push(doc.data());
+                });
+                if(typeof renderAbsensi === 'function') renderAbsensi();
+            }
+        });
+    }
+}, 3000);
+function toggleStatusHari(statusPaksa = null) {
+    let inputStatus = document.getElementById('absen-status-hari');
+    let btnToggle = document.getElementById('btn-toggle-status');
+    let statusSekarang = inputStatus.value;
+    let statusBaru = statusPaksa ? statusPaksa : (statusSekarang === 'aktif' ? 'libur' : 'aktif');
+    inputStatus.value = statusBaru;
+    let formInputs = [
+        'absen-jam-masuk', 'absen-toleransi', 
+        'absen-jam-is-mulai', 'absen-jam-is-selesai', 'absen-jam-pulang'
+    ];
+    
+    if (statusBaru === 'libur') {
+        btnToggle.style.background = '#ef4444';
+        btnToggle.innerHTML = 'LIBUR ';
+        formInputs.forEach(id => {
+            let el = document.getElementById(id);
+            if(el) { 
+                el.disabled = true; 
+                el.style.opacity = '0.4'; 
+                el.style.cursor = 'not-allowed';
+            }
+        });
+    } else {
+        btnToggle.style.background = '#16a34a';
+        btnToggle.innerHTML = 'AKTIF ';
+        formInputs.forEach(id => {
+            let el = document.getElementById(id);
+            if(el) { 
+                el.disabled = false; 
+                el.style.opacity = '1'; 
+                el.style.cursor = 'text';
+            }
+        });
+    }
+}
+
+function bukaModalPengaturanAbsen() {
+    if (!isFirebaseReady) return showToast("Fitur ini membutuhkan koneksi Cloud!", "error");
+    
+    showLoading("Mengambil konfigurasi absen...");
+    
+    db.collection('pengaturan').doc('jam_kerja').get().then((doc) => {
+        hideLoading();
+        let statusAwal = "aktif";
+        
+        if (doc.exists) {
+            let data = doc.data();
+            statusAwal = data.status_hari || "aktif";
+            document.getElementById('absen-jam-masuk').value = data.jam_masuk || "08:00";
+            document.getElementById('absen-toleransi').value = data.toleransi || "15";
+            document.getElementById('absen-jam-is-mulai').value = data.ist_mulai || "12:00";
+            document.getElementById('absen-jam-is-selesai').value = data.ist_selesai || "13:00";
+            document.getElementById('absen-jam-pulang').value = data.jam_pulang || "17:00";
+        } else {
+            document.getElementById('absen-jam-masuk').value = "08:00";
+            document.getElementById('absen-toleransi').value = "15";
+            document.getElementById('absen-jam-is-mulai').value = "12:00";
+            document.getElementById('absen-jam-is-selesai').value = "13:00";
+            document.getElementById('absen-jam-pulang').value = "17:00";
+        }
+        toggleStatusHari(statusAwal);
+        
+        let modal = document.getElementById('modal-pengaturan-absen');
+        if(modal) { 
+            modal.style.display = 'flex'; 
+            requestAnimationFrame(() => modal.classList.add('show')); 
+        }
+    }).catch(e => {
+        hideLoading();
+        console.error("Gagal menarik pengaturan:", e);
+        showToast("Gagal menarik data konfigurasi", "error");
+    });
+}
+
+function simpanPengaturanAbsen() {
+    if (!isFirebaseReady) return showToast("Koneksi terputus!", "error");
+    
+    let statusHari = document.getElementById('absen-status-hari').value;
+    let jMasuk = document.getElementById('absen-jam-masuk').value;
+    let toleransi = parseFloat(document.getElementById('absen-toleransi').value) || 0;
+    let jIsMulai = document.getElementById('absen-jam-is-mulai').value;
+    let jIsSelesai = document.getElementById('absen-jam-is-selesai').value;
+    let jPulang = document.getElementById('absen-jam-pulang').value;
+    if(statusHari === 'aktif' && (!jMasuk || !jIsMulai || !jIsSelesai || !jPulang)) {
+        return showToast("Lengkapi semua format jam!", "error");
+    }
+
+    let payload = {
+        status_hari: statusHari,
+        jam_masuk: jMasuk,
+        toleransi: toleransi,
+        ist_mulai: jIsMulai,
+        ist_selesai: jIsSelesai,
+        jam_pulang: jPulang,
+        last_updated: Date.now(),
+        updated_by: (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : "Admin"
+    };
+
+    showLoading("Menyimpan konfigurasi...");
+    
+    db.collection('pengaturan').doc('jam_kerja').set(payload, { merge: true }).then(() => {
+        hideLoading();
+        tutupModal('modal-pengaturan-absen');
+        showToast("Konfigurasi & Status Jam Kerja diperbarui!", "success");
+        logActivity("UPDATE", "Memperbarui Master Konfigurasi Absensi");
+    }).catch(e => {
+        hideLoading();
+        showToast("Gagal menyimpan ke Cloud", "error");
+        console.error(e);
+    });
 }
