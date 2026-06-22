@@ -1508,9 +1508,9 @@
                 <div class="icon-wrapper" style="background: #f1f5f9; color: var(--primary);"><i class="fas fa-history"></i></div>
                 <span>Aktivitas</span>
             </div>
-            <div class="accurate-menu-btn" onclick="bukaPage('page-absensi'); if(typeof renderAbsensi === 'function') renderAbsensi();">
-                <div class="icon-wrapper" style="background: #e0f2fe; color: #0284c7;"><i class="fas fa-fingerprint"></i></div>
-                <span>Data Absen</span>
+            <div class="accurate-menu-btn" onclick="bukaModalPengaturanAbsen()">
+                <div class="icon-wrapper" style="background: #e0f2fe; color: #0284c7;"><i class="fas fa-business-time"></i></div>
+                <span>Atur Jam Kerja</span>
             </div>
         </div>
         <div style="font-weight: 800; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--primary); margin-bottom: 15px; display: flex; align-items: center; gap: 8px; margin-top: 15px;">
@@ -1574,8 +1574,13 @@
                             <select id="new-pegawai-cabang" class="custom-select" style="background: #fff; width: 100%; height: 46px; font-weight: 800;"></select>
                             
                             <div style="display: flex; gap: 8px; margin-top: 5px;">
-                                <button class="btn btn-success" style="flex: 1; height: 46px; font-size: 13px;" onclick="tambahPegawaiBaru()"><i class="fas fa-check"></i> Buat Akun</button>
-                                <button class="btn" style="flex: 1.2; background: #0ea5e9; color: white; border: none; height: 46px; font-size: 13px;" onclick="enrollFingerprint()" title="Daftarkan Sidik Jari Alat ESP32"><i class="fas fa-fingerprint"></i> Daftarkan Sidik Jari</button>
+                                <button id="btn-daftar-jari-pegawai" class="btn" style="width: 100%; background: #0ea5e9; color: white; border: none; height: 46px; font-size: 13px; font-weight: 800;" onclick="mulaiDaftarJari()">
+                                    <i class="fas fa-fingerprint"></i> 1. Daftarkan Sidik Jari
+                                </button>
+                                
+                                <button id="btn-buat-akun-pegawai" class="btn btn-success" style="width: 100%; height: 46px; font-size: 13px; font-weight: 800; display: none; box-shadow: 0 4px 15px rgba(34, 197, 94, 0.3);" onclick="eksekusiBuatAkun()">
+                                    <i class="fas fa-check-circle"></i> 2. Buat Akun Pegawai
+                                </button>
                             </div>
                             
                             <div id="status-enroll-sensor" style="display: none; font-size: 12px; font-weight: 800; color: #d97706; background: #fef3c7; padding: 12px; border-radius: 8px; text-align: center; border: 1px dashed #f59e0b; margin-top: 5px;">
@@ -1900,5 +1905,64 @@
             <button class="btn btn-warning" onclick="simpanEditSupplier()" style="width: 100%; height: 48px; background: #f59e0b; color: white; border: none; font-weight: 800;"><i class="fas fa-save"></i> Simpan Perubahan</button>
         </div>
     </div>
+    <div id="modal-pengaturan-absen" class="modal-overlay" style="z-index: 4000;">
+    <div class="modal-box" style="max-width: 450px; width: 95%;">
+        <button class="btn-close" onclick="tutupModal('modal-pengaturan-absen')">&times;</button>
+        <h2 style="margin-bottom: 5px;"><i class="fas fa-business-time" style="color:#0ea5e9;"></i> Atur Jam Kerja & Absensi</h2>
+        <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 20px;">
+            Konfigurasi ini akan menjadi acuan sistem untuk mendeteksi apakah pegawai Terlambat, Setengah Hari, atau Pulang Cepat.
+        </p>
+
+        <div style="background: #f8fafc; padding: 15px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 15px;">
+            
+            <div style="margin-bottom: 15px; background: #fff; padding: 10px; border-radius: 8px; border: 2px solid var(--border); text-align: center;">
+                <label style="font-size: 11px; font-weight: 900; color: var(--primary); display: block; margin-bottom: 8px;"><i class="fas fa-power-off"></i> STATUS ABSENSI HARI INI</label>
+                
+                <input type="hidden" id="absen-status-hari" value="aktif">
+                
+                <button id="btn-toggle-status" class="btn" style="width: 100%; height: 46px; font-weight: 900; background: #16a34a; color: white; border: none;" onclick="toggleStatusHari()">
+                    AKTIF
+                </button>
+            </div>
+
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <div style="flex: 1;">
+                    <label style="font-size: 11px; font-weight: 800; color: var(--primary);">JAM MASUK KERJA</label>
+                    <input type="time" id="absen-jam-masuk" style="width: 100%; height: 46px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 15px; font-weight: 800; font-size: 15px; color: #16a34a; background: #f0fdf4; outline: none;">
+                </div>
+                <div style="flex: 1;">
+                    <label style="font-size: 11px; font-weight: 800; color: var(--primary);">TOLERANSI (MENIT)</label>
+                    <input type="number" id="absen-toleransi" inputmode="numeric" placeholder="Misal: 15" style="width: 100%; height: 46px; border-radius: 8px; border: 1px solid #cbd5e1; padding: 0 15px; font-weight: 800; font-size: 15px; color: var(--primary); background: #fff; outline: none;" class="no-spinner">
+                </div>
+            </div>
+
+            <div style="border-top: 1px dashed #cbd5e1; padding-top: 15px; margin-bottom: 15px;">
+                <label style="font-size: 11px; font-weight: 800; color: #d97706; display: block; margin-bottom: 10px;"><i class="fas fa-utensils"></i> JADWAL ISTIRAHAT (SCAN KELUAR & MASUK)</label>
+                <div style="display: flex; gap: 10px;">
+                    <div style="flex: 1;">
+                        <label style="font-size: 10px; color: var(--text-muted);">Mulai Istirahat</label>
+                        <input type="time" id="absen-jam-is-mulai" style="width: 100%; height: 46px; border-radius: 8px; border: 1px solid #fde68a; padding: 0 15px; font-weight: 800; font-size: 15px; color: #d97706; background: #fffbeb; outline: none;">
+                    </div>
+                    <div style="flex: 1;">
+                        <label style="font-size: 10px; color: var(--text-muted);">Selesai Istirahat</label>
+                        <input type="time" id="absen-jam-is-selesai" style="width: 100%; height: 46px; border-radius: 8px; border: 1px solid #fde68a; padding: 0 15px; font-weight: 800; font-size: 15px; color: #d97706; background: #fffbeb; outline: none;">
+                    </div>
+                </div>
+            </div>
+
+            <div style="border-top: 1px dashed #cbd5e1; padding-top: 15px;">
+                <div style="flex: 1;">
+                    <label style="font-size: 11px; font-weight: 800; color: var(--danger);"><i class="fas fa-home"></i> JAM PULANG KERJA</label>
+                    <input type="time" id="absen-jam-pulang" style="width: 100%; height: 46px; border-radius: 8px; border: 1px solid #fca5a5; padding: 0 15px; font-weight: 800; font-size: 15px; color: #ef4444; background: #fef2f2; outline: none;">
+                    <small style="font-size: 10px; color: var(--text-muted); margin-top: 5px; display: block;">*Scan sebelum jam ini akan dicatat sebagai Pulang Cepat.</small>
+                </div>
+            </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="simpanPengaturanAbsen()" style="width: 100%; height: 48px; font-weight: 900; font-size: 14px; box-shadow: 0 4px 15px rgba(25, 26, 35, 0.15); border: none;">
+            <i class="fas fa-save"></i> Simpan Konfigurasi
+        </button>
+    </div>
+</div>
 </body>
 </html>
