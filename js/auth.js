@@ -236,27 +236,113 @@ window.bukaHalamanAdmin = function() {
     if(ulPegawai) {
         ulPegawai.innerHTML = daftarUser.map((u, i) => {
             let badgeRole = u.role === 'owner' 
-                ? '<span style="background:var(--primary); color:var(--secondary); padding:4px 8px; border-radius:6px; font-size:10px; font-weight:900; margin-left:8px; letter-spacing:0.5px;">OWNER</span>' 
-                : '<span style="background:var(--accent); color:var(--text-muted); padding:4px 8px; border-radius:6px; font-size:10px; font-weight:900; margin-left:8px; letter-spacing:0.5px;">PEGAWAI</span>';
-
-            let infoPin = `<button class="btn" style="background: #fee2e2; color: #b91c1c; padding: 6px 12px; border-radius: 8px; font-weight: 800; border: 1px dashed #ef4444; font-size: 11px; cursor: pointer; margin-top: 8px;" onclick="resetPinPegawai(${i}, '${escapeHTML(u.username)}')">
-                <i class="fas fa-sync-alt"></i> Reset PIN ke 1234
+                ? '<span style="background:var(--primary); color:var(--secondary); padding:3px 6px; border-radius:6px; font-size:9px; font-weight:900; letter-spacing:0.5px; white-space: nowrap;">OWNER</span>' 
+                : '<span style="background:var(--accent); color:var(--text-muted); padding:3px 6px; border-radius:6px; font-size:9px; font-weight:900; letter-spacing:0.5px; white-space: nowrap;">PEGAWAI</span>';
+            let infoPin = `<button class="btn" style="background: #fee2e2; color: #ef4444; padding: 6px 10px; border-radius: 6px; font-weight: 800; border: 1px solid #fca5a5; font-size: 10.5px; cursor: pointer; box-shadow: none;" onclick="resetPinPegawai(${i}, '${escapeHTML(u.username)}')">
+                <i class="fas fa-sync-alt"></i> Reset PIN
             </button>`;
-
+            let badgeJari = '';
+            let btnUpdateJari = '';
+            
+            if (u.role !== 'owner') {
+                if (u.fingerprint_id) {
+                    badgeJari = `<span style="background:#dcfce7; color:#16a34a; padding:3px 6px; border-radius:6px; font-size:9px; font-weight:900; border: 1px solid #86efac; white-space: nowrap;"><i class="fas fa-fingerprint"></i> ID Jari: #${u.fingerprint_id}</span>`;
+                    btnUpdateJari = `<button class="btn" style="background: #e0f2fe; color: #0284c7; padding: 6px 10px; border-radius: 6px; font-weight: 800; border: 1px solid #7dd3fc; font-size: 10.5px; cursor: pointer; box-shadow: none;" onclick="updateJariPegawai('${escapeHTML(u.username)}', ${u.fingerprint_id})">
+                        <i class="fas fa-hand-pointer"></i> Perbarui Jari
+                    </button>`;
+                } else {
+                    badgeJari = `<span style="background:#fee2e2; color:#dc2626; padding:3px 6px; border-radius:6px; font-size:9px; font-weight:900; border: 1px solid #fca5a5; white-space: nowrap;"><i class="fas fa-exclamation-circle"></i> Belum Rekam</span>`;
+                    btnUpdateJari = `<button class="btn" style="background: #fef3c7; color: #d97706; padding: 6px 10px; border-radius: 6px; font-weight: 800; border: 1px solid #fcd34d; font-size: 10.5px; cursor: pointer; box-shadow: none;" onclick="updateJariPegawai('${escapeHTML(u.username)}', 0)">
+                        <i class="fas fa-fingerprint"></i> Rekam Jari
+                    </button>`;
+                }
+            }
             return `
-            <li style="display:flex; justify-content:space-between; padding:15px; border-bottom:1px solid var(--border-light); align-items:center; background: ${u.role === 'owner' ? '#f0f9ff' : '#ffffff'}; border: 1px solid ${u.role === 'owner' ? '#bae6fd' : '#e2e8f0'}; border-radius: 12px; margin-bottom: 10px;">
-                <div style="line-height: 1.6;">
-                    <b style="color:var(--primary); font-size:15px;"><i class="fas fa-user-circle" style="color: ${u.role === 'owner' ? '#0ea5e9' : '#94a3b8'}; margin-right: 6px;"></i>${escapeHTML(u.username)}</b> ${badgeRole}<br>
-                    <span style="font-size:12px; color:var(--text-muted); font-weight:600;"><i class="fas fa-store" style="margin-right: 4px;"></i> ${escapeHTML(u.cabang)}</span><br>
-                    ${infoPin}
+            <li style="padding:15px; background: ${u.role === 'owner' ? '#f0f9ff' : '#ffffff'}; border: 1px solid ${u.role === 'owner' ? '#bae6fd' : '#e2e8f0'}; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
+                    <div>
+                        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px;">
+                            <b style="color:var(--primary); font-size:15px; display:flex; align-items:center;">
+                                <i class="fas fa-user-circle" style="color: ${u.role === 'owner' ? '#0ea5e9' : '#94a3b8'}; margin-right: 6px;"></i>${escapeHTML(u.username)}
+                            </b>
+                            ${badgeRole}
+                            ${badgeJari}
+                        </div>
+                        <span style="font-size:11px; color:var(--text-muted); font-weight:600;">
+                            <i class="fas fa-store" style="margin-right: 4px;"></i> ${escapeHTML(u.cabang)}
+                        </span>
+                    </div>
+                    
+                    <button class="btn-danger" onclick="hapusPegawai(${i}, '${u.role}')" title="Hapus Akun Secara Permanen" style="padding: 8px 12px; border-radius: 8px; flex-shrink: 0; margin-left: 10px; height: auto;">
+                        <i class="fas fa-trash-alt" style="font-size: 14px;"></i>
+                    </button>
                 </div>
-                <button class="btn-danger" onclick="hapusPegawai(${i}, '${u.role}')" title="Hapus Akun Secara Permanen" style="padding: 12px 15px; border-radius: 10px;"><i class="fas fa-trash-alt" style="font-size: 16px;"></i></button>
+                
+                <div style="display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px dashed ${u.role === 'owner' ? '#bae6fd' : '#e2e8f0'}; padding-top: 10px;">
+                    ${infoPin}
+                    ${btnUpdateJari}
+                </div>
+
             </li>`;
         }).join('');
     }
     
     if (typeof renderPelangganList === 'function') renderPelangganList();
     if (typeof bukaPage === 'function') bukaPage('page-admin', null);
+}
+window.updateJariPegawai = function(username, targetId) {
+    if (!isFirebaseReady) return typeof showToast === 'function' ? showToast("Koneksi Cloud Terputus!", "error") : alert("Sistem Offline!");
+    
+    let msg = targetId === 0 
+        ? `Siapkan pegawai bernama ${username} di depan mesin untuk REKAM JARI SUSULAN. Lanjutkan?`
+        : `Siapkan pegawai bernama ${username} di depan mesin untuk MEMPERBARUI jari (ID Jari lama #${targetId} akan ditimpa/dihapus). Lanjutkan?`;
+        
+    if (!confirm(msg)) return;
+
+    showLoading(`Menunggu jari ${username} ditempel ke Mesin Absen...`);
+
+    let hardwareRef = db.collection('hardware_control').doc('fingerprint');
+    hardwareRef.set({
+        mode: "UPDATE",
+        target_user: username,
+        target_id: targetId, 
+        status: "WAITING",
+        timestamp: Date.now()
+    }, { merge: true }).then(() => {
+        console.log("[IoT Sinyal] Perintah UPDATE dikirim ke ESP32");
+        
+        let unsubscribeIoT = hardwareRef.onSnapshot((doc) => {
+            let data = doc.data();
+            if (data && data.status === "SUCCESS" && data.target_user === username) {
+                hideLoading();
+                let userIndex = daftarUser.findIndex(u => u.username === username);
+                if (userIndex !== -1) {
+                    daftarUser[userIndex].fingerprint_id = data.registered_id;
+                    saveData();
+                }
+                
+                if(typeof showToast === 'function') showToast(`Sidik Jari ${username} berhasil diperbarui di alat!`, "success");
+                bukaHalamanAdmin(); 
+                
+                hardwareRef.update({
+                    status: 'WAITING',
+                    mode: 'SCAN'
+                }).catch(e => console.warn(e));
+                
+                unsubscribeIoT(); 
+            } 
+            else if (data && data.status === "FAILED") {
+                hideLoading();
+                if(typeof showToast === 'function') showToast("Alat gagal membaca jari atau memori mesin penuh!", "error");
+                unsubscribeIoT();
+            }
+        });
+    }).catch(e => {
+        hideLoading();
+        console.error("Gagal mengirim perintah IoT ke Cloud:", e);
+        if(typeof showToast === 'function') showToast("Gagal menyambung ke Mesin", "error");
+    });
 }
 
 async function tambahOwnerBaru() {
