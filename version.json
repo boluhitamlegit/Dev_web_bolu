@@ -1,8 +1,9 @@
 {
-  "versi": "Patch V 2.4.2",
-  "tanggal": "23 Juni 2026",
+  "versi": "Patch V 2.4.3",
+  "tanggal": "24 Juni 2026",
   "fitur": [
-    "Perubahan halaman Absensi",
-     "Penambahan fitur Pengaturan Jam kerja"
+    "Pengoptimalan Absensi",
+     "Penambahan fitur Perhitungan Upah otomatis"
+    
 ]
 }
