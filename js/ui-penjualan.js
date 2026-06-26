@@ -47,7 +47,7 @@ function tambahPenjualan() {
     let newSale = { 
         id: "pen_" + Date.now(), n: "", tgl: filterDate, tglJatuhTempo: filterDate, cabang: finalCabang, 
         isPpn: false, diskon: 0, ppn: 0, subTotal: 0, total: 0, dibayar: 0, sisaBayar: 0, 
-        totalReturUang: 0, riwayat_bayar: [], // Mode Finansial Multi-Tanggal
+        totalReturUang: 0, riwayat_bayar: [], 
         timestamp: Date.now(), items: [], metode_bayar: "Kas" 
     };
     penjualan.unshift(newSale); 
@@ -416,18 +416,29 @@ function terimaPembayaranPenjualan(idx) {
     if (!j) return;
     _idxFakturAktif = idx;
     
-    document.getElementById('bayar-info-total').innerText = rp(j.total);
-    document.getElementById('bayar-info-retur').innerText = rp(j.totalReturUang || 0);
-    document.getElementById('bayar-info-dibayar').innerText = rp(j.dibayar);
-    document.getElementById('bayar-info-sisa').innerText = rp(j.sisaBayar);
+    document.getElementById('bayar-info-total').innerText = typeof rp === 'function' ? rp(j.total) : j.total;
+    document.getElementById('bayar-info-retur').innerText = typeof rp === 'function' ? rp(j.totalReturUang || 0) : (j.totalReturUang || 0);
+    document.getElementById('bayar-info-dibayar').innerText = typeof rp === 'function' ? rp(j.dibayar) : j.dibayar;
+    document.getElementById('bayar-info-sisa').innerText = typeof rp === 'function' ? rp(j.sisaBayar) : j.sisaBayar;
     
     let tglEl = document.getElementById('input-tgl-bayar');
     if (tglEl) tglEl.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
     
-    document.getElementById('input-nominal-retur').value = '';
+    const inputRetur = document.getElementById('input-nominal-retur');
     const inputNominal = document.getElementById('input-nominal-bayar');
-    inputNominal.value = j.sisaBayar > 0 ? j.sisaBayar : '';
     
+    inputRetur.value = '';
+    inputNominal.value = j.sisaBayar > 0 ? j.sisaBayar : '';
+    inputRetur.oninput = function() {
+        let nilaiReturInput = parseFloat(this.value) || 0;
+        let simulasiTotalRetur = (parseFloat(j.totalReturUang) || 0) + nilaiReturInput;
+        let basisPajak = Math.max(0, j.subTotal - j.diskon - simulasiTotalRetur);
+        let simulasiPpn = j.isPpn ? Math.round(basisPajak * 0.11) : 0;
+        let simulasiTotalTagihan = Math.max(0, Math.round(basisPajak + simulasiPpn));
+        let simulasiSisaBayar = Math.max(0, simulasiTotalTagihan - (parseFloat(j.dibayar) || 0));
+        document.getElementById('bayar-info-sisa').innerText = typeof rp === 'function' ? rp(simulasiSisaBayar) : simulasiSisaBayar;
+        inputNominal.value = simulasiSisaBayar > 0 ? simulasiSisaBayar : '';
+    };
     const modal = document.getElementById('modal-terima-bayar');
     modal.style.display = 'flex';
     requestAnimationFrame(() => {
