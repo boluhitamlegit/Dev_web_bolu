@@ -1093,6 +1093,8 @@ function bukaPage(pageId, element) {
     document.querySelectorAll('.nav-item, .bottom-nav-item').forEach(nav => nav.classList.remove('active')); 
     
     if(element) element.classList.add('active'); 
+    
+    // --- FITUR AUTO-SYNC: Memaksa Refresh UI Saat Pindah Halaman ---
     if (pageId === 'page-dashboard') {
         if (typeof renderLaporanLabaRugi === 'function') renderLaporanLabaRugi();
         if (typeof renderNeraca === 'function') renderNeraca();
@@ -1100,7 +1102,16 @@ function bukaPage(pageId, element) {
         if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
     } else if (pageId === 'page-kas') {
         if (typeof renderKas === 'function') renderKas();
+    } else if (pageId === 'page-stok') {
+        if (typeof renderListManageBahan === 'function') renderListManageBahan(); // Wajib tarik stok terbaru
+    } else if (pageId === 'page-penjualan') {
+        if (typeof renderPenjualan === 'function') renderPenjualan(); // Wajib tarik kasir terbaru
+    } else if (pageId === 'page-pesanan') {
+        if (typeof renderPesanan === 'function') renderPesanan();
+    } else if (pageId === 'page-checklist') {
+        if (typeof renderChecklistHistory === 'function') renderChecklistHistory();
     }
+    // ---------------------------------------------------------------
     
     window.scrollTo(0, 0); 
 }
@@ -1470,31 +1481,45 @@ function simpanPerubahanBahan() {
     let petEl = document.getElementById('audit-petugas');
     let tglAudit = tglEl && tglEl.value ? tglEl.value : "-";
     let petAudit = petEl && petEl.value ? petEl.value : "Admin";
-
     bahanBaku.forEach((b, i) => {
         const inputStok = document.getElementById(`edit-m-stok-${i}`);
-        if (inputStok) b.stok = parseFloat(inputStok.value) || 0;
+        if (inputStok) {
+            let nilaiBaru = parseFloat(inputStok.value) || 0;
+            b.stok = nilaiBaru;
+            b.timestamp = Date.now();
+            if (nilaiBaru === 0 && b.stokCabang) {
+                Object.keys(b.stokCabang).forEach(key => {
+                    b.stokCabang[key] = 0;
+                });
+            }
+        }
     });
-
     produkBolu.forEach((p, i) => {
         const inputLyg = document.getElementById(`edit-b-lyg-${i}`);
         const inputPcs = document.getElementById(`edit-b-pcs-${i}`);
         if (inputLyg && inputPcs) {
             let rPcs = parseFloat(p.rPcs) || 12; 
-            p.stokPcs = ((parseFloat(inputLyg.value) || 0) * rPcs) + (parseFloat(inputPcs.value) || 0);
+            let totalPcsBaru = ((parseFloat(inputLyg.value) || 0) * rPcs) + (parseFloat(inputPcs.value) || 0);
+            
+            p.stokPcs = totalPcsBaru;
+            p.timestamp = Date.now();
+            if (totalPcsBaru === 0 && p.stokCabang) {
+                Object.keys(p.stokCabang).forEach(key => {
+                    p.stokCabang[key] = 0;
+                });
+            }
         }
     });
 
     saveData();
     if (typeof syncKeCloudSecaraAtomic === 'function') syncKeCloudSecaraAtomic();
-    
     if(typeof initTabelHPP === 'function') initTabelHPP(); 
     if(typeof renderPenjualan === 'function') renderPenjualan();
     
     setTimeout(() => {
         hideLoading();
         tutupModal('manajemen-bahan-modal');
-        showToast("Stok Fisik berhasil dikoreksi!", "success");
+        showToast("Stok Fisik & Cabang berhasil dikoreksi!", "success");
         logActivity("UPDATE", `Koreksi Audit Stok pada ${tglAudit}. Dilakukan oleh petugas: ${petAudit}`);
         isProcessingApp = false;
     }, 500);
@@ -1915,11 +1940,10 @@ window.updateHeroWidget = function() {
         </div>
     `;
 }
-
 setInterval(() => {
     let clockEl = document.getElementById('hero-clock');
     let dateEl = document.getElementById('hero-date');
-    if(clockEl && dateEl) {
+    if(clockEl && dateEl && clockEl.offsetParent !== null) {
         let now = new Date();
         clockEl.innerText = now.toLocaleTimeString('id-ID', {hour12: false});
         dateEl.innerText = now.toLocaleDateString('id-ID', {weekday: 'long', day: 'numeric', month: 'long'});
@@ -2121,6 +2145,8 @@ function renderRiwayatModal() {
 }
 
 function simpanModalAwal() {
+    if (isProcessingApp) return;
+    
     let inputKas = parseFloat(document.getElementById('input-modal-kas').value) || 0;
     let inputBank = parseFloat(document.getElementById('input-modal-bank').value) || 0;
     let tgl = document.getElementById('input-modal-tgl').value;
@@ -2129,6 +2155,8 @@ function simpanModalAwal() {
     if (inputKas <= 0 && inputBank <= 0) {
         return (typeof showToast === 'function') && showToast("Masukkan nominal minimal di salah satu form!", "error");
     }
+    isProcessingApp = true;
+    showLoading("Menyuntikkan Modal ke Sistem...");
 
     let newEntries = [];
     let now = Date.now();
@@ -2166,6 +2194,7 @@ function simpanModalAwal() {
         bukuKeuangan.push(...newEntries);
         if (typeof saveData === 'function') saveData(); 
     }
+    
     try {
         if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
             let batch = db.batch();
@@ -2179,10 +2208,16 @@ function simpanModalAwal() {
 
     if (typeof logActivity === 'function') logActivity("UPDATE", "Menambahkan Modal Awal Usaha Baru");
     if (typeof showToast === 'function') showToast("Modal Awal berhasil ditambahkan!", "success");
+    
     document.getElementById('input-modal-kas').value = '';
     document.getElementById('input-modal-bank').value = '';
-    renderRiwayatModal();
-    if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
+    
+    setTimeout(() => {
+        renderRiwayatModal();
+        if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
+        hideLoading();
+        isProcessingApp = false; 
+    }, 1000);
 }
 
 function hapusRiwayatModal(id) {
@@ -3695,16 +3730,18 @@ window.hitungUpahBagiHasil = function() {
     scrollKeFormBaru('upah-hasil-kalkulasi');
 };
 window.simpanUpahKeKeuangan = function() {
-    if (!window.tempDataUpahFin) return;
+    if (!window.tempDataUpahFin || isProcessingApp) return;
     
     let { total, cabang, tgl } = window.tempDataUpahFin;
     let userName = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : "System";
     let ketCabang = cabang === "Semua" ? "Seluruh Cabang" : `Cabang ${cabang}`;
-    let isDuplicate = bukuKeuangan.some(bk => bk.kategori === "Beban Upah Gaji" && bk.tanggal === tgl && bk.keterangan.includes(ketCabang));
     
+    let isDuplicate = bukuKeuangan.some(bk => bk.kategori === "Beban Upah Gaji" && bk.tanggal === tgl && bk.keterangan.includes(ketCabang));
     if (isDuplicate) {
         if (!confirm(`Peringatan: Anda sudah pernah membagikan upah untuk ${ketCabang} pada tanggal ${tgl}. Lanjutkan pencatatan ganda?`)) return;
     }
+    isProcessingApp = true;
+    showLoading("Mengunci Transaksi & Memotong Kas...");
 
     let entryBeban = {
         id: "fin_upah_" + Date.now(),
@@ -3728,12 +3765,17 @@ window.simpanUpahKeKeuangan = function() {
             if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
                 db.collection('buku_keuangan').doc(entryBeban.id).set(entryBeban);
             }
-        } catch(e) {}
+        } catch(e) { console.warn("Firebase upah error: ", e); }
     }
 
     if (typeof logActivity === 'function') logActivity("INTEGRATION", "Pencatatan beban upah harian otomatis ke Buku Kas");
     if (typeof showToast === 'function') showToast(`Kas Tunai berhasil dipotong sebesar ${typeof rp==='function'?rp(total):total} untuk Upah!`, "success");
     
     window.tempDataUpahFin = null; 
-    setTimeout(() => { goHome(); }, 1500); 
+    
+    setTimeout(() => { 
+        isProcessingApp = false; 
+        hideLoading();
+        goHome(); 
+    }, 1500); 
 };
