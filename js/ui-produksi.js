@@ -1,127 +1,130 @@
 function initTabelHPP() {
-        const gridStokBahan = document.getElementById('grid-stok-bahan');
-        const gridStokBolu = document.getElementById('grid-stok-bolu');
-        const tbodyBeli = document.getElementById('tabel-beli-bahan-body');
-        
-        let filterEl = document.getElementById('filter-cabang-stok');
-        let targetCabang = (filterEl && filterEl.value !== 'semua') ? filterEl.value : "";
-        
-        let htmlStokBahan = ''; 
-        let htmlStokBolu = '';
-        let htmlBeli = '';
-        
-        if (typeof bahanBaku !== 'undefined') {
-            bahanBaku.forEach((b, i) => {
-                let unit = typeof unt === 'function' ? unt(b) : (b.unit || "Gram");
-                let stok = 0;
-                if (targetCabang === "") {
+    const gridStokBahan = document.getElementById('grid-stok-bahan');
+    const gridStokBolu = document.getElementById('grid-stok-bolu');
+    const tbodyBeli = document.getElementById('tabel-beli-bahan-body');
     
-                    stok = parseFloat(b.stok) || 0;
-                    if (b.stokCabang) {
-                        Object.keys(b.stokCabang).forEach(k => {
-                            if (k !== "Pusat Tasikmalaya") stok += parseFloat(b.stokCabang[k]) || 0;
-                        });
-                    }
-                } else if (targetCabang === "Pusat Tasikmalaya") {
+    let filterEl = document.getElementById('filter-cabang-stok');
+    let targetCabang = (filterEl && filterEl.value !== 'semua') ? filterEl.value : "";
     
-                    stok = parseFloat(b.stok) || 0;
-                } else {
-       
-                    stok = (b.stokCabang && typeof b.stokCabang[targetCabang] !== 'undefined') ? parseFloat(b.stokCabang[targetCabang]) : 0;
+    // Pastikan variabel html diset kosong setiap kali fungsi dipanggil ulang
+    let htmlStokBahan = ''; 
+    let htmlStokBolu = '';
+    let htmlBeli = '';
+    
+    if (typeof bahanBaku !== 'undefined') {
+        bahanBaku.forEach((b, i) => {
+            let unit = typeof unt === 'function' ? unt(b) : (b.unit || "Gram");
+            let stok = 0; // Reset ke 0 untuk setiap baris item baru
+            
+            if (targetCabang === "") {
+                stok = parseFloat(b.stok) || 0;
+                if (b.stokCabang) {
+                    Object.keys(b.stokCabang).forEach(k => {
+                        if (k !== "Pusat Tasikmalaya") {
+                            stok += parseFloat(b.stokCabang[k]) || 0;
+                        }
+                    });
                 }
+            } else if (targetCabang === "Pusat Tasikmalaya") {
+                stok = parseFloat(b.stok) || 0;
+            } else {
+                stok = (b.stokCabang && typeof b.stokCabang[targetCabang] !== 'undefined') ? parseFloat(b.stokCabang[targetCabang]) : 0;
+            }
 
+            let harga = Math.ceil((b.harga || 0) / 50) * 50;
+            let stokTampil = Number.isInteger(stok) ? stok : parseFloat(stok).toFixed(2);
+            let textWarna = stok <= 0 ? '#ef4444' : '#22c55e';
+            
+            htmlStokBahan += `
+                <div style="background: #ffffff; border: 2px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 4px 4px 0px rgba(226, 232, 240, 0.6); display: flex; flex-direction: column; gap: 15px;">
+                    <div style="text-align: right; font-weight: 900; color: var(--primary); font-size: 16px;">${escapeHTML(b.nama)}</div>
+                    <div style="border-top: 1px dashed #cbd5e1;"></div>
+                    <div style="display: flex; justify-content: center; align-items: baseline; gap: 6px;">
+                        <span style="font-weight: 900; font-size: 26px; color: ${textWarna};">${stokTampil}</span>
+                        <span style="font-size: 13px; font-weight: 800; color: var(--text-muted); text-transform: lowercase;">${unit}</span>
+                    </div>
+                </div>`;
                 
-                let harga = Math.ceil((b.harga || 0) / 50) * 50;
-                let stokTampil = Number.isInteger(stok) ? stok : parseFloat(stok).toFixed(2);
-                let textWarna = stok <= 0 ? '#ef4444' : '#22c55e';
-                
-                htmlStokBahan += `
-                    <div style="background: #ffffff; border: 2px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 4px 4px 0px rgba(226, 232, 240, 0.6); display: flex; flex-direction: column; gap: 15px;">
-                        <div style="text-align: right; font-weight: 900; color: var(--primary); font-size: 16px;">${escapeHTML(b.nama)}</div>
-                        <div style="border-top: 1px dashed #cbd5e1;"></div>
-                        <div style="display: flex; justify-content: center; align-items: baseline; gap: 6px;">
-                            <span style="font-weight: 900; font-size: 26px; color: ${textWarna};">${stokTampil}</span>
-                            <span style="font-size: 13px; font-weight: 800; color: var(--text-muted); text-transform: lowercase;">${unit}</span>
-                        </div>
-                    </div>`;
-                    
-                if (tbodyBeli) {
-                    htmlBeli += `<tr style="background: #fff; border-bottom: 1px solid #e2e8f0;">
-                        <td colspan="2" style="border: none; padding: 0;">
-                            <div style="padding: 20px 15px;">
-                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 10px;">
-                                    <div style="font-weight: 900; color: var(--primary); font-size: 15px;">${escapeHTML(b.nama)}</div>
-                                    <div style="display: flex; align-items: center; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; width: 135px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-                                        <span style="font-size: 12px; font-weight: 800; color: var(--primary); padding: 0 12px; background: #f8fafc; height: 42px; display: flex; align-items: center; border-right: 1px solid #e2e8f0;">Rp</span>
-                                        <input type="number" id="beli-harga-${i}" value="${harga}" oninput="hitungTotalBeliBahan()" style="height: 42px; font-size: 15px; font-weight: 800; width: 100%; border: none; background: transparent; padding: 0 12px; outline: none; color: var(--primary); text-align: right;" onfocus="this.select()">
-                                    </div>
-                                </div>
-                                <div style="border-top: 1px dashed #cbd5e1; margin-bottom: 15px;"></div>
-                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
-                                    <div style="font-size: 14px; font-weight: 900; color: var(--text-muted); white-space: nowrap;" id="subtotal-beli-${i}">Rp 0</div>
-                                    <div style="display: flex; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.02); border-radius: 8px;">
-                                        <input type="number" id="beli-bahan-${i}" class="text-right" value="" placeholder="0" min="0" step="0.01" oninput="hitungTotalBeliBahan()" style="width: 75px; height: 44px; padding: 0 12px; border-radius: 8px 0 0 8px; border: 1px solid #cbd5e1; background: #fff; font-weight: 900; font-size: 18px; outline: none; color: var(--primary);" onfocus="this.select()">
-                                        <span style="font-size: 12px; font-weight: 800; color: var(--text-muted); background: #e2e8f0; padding: 0 12px; height: 44px; display: flex; align-items: center; border: 1px solid #cbd5e1; border-left: none; border-radius: 0 8px 8px 0; text-transform: lowercase;">${unit}</span>
-                                    </div>
+            if (tbodyBeli) {
+                htmlBeli += `<tr style="background: #fff; border-bottom: 1px solid #e2e8f0;">
+                    <td colspan="2" style="border: none; padding: 0;">
+                        <div style="padding: 20px 15px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; gap: 10px;">
+                                <div style="font-weight: 900; color: var(--primary); font-size: 15px;">${escapeHTML(b.nama)}</div>
+                                <div style="display: flex; align-items: center; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; width: 135px; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
+                                    <span style="font-size: 12px; font-weight: 800; color: var(--primary); padding: 0 12px; background: #f8fafc; height: 42px; display: flex; align-items: center; border-right: 1px solid #e2e8f0;">Rp</span>
+                                    <input type="number" id="beli-harga-${i}" value="${harga}" oninput="hitungTotalBeliBahan()" style="height: 42px; font-size: 15px; font-weight: 800; width: 100%; border: none; background: transparent; padding: 0 12px; outline: none; color: var(--primary); text-align: right;" onfocus="this.select()">
                                 </div>
                             </div>
-                        </td>
-                    </tr>`;
-                }
-            });
-        }
-        
-        if (typeof produkBolu !== 'undefined') {
-            produkBolu.forEach(p => {
-                let rPcs = p.rPcs || 12;
-                let stokPcs = 0;
-                if (targetCabang === "") {
-                    stokPcs = parseFloat(p.stokPcs) || 0;
-                    if (p.stokCabang) {
-                        Object.keys(p.stokCabang).forEach(k => {
-                            if (k !== "Pusat Tasikmalaya") stokPcs += parseFloat(p.stokCabang[k]) || 0;
-                        });
-                    }
-                } else if (targetCabang === "Pusat Tasikmalaya") {
-                    stokPcs = parseFloat(p.stokPcs) || 0;
-                } else {
-                    stokPcs = (p.stokCabang && typeof p.stokCabang[targetCabang] !== 'undefined') ? parseFloat(p.stokCabang[targetCabang]) : 0;
-                }
-                
-                let stokLyg = Math.floor(stokPcs / rPcs);
-                let sisaPcs = stokPcs % rPcs;
-                let textWarna = stokPcs <= 0 ? '#ef4444' : 'var(--primary)';
-
-                let layoutNilai = `<div style="display: flex; justify-content: space-around; align-items: baseline; width: 100%;">`;
-                layoutNilai += `<div><span style="font-weight: 900; font-size: 24px; color: ${textWarna};">${stokLyg}</span> <span style="font-size: 12px; font-weight: 800; color: var(--text-muted);">Lyg</span></div>`;
-                
-                if (sisaPcs > 0) {
-                    layoutNilai += `<div style="color: var(--text-muted); font-weight: 900; font-size: 20px;">,</div>`;
-                    layoutNilai += `<div><span style="font-weight: 900; font-size: 24px; color: ${textWarna};">${sisaPcs}</span> <span style="font-size: 12px; font-weight: 800; color: var(--text-muted);">Pcs</span></div>`;
-                }
-                layoutNilai += `</div>`;
-                
-                htmlStokBolu += `
-                    <div style="background: #ffffff; border: 2px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 4px 4px 0px rgba(226, 232, 240, 0.6); display: flex; flex-direction: column; gap: 15px;">
-                        <div style="text-align: right; font-weight: 900; color: var(--primary); font-size: 16px;">${escapeHTML(p.nama)}</div>
-                        <div style="border-top: 1px dashed #cbd5e1;"></div>
-                        ${layoutNilai}
-                    </div>`;
-            });
-        }
-
-        if (gridStokBahan) gridStokBahan.innerHTML = htmlStokBahan; 
-        if (gridStokBolu) gridStokBolu.innerHTML = htmlStokBolu;
-        if (tbodyBeli) tbodyBeli.innerHTML = htmlBeli;
-
-        let tglEl = document.getElementById('restock-tanggal');
-        let petEl = document.getElementById('restock-petugas');
-        if(tglEl && !tglEl.value && typeof getTanggalLokal === 'function') tglEl.value = getTanggalLokal().slice(0,10);
-        if(petEl && typeof sesiAktif !== 'undefined' && sesiAktif) petEl.value = sesiAktif.username;
-        
-        if (typeof hitungTotalBeliBahan === 'function') hitungTotalBeliBahan(); 
-        if (typeof renderLaporanPenggunaan === 'function') renderLaporanPenggunaan();
+                            <div style="border-top: 1px dashed #cbd5e1; margin-bottom: 15px;"></div>
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                                <div style="font-size: 14px; font-weight: 900; color: var(--text-muted); white-space: nowrap;" id="subtotal-beli-${i}">Rp 0</div>
+                                <div style="display: flex; align-items: center; box-shadow: 0 2px 4px rgba(0,0,0,0.02); border-radius: 8px;">
+                                    <input type="number" id="beli-bahan-${i}" class="text-right" value="" placeholder="0" min="0" step="0.01" oninput="hitungTotalBeliBahan()" style="width: 75px; height: 44px; padding: 0 12px; border-radius: 8px 0 0 8px; border: 1px solid #cbd5e1; background: #fff; font-weight: 900; font-size: 18px; outline: none; color: var(--primary);" onfocus="this.select()">
+                                    <span style="font-size: 12px; font-weight: 800; color: var(--text-muted); background: #e2e8f0; padding: 0 12px; height: 44px; display: flex; align-items: center; border: 1px solid #cbd5e1; border-left: none; border-radius: 0 8px 8px 0; text-transform: lowercase;">${unit}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>`;
+            }
+        });
     }
+    
+    if (typeof produkBolu !== 'undefined') {
+        produkBolu.forEach(p => {
+            let rPcs = p.rPcs || 12;
+            let stokPcs = 0; // Reset ke 0 untuk setiap jenis bolu baru agar tidak ada efek akumulasi stuck
+            
+            if (targetCabang === "") {
+                stokPcs = parseFloat(p.stokPcs) || 0;
+                if (p.stokCabang) {
+                    Object.keys(p.stokCabang).forEach(k => {
+                        if (k !== "Pusat Tasikmalaya") {
+                            stokPcs += parseFloat(p.stokCabang[k]) || 0;
+                        }
+                    });
+                }
+            } else if (targetCabang === "Pusat Tasikmalaya") {
+                stokPcs = parseFloat(p.stokPcs) || 0;
+            } else {
+                stokPcs = (p.stokCabang && typeof p.stokCabang[targetCabang] !== 'undefined') ? parseFloat(p.stokCabang[targetCabang]) : 0;
+            }
+            
+            let stokLyg = Math.floor(stokPcs / rPcs);
+            let sisaPcs = stokPcs % rPcs;
+            let textWarna = stokPcs <= 0 ? '#ef4444' : 'var(--primary)';
+
+            let layoutNilai = `<div style="display: flex; justify-content: space-around; align-items: baseline; width: 100%;">`;
+            layoutNilai += `<div><span style="font-weight: 900; font-size: 24px; color: ${textWarna};">${stokLyg}</span> <span style="font-size: 12px; font-weight: 800; color: var(--text-muted);">Lyg</span></div>`;
+            
+            if (sisaPcs > 0) {
+                layoutNilai += `<div style="color: var(--text-muted); font-weight: 900; font-size: 20px;">,</div>`;
+                layoutNilai += `<div><span style="font-weight: 900; font-size: 24px; color: ${textWarna};">${sisaPcs}</span> <span style="font-size: 12px; font-weight: 800; color: var(--text-muted);">Pcs</span></div>`;
+            }
+            layoutNilai += `</div>`;
+            
+            htmlStokBolu += `
+                <div style="background: #ffffff; border: 2px solid #e2e8f0; border-radius: 16px; padding: 20px; box-shadow: 4px 4px 0px rgba(226, 232, 240, 0.6); display: flex; flex-direction: column; gap: 15px;">
+                    <div style="text-align: right; font-weight: 900; color: var(--primary); font-size: 16px;">${escapeHTML(p.nama)}</div>
+                    <div style="border-top: 1px dashed #cbd5e1;"></div>
+                    ${layoutNilai}
+                </div>`;
+        });
+    }
+
+    if (gridStokBahan) gridStokBahan.innerHTML = htmlStokBahan; 
+    if (gridStokBolu) gridStokBolu.innerHTML = htmlStokBolu;
+    if (tbodyBeli) tbodyBeli.innerHTML = htmlBeli;
+
+    let tglEl = document.getElementById('restock-tanggal');
+    let petEl = document.getElementById('restock-petugas');
+    if(tglEl && !tglEl.value && typeof getTanggalLokal === 'function') tglEl.value = getTanggalLokal().slice(0,10);
+    if(petEl && typeof sesiAktif !== 'undefined' && sesiAktif) petEl.value = sesiAktif.username;
+    
+    if (typeof hitungTotalBeliBahan === 'function') hitungTotalBeliBahan(); 
+    if (typeof renderLaporanPenggunaan === 'function') renderLaporanPenggunaan();
+}
     function hitungTotalBeliBahan() {
         let totalKotor = 0;
         if (typeof bahanBaku !== 'undefined') {
@@ -164,9 +167,10 @@ function initTabelHPP() {
     function calcHPP() { return true; } function updateHPPFromLaporan() { return true; }
 
     async function simpanPembelianBahan() {
-        if (typeof isDownloadingPDF !== 'undefined' && isDownloadingPDF) return;
-        window.isDownloadingPDF = true;
-        let tglEl = document.getElementById('restock-tanggal');
+    if (isProcessingApp) return;
+    isProcessingApp = true;
+    
+    let tglEl = document.getElementById('restock-tanggal');
         let tgl = tglEl ? tglEl.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : "");
         let petugas = document.getElementById('restock-petugas').value || "Admin";
         let supplierGlobal = document.getElementById('restock-supplier') ? document.getElementById('restock-supplier').value.trim() : "-";
@@ -654,69 +658,76 @@ function initTabelHPP() {
         document.getElementById('preview-checklist-card').style.display = 'block';
     }
     function simpanChecklistData() {
-        if (!currentChecklistData) return showToast("Tidak ada data!", "error");
-        let checkboxes = document.querySelectorAll('#preview-checklist-content input[type="checkbox"]');
-        
-        let bahanDigunakan = []; 
-        let finalCabang = currentChecklistData.cabang || "Pusat Tasikmalaya"; 
+    if (!currentChecklistData || isProcessingApp) return;
+    
+    showLoading("Mengunci Data Produksi & Memotong Stok...");
+    isProcessingApp = true;
+    let checkboxes = document.querySelectorAll('#preview-checklist-content input[type="checkbox"]');
+    let bahanDigunakan = []; 
+    let finalCabang = currentChecklistData.cabang || "Pusat Tasikmalaya"; 
 
-        currentChecklistData.items.forEach((item, index) => {
-            if(checkboxes[index]) item.checked = checkboxes[index].checked; 
+    currentChecklistData.items.forEach((item, index) => {
+        if(checkboxes[index]) item.checked = checkboxes[index].checked; 
+        
+        let bObj = bahanBaku.find(x => x.nama === item.nama);
+        if (bObj) {
+            let nilaiButuh = parseFloat(item.rawButuh || item.butuh) || 0;
+            let unitGudang = typeof unt === 'function' ? unt(bObj) : (bObj.unit || "Gram");
             
-            let bObj = bahanBaku.find(x => x.nama === item.nama);
-            if (bObj) {
-                let nilaiButuh = parseFloat(item.rawButuh || item.butuh) || 0;
-                let unitGudang = typeof unt === 'function' ? unt(bObj) : (bObj.unit || "Gram");
-                
-                if ((item.unit.toLowerCase() === 'kg') && (unitGudang.toLowerCase() === 'gram')) {
-                    nilaiButuh = nilaiButuh * 1000;
-                } else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) {
-                    nilaiButuh = nilaiButuh / 1000;
-                }
-                if (finalCabang === "Pusat Tasikmalaya") {
-                    bObj.stok = (bObj.stok || 0) - nilaiButuh;
-                } else {
-                    if (!bObj.stokCabang) bObj.stokCabang = {};
-                    bObj.stokCabang[finalCabang] = (parseFloat(bObj.stokCabang[finalCabang]) || 0) - nilaiButuh;
-                }
-
-                bahanDigunakan.push({
-                    prod: `${bObj.nama} (${unitGudang})`,
-                    qty: nilaiButuh
-                });
+            if ((item.unit.toLowerCase() === 'kg') && (unitGudang.toLowerCase() === 'gram')) {
+                nilaiButuh = nilaiButuh * 1000;
+            } else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) {
+                nilaiButuh = nilaiButuh / 1000;
             }
-        });
+            if (finalCabang === "Pusat Tasikmalaya") {
+                bObj.stok = (bObj.stok || 0) - nilaiButuh;
+            } else {
+                if (!bObj.stokCabang) bObj.stokCabang = {};
+                bObj.stokCabang[finalCabang] = (parseFloat(bObj.stokCabang[finalCabang]) || 0) - nilaiButuh;
+            }
 
-        checklistHistory.push(currentChecklistData);
-        
-        laporanPenggunaan.push({
-            id: "lap_" + Date.now(),
-            no: currentChecklistData.no, 
-            tgl: currentChecklistData.tgl,
-            cabang: finalCabang, 
-            prod: currentChecklistData.prod,
-            qty: currentChecklistData.qty,
-            petugas: currentChecklistData.petugas,
-            items: bahanDigunakan.length > 0 ? bahanDigunakan : [{ prod: currentChecklistData.prod, qty: currentChecklistData.qty }]
-        });
-
-        saveData();
-        renderChecklistHistory();
-        renderLaporanPenggunaan(); 
-        cetakChecklistStrukPDF(checklistHistory.length - 1, 'download');
-        
-        if (typeof selesaiProduksiTambahStok === 'function') {
-            selesaiProduksiTambahStok(currentChecklistData.prod, currentChecklistData.qty, finalCabang);
+            bahanDigunakan.push({
+                prod: `${bObj.nama} (${unitGudang})`,
+                qty: nilaiButuh
+            });
         }
+    });
 
-        document.getElementById('chk-produk').value = '';
-        document.getElementById('chk-qty').value = '';
-        document.getElementById('preview-checklist-card').style.display = 'none';
-        currentChecklistData = null;
-        if (typeof updateAutoNoAdonan === 'function') updateAutoNoAdonan();
-        
-        initTabelHPP(); 
+    checklistHistory.push(currentChecklistData);
+    
+    laporanPenggunaan.push({
+        id: "lap_" + Date.now(),
+        no: currentChecklistData.no, 
+        tgl: currentChecklistData.tgl,
+        cabang: finalCabang, 
+        prod: currentChecklistData.prod,
+        qty: currentChecklistData.qty,
+        petugas: currentChecklistData.petugas,
+        items: bahanDigunakan.length > 0 ? bahanDigunakan : [{ prod: currentChecklistData.prod, qty: currentChecklistData.qty }]
+    });
+
+    saveData();
+    renderChecklistHistory();
+    renderLaporanPenggunaan(); 
+    cetakChecklistStrukPDF(checklistHistory.length - 1, 'download');
+    
+    if (typeof selesaiProduksiTambahStok === 'function') {
+        selesaiProduksiTambahStok(currentChecklistData.prod, currentChecklistData.qty, finalCabang);
     }
+
+    document.getElementById('chk-produk').value = '';
+    document.getElementById('chk-qty').value = '';
+    document.getElementById('preview-checklist-card').style.display = 'none';
+    currentChecklistData = null;
+    
+    if (typeof updateAutoNoAdonan === 'function') updateAutoNoAdonan();
+    if (typeof initTabelHPP === 'function') initTabelHPP(); 
+
+    setTimeout(() => {
+        isProcessingApp = false;
+        hideLoading();
+    }, 1000);
+}
     function selesaiProduksiTambahStok(namaBolu, targetLoyang, cabangDibuat = "Pusat Tasikmalaya") {
         let pObj = produkBolu.find(x => x.nama === namaBolu);
         if (!pObj) return;
