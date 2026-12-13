@@ -139,9 +139,17 @@ function recalcPenjualan(idx) {
         let oldPcs = parseFloat(item._recordedPcs) || 0; 
         let diff = totalPcsBersih - oldPcs;  
         
-        if (diff !== 0) {
-            pObj.stokPcs = (pObj.stokPcs || 0) - diff;
-            item._recordedPcs = totalPcsBersih; 
+        if (diff > 0 && (parseFloat(pObj.stokPcs) || 0) < diff) {
+            if (oldPcs > 0) pObj.stokPcs = (parseFloat(pObj.stokPcs) || 0) + oldPcs;
+            item.qtyJual = 0;
+            amanQtyJual = 0;
+            item._recordedPcs = 0;
+            if (typeof showToast === 'function') {
+                showToast(`Stok ${pObj.nama} habis/tidak mencukupi! Tambahkan stok atau hapus dari nota.`, "error");
+            }
+        } else if (diff !== 0) {
+            pObj.stokPcs = (parseFloat(pObj.stokPcs) || 0) - diff;
+            item._recordedPcs = totalPcsBersih;
         }
         
         let hrgJualSatuan = getHargaMatriks(pObj, item.tier, item.unitJual);
@@ -261,41 +269,71 @@ function renderPenjualan() {
             }
             
             let innerItemsHtml = j.items.map((item, itemIdx) => {
-               let prodOptions = `<option value="">-- Pilih Varian Bolu --</option>`;
-                produkBolu.forEach(prod => { 
+               let selectedProdLabel = "-- Pilih Varian Bolu --";
+                let prodMenuHtml = `<div class="bs-dropdown-item ${!item.prodNama ? 'selected' : ''}" onclick="pilihCustomPenjualan(${realIdx}, ${itemIdx}, 'prodNama', '')">-- Pilih Varian Bolu --</div>`;
+                produkBolu.forEach((prod, pIdx) => {
                     let sPcs = parseFloat(prod.stokPcs) || 0;
                     let rPcs = prod.rPcs || 12;
                     let sLyg = Math.floor(sPcs / rPcs);
                     let sSisa = sPcs % rPcs;
                     let teksStok = `${sLyg} Lyg${sSisa > 0 ? ' ' + sSisa + ' Pcs' : ''}`;
-                    prodOptions += `<option value="${escapeHTML(prod.nama)}" ${item.prodNama === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)} (Stok: ${teksStok})</option>`; 
+                    let isSel = item.prodNama === prod.nama;
+                    if (isSel) selectedProdLabel = `${escapeHTML(prod.nama)} (${teksStok})`;
+                    prodMenuHtml += `
+                        <div class="bs-dropdown-item ${isSel ? 'selected' : ''}" onclick="pilihCustomPenjualan(${realIdx}, ${itemIdx}, 'prodNama', produkBolu[${pIdx}].nama)">
+                            <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(prod.nama)}</span>
+                            <span style="font-size:11px; opacity:0.85; white-space:nowrap;">${teksStok}</span>
+                        </div>`;
                 });
+
+                const tierList = [
+                    { val: 'Konsumen', label: '[Konsumen]' },
+                    { val: 'Toko', label: '[Mitra Toko]' },
+                    { val: 'Sub-Agen', label: '[Sub-Agen]' },
+                    { val: 'Agen', label: '[Agen Besar]' }
+                ];
+                let selectedTierLabel = (tierList.find(t => t.val === item.tier) || tierList[0]).label;
+                let tierMenuHtml = tierList.map(t => `
+                    <div class="bs-dropdown-item ${item.tier === t.val ? 'selected' : ''}" onclick="pilihCustomPenjualan(${realIdx}, ${itemIdx}, 'tier', '${t.val}')">${t.label}</div>
+                `).join('');
+
+                const unitList = ['Lyg', 'Ksk', 'Pak', 'Pcs'];
+                let unitMenuHtml = unitList.map(u => `
+                    <div class="bs-dropdown-item ${(item.unitJual || 'Pak') === u ? 'selected' : ''}" onclick="pilihCustomPenjualan(${realIdx}, ${itemIdx}, 'unitJual', '${u}')">${u}</div>
+                `).join('');
+
                 return `
                     <div style="margin-bottom: 15px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 12px; background: #ffffff; box-shadow: 0 2px 4px rgba(0,0,0,0.02);">
-                        <select onchange="penjualan[${realIdx}].items[${itemIdx}].prodNama=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="width: 100%; border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 15px; height: 44px; border-radius: 8px; margin-bottom: 10px; outline: none; cursor: pointer;">
-                            ${prodOptions}
-                        </select>
+                        <div class="bs-dropdown" style="margin-bottom: 10px;">
+                            <div class="bs-dropdown-trigger" onclick="toggleCustomDropdown(this, event)" style="height: 44px; border: 1.5px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 13.5px; color: var(--primary);">
+                                <span>${selectedProdLabel}</span>
+                                <i class="fas fa-chevron-down"></i>
+                            </div>
+                            <div class="bs-dropdown-menu">${prodMenuHtml}</div>
+                        </div>
                         <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 12px;">
-                            <select onchange="penjualan[${realIdx}].items[${itemIdx}].tier=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="flex: 1.2; border: 1px solid #cbd5e1; background: var(--accent); color: var(--primary); font-weight: 800; font-size: 13.5px; height: 42px; border-radius: 8px; outline: none; cursor: pointer;">
-                                <option value="Konsumen" ${item.tier === 'Konsumen' ? 'selected' : ''}>[Konsumen]</option>
-                                <option value="Toko" ${item.tier === 'Toko' ? 'selected' : ''}>[Mitra Toko]</option>
-                                <option value="Sub-Agen" ${item.tier === 'Sub-Agen' ? 'selected' : ''}>[Sub-Agen]</option>
-                                <option value="Agen" ${item.tier === 'Agen' ? 'selected' : ''}>[Agen Besar]</option>
-                            </select>
-                            <div style="flex: 1; background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 8px; height: 42px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--text-muted); font-size: 12.5px;">
+                            <div class="bs-dropdown" style="flex: 1.2;">
+                                <div class="bs-dropdown-trigger" onclick="toggleCustomDropdown(this, event)" style="height: 42px; border: 1.5px solid #cbd5e1; background: var(--accent); color: var(--primary); font-weight: 800; font-size: 13px;">
+                                    <span>${selectedTierLabel}</span>
+                                    <i class="fas fa-chevron-down"></i>
+                                </div>
+                                <div class="bs-dropdown-menu">${tierMenuHtml}</div>
+                            </div>
+                            <div style="flex: 1; min-width: 0; box-sizing: border-box; background: #f1f5f9; border: 1px dashed #cbd5e1; border-radius: 10px; height: 42px; padding: 0 8px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--text-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                                 ${typeof rp === 'function' ? rp(item.harga || 0) : item.harga} / ${item.unitJual || 'Pak'}
                             </div>
                         </div>
-                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 8px;">
+                        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 8px;">
                             <label style="font-size: 9.5px; font-weight: 900; color: #16a34a; display: block; margin-bottom: 6px; letter-spacing: 0.3px;">JUMLAH TERJUAL</label>
-                            <div style="display: flex; gap: 6px;">
-                                <input type="number" value="${item.qtyJual || 0}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyJual=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" onfocus="this.select()" style="width: 100%; min-width: 0; font-weight: 900; font-size: 14.5px; text-align: center; border: 1px solid #bbf7d0; border-radius: 6px; height: 36px; padding: 0 4px; outline: none; color: #166534; box-sizing: border-box;">
-                                <select onchange="penjualan[${realIdx}].items[${itemIdx}].unitJual=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" style="width: 70px; flex-shrink: 0; font-weight: 800; font-size: 12px; padding: 0 4px; border: 1px solid #bbf7d0; border-radius: 6px; background: #ffffff; height: 36px; outline: none; color: #166534; cursor: pointer; box-sizing: border-box;">
-                                    <option value="Lyg" ${item.unitJual === 'Lyg' ? 'selected' : ''}>Lyg</option>
-                                    <option value="Ksk" ${item.unitJual === 'Ksk' ? 'selected' : ''}>Ksk</option>
-                                    <option value="Pak" ${item.unitJual === 'Pak' ? 'selected' : ''}>Pak</option>
-                                    <option value="Pcs" ${item.unitJual === 'Pcs' ? 'selected' : ''}>Pcs</option>
-                                </select>
+                            <div style="display: flex; gap: 6px; align-items: center;">
+                                <input type="number" value="${item.qtyJual || 0}" onchange="penjualan[${realIdx}].items[${itemIdx}].qtyJual=this.value; recalcPenjualan(${realIdx}); debouncedRenderPenjualan();" onfocus="this.select()" style="flex: 1; min-width: 0; font-weight: 900; font-size: 14.5px; text-align: center; border: 1.5px solid #bbf7d0; border-radius: 8px; height: 38px; padding: 0 8px; outline: none; color: #166534; box-sizing: border-box; background: #ffffff;">
+                                <div class="bs-dropdown" style="width: 82px; flex-shrink: 0;">
+                                    <div class="bs-dropdown-trigger" onclick="toggleCustomDropdown(this, event)" style="height: 38px; border: 1.5px solid #bbf7d0; background: #ffffff; color: #166534; font-weight: 800; font-size: 13px; border-radius: 8px;">
+                                        <span>${item.unitJual || 'Pak'}</span>
+                                        <i class="fas fa-chevron-down"></i>
+                                    </div>
+                                    <div class="bs-dropdown-menu">${unitMenuHtml}</div>
+                                </div>
                             </div>
                         </div>
                         <button onclick="hapusItemPenjualan(${realIdx}, ${itemIdx})" style="width: 100%; background: #ffffff; color: #ef4444; border: 1px dashed #fca5a5; border-radius: 8px; padding: 8px; font-size: 11px; font-weight: 800; margin-top: 12px; cursor: pointer; transition: 0.2s;" onmouseover="this.style.background='#fee2e2'" onmouseout="this.style.background='#ffffff'">
@@ -336,22 +374,22 @@ function renderPenjualan() {
                 </div>
                 <div style="padding: 20px; position: relative; z-index: 10;">
                     <div style="margin-bottom: 25px;">
-                        <div class="autocomplete-wrapper" style="margin-bottom: 12px; width:100%;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                        <div class="autocomplete-wrapper" style="margin-bottom: 12px; width: 100%; box-sizing: border-box;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px;">
                                 <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin: 0; letter-spacing: 0.5px;">Pelanggan / Pemesan</label>
-                                <div style="font-size: 9px; font-weight: 800; color: #94a3b8; font-family: monospace; letter-spacing: 0.5px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px solid #e2e8f0;"><i class="fas fa-hashtag"></i> ${j.id}</div>
+                                <div style="font-size: 9px; font-weight: 800; color: #94a3b8; font-family: monospace; letter-spacing: 0.5px; background: #f1f5f9; padding: 2px 6px; border-radius: 4px; border: 1px solid #e2e8f0; white-space: nowrap;"><i class="fas fa-hashtag"></i> ${j.id}</div>
                             </div>
-                            <input type="text" class="wide" id="input-nama-penjualan-${realIdx}" value="${escapeHTML(j.n)}" placeholder="Ketik nama pelanggan..." oninput="filterPelanggan(this, ${realIdx}, 'penjualan')" onfocus="filterPelanggan(this, ${realIdx}, 'penjualan')" onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-penjualan-${realIdx}'); if(el) el.style.display='none'; }, 200)" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-weight: 800; font-size: 15px; padding: 0 15px; height: 48px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
+                            <input type="text" id="input-nama-penjualan-${realIdx}" value="${escapeHTML(j.n)}" placeholder="Ketik nama pelanggan..." oninput="filterPelanggan(this, ${realIdx}, 'penjualan')" onfocus="filterPelanggan(this, ${realIdx}, 'penjualan')" onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-penjualan-${realIdx}'); if(el) el.style.display='none'; }, 200)" style="width: 100%; max-width: 100%; box-sizing: border-box; display: block; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; font-weight: 800; font-size: 15px; padding: 0 15px; height: 48px; box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);">
                             <ul id="list-pelanggan-penjualan-${realIdx}" class="autocomplete-list"></ul>
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                            <div>
+                        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; width: 100%; box-sizing: border-box;">
+                            <div style="min-width: 0; width: 100%;">
                                 <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block;">Nota Dibuat</label>
-                                <input type="date" value="${j.tgl}" onchange="penjualan[${realIdx}].tgl=this.value; saveData(); debouncedRenderPenjualan();" style="width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-weight: 800; font-size: 13.5px; padding: 0 10px; height: 42px;">
+                                <input type="date" value="${j.tgl}" onchange="penjualan[${realIdx}].tgl=this.value; saveData(); debouncedRenderPenjualan();" style="width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-weight: 800; font-size: 12.5px; padding: 0 8px; height: 42px;">
                             </div>
-                            <div>
+                            <div style="min-width: 0; width: 100%;">
                                 <label style="font-size: 10px; color: var(--danger); font-weight: 800; text-transform: uppercase; margin-bottom: 6px; display: block;">Jatuh Tempo</label>
-                                <input type="date" value="${j.tglJatuhTempo || j.tgl}" onchange="penjualan[${realIdx}].tglJatuhTempo=this.value; saveData();" style="width: 100%; border: 1px solid #fca5a5; border-radius: 8px; background: #fff5f5; font-weight: 800; font-size: 13.5px; padding: 0 10px; height: 42px; color: var(--danger);">
+                                <input type="date" value="${j.tglJatuhTempo || j.tgl}" onchange="penjualan[${realIdx}].tglJatuhTempo=this.value; saveData();" style="width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; border: 1px solid #fca5a5; border-radius: 8px; background: #fff5f5; font-weight: 800; font-size: 12.5px; padding: 0 8px; height: 42px; color: var(--danger);">
                             </div>
                         </div>
                     </div>
@@ -486,8 +524,31 @@ function eksekusiTerimaBayar() {
 
 async function cetakStrukPenjualan(idx) {
     if (typeof isDownloadingPDF !== 'undefined' && isDownloadingPDF) return;
-    window.isDownloadingPDF = true;
     let j = penjualan[idx];
+    if (!j || !j.items || j.items.length === 0) {
+        return typeof showToast === 'function' ? showToast("Faktur masih kosong!", "error") : alert("Faktur kosong!");
+    }
+
+    let varianHabis = [];
+    j.items.forEach(item => {
+        if (!item.prodNama) return;
+        let pObj = produkBolu.find(x => x.nama === item.prodNama);
+        if (pObj) {
+            let stokSisa = parseFloat(pObj.stokPcs) || 0;
+            let qty = parseFloat(item.qtyJual) || 0;
+            if (qty <= 0 || stokSisa < 0) {
+                varianHabis.push(pObj.nama);
+            }
+        }
+    });
+
+    if (varianHabis.length > 0) {
+        return typeof showToast === 'function'
+            ? showToast(`Cetak ditolak! Varian ${varianHabis.join(', ')} stoknya habis. Tambahkan stok atau hapus dari nota.`, "error")
+            : alert(`Stok habis: ${varianHabis.join(', ')}`);
+    }
+
+    window.isDownloadingPDF = true;
     let ready = await initPdfModules();
     if (!ready) { window.isDownloadingPDF = false; return; }
 
@@ -795,3 +856,22 @@ async function cetakLaporanPenjualanHarian() {
         finally { if(typeof hideLoading === 'function') hideLoading(); setTimeout(() => { isDownloadingLaporanPenjualan = false; }, 1000); }
     }, 800);
 }
+function toggleCustomDropdown(el, event) {
+    if (event) event.stopPropagation();
+    const wrapper = el.closest('.bs-dropdown');
+    const isAlreadyOpen = wrapper.classList.contains('open');
+    document.querySelectorAll('.bs-dropdown.open').forEach(d => d.classList.remove('open'));
+    if (!isAlreadyOpen) wrapper.classList.add('open');
+}
+
+function pilihCustomPenjualan(realIdx, itemIdx, field, val) {
+    if (!penjualan[realIdx] || !penjualan[realIdx].items[itemIdx]) return;
+    penjualan[realIdx].items[itemIdx][field] = val;
+    document.querySelectorAll('.bs-dropdown.open').forEach(d => d.classList.remove('open'));
+    recalcPenjualan(realIdx);
+    debouncedRenderPenjualan();
+}
+
+document.addEventListener('click', () => {
+    document.querySelectorAll('.bs-dropdown.open').forEach(d => d.classList.remove('open'));
+});
