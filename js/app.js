@@ -945,8 +945,6 @@ function toggleHistoryHPP() {
     function scanAllSelects() {
         document.querySelectorAll('select:not([data-bs-upgraded="1"])').forEach(upgradeSelectElement);
     }
-
-    // Sinkron otomatis jika JS mengubah nilai lewat el.value = "..."
     const valDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
     if (valDesc && valDesc.set) {
         Object.defineProperty(HTMLSelectElement.prototype, 'value', {
