@@ -1,31 +1,6 @@
 
 function getFinCabang() {
-    let targetCabang = "";
-    let userRole = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
-    let cbEl = document.getElementById('fin-filter-cabang-owner');
-    let divPegawai = document.getElementById('fin-filter-cabang-pegawai');
-    
-    if (userRole === 'owner') {
-        if (divPegawai) divPegawai.style.display = 'none';
-        if (cbEl) {
-            cbEl.style.display = 'block';
-            if (cbEl.options.length <= 1 && typeof daftarCabang !== 'undefined' && daftarCabang.length > 0) {
-                cbEl.innerHTML = '<option value="semua">-- Semua Cabang --</option>';
-                daftarCabang.forEach(c => cbEl.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
-                if (typeof filterCabangOwnerAktif !== 'undefined' && filterCabangOwnerAktif) cbEl.value = filterCabangOwnerAktif;
-            }
-            targetCabang = cbEl.value;
-            if (targetCabang === 'semua') targetCabang = "";
-        }
-    } else {
-        if (cbEl) cbEl.style.display = 'none';
-        if (divPegawai) {
-            divPegawai.style.display = 'flex';
-            divPegawai.innerText = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "";
-        }
-        targetCabang = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "";
-    }
-    return targetCabang;
+    return "";
 }
 
 const KAT_PEMASUKAN = ["Penjualan Tunai", "Pelunasan Piutang", "Pendapatan Lain-lain"];
@@ -783,19 +758,7 @@ function renderNeraca() {
     let nilaiBahan = 0;
     if (typeof bahanBaku !== 'undefined') {
         bahanBaku.forEach(b => {
-            let stokBahanAct = 0;
-            if (targetCabang === "") {
-                stokBahanAct = parseFloat(b.stok) || 0; 
-                if (b.stokCabang) {
-                    Object.keys(b.stokCabang).forEach(k => {
-                        if (k !== "Pusat Tasikmalaya") stokBahanAct += parseFloat(b.stokCabang[k]) || 0;
-                    });
-                }
-            } else if (targetCabang === "Pusat Tasikmalaya") {
-                stokBahanAct = parseFloat(b.stok) || 0;
-            } else {
-                stokBahanAct = (b.stokCabang && typeof b.stokCabang[targetCabang] !== 'undefined') ? parseFloat(b.stokCabang[targetCabang]) : 0;
-            }
+            let stokBahanAct = parseFloat(b.stok) || 0;
             nilaiBahan += (stokBahanAct * (parseFloat(b.harga) || 0));
         });
     }
@@ -859,19 +822,7 @@ function renderNeraca() {
     if (typeof produkBolu !== 'undefined') {
         produkBolu.forEach(p => {
             let rPcs = p.rPcs || 12;
-            let stokBoluAct = 0;
-            if (targetCabang === "") {
-                stokBoluAct = parseFloat(p.stokPcs) || 0; 
-                if (p.stokCabang) {
-                    Object.keys(p.stokCabang).forEach(k => {
-                        if (k !== "Pusat Tasikmalaya") stokBoluAct += parseFloat(p.stokCabang[k]) || 0;
-                    });
-                }
-            } else if (targetCabang === "Pusat Tasikmalaya") {
-                stokBoluAct = parseFloat(p.stokPcs) || 0;
-            } else {
-                stokBoluAct = (p.stokCabang && typeof p.stokCabang[targetCabang] !== 'undefined') ? parseFloat(p.stokCabang[targetCabang]) : 0;
-            }
+            let stokBoluAct = parseFloat(p.stokPcs) || 0;
             
             let hppPcs = avgHppLoyang / rPcs; 
             nilaiBolu += (stokBoluAct * hppPcs);
@@ -1470,3 +1421,192 @@ window.cetakPDFLabaRugi = async function() {
         }
     }, 1000);
 };
+function bukaModalSaldoAwal() {
+    let tglEl = document.getElementById('form-saldo-tgl');
+    if (tglEl) tglEl.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+    if (document.getElementById('form-saldo-nominal')) document.getElementById('form-saldo-nominal').value = '';
+    if (document.getElementById('form-saldo-akun')) document.getElementById('form-saldo-akun').value = 'Kas';
+    
+    let elPetugas = document.getElementById('form-saldo-petugas');
+    if (elPetugas) elPetugas.value = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : 'Sistem';
+
+    let selectCb = document.getElementById('form-saldo-cabang');
+    if (selectCb) {
+        selectCb.innerHTML = '';
+        let role = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
+        if (role === 'owner') {
+            if (typeof daftarCabang !== 'undefined') daftarCabang.forEach(c => selectCb.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+            selectCb.disabled = false;
+        } else {
+            let cbg = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "Pusat Tasikmalaya";
+            selectCb.innerHTML = `<option value="${escapeHTML(cbg)}">${escapeHTML(cbg)}</option>`;
+            selectCb.disabled = true;
+        }
+    }
+    
+    renderHistorySaldoAwal(); 
+    let modal = document.getElementById('modal-saldo-awal');
+    if(modal) { modal.style.display = 'flex'; requestAnimationFrame(() => modal.classList.add('show')); }
+}
+function bukaModalPiutang() {
+    let tglEl = document.getElementById('form-piutang-tgl');
+    if (tglEl) tglEl.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
+    if (document.getElementById('form-piutang-nama')) document.getElementById('form-piutang-nama').value = '';
+    if (document.getElementById('form-piutang-nominal')) document.getElementById('form-piutang-nominal').value = '';
+    if (document.getElementById('form-piutang-akun')) document.getElementById('form-piutang-akun').value = 'Kas';
+    
+    let elPetugas = document.getElementById('form-piutang-petugas');
+    if (elPetugas) elPetugas.value = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : 'Sistem';
+
+    let selectCb = document.getElementById('form-piutang-cabang');
+    if (selectCb) {
+        selectCb.innerHTML = '';
+        let role = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.role : 'guest';
+        if (role === 'owner') {
+            if (typeof daftarCabang !== 'undefined') daftarCabang.forEach(c => selectCb.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
+            selectCb.disabled = false;
+        } else {
+            let cbg = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "Pusat Tasikmalaya";
+            selectCb.innerHTML = `<option value="${escapeHTML(cbg)}">${escapeHTML(cbg)}</option>`;
+            selectCb.disabled = true;
+        }
+    }
+
+    renderHistoryPiutang(); 
+    let modal = document.getElementById('modal-piutang');
+    if(modal) { modal.style.display = 'flex'; requestAnimationFrame(() => modal.classList.add('show')); }
+}
+function simpanSaldoAwal() {
+    if (typeof isProcessingFin !== 'undefined' && isProcessingFin) return;
+    
+    let tgl = document.getElementById('form-saldo-tgl') ? document.getElementById('form-saldo-tgl').value : "";
+    let nominal = parseFloat(document.getElementById('form-saldo-nominal') ? document.getElementById('form-saldo-nominal').value : 0);
+    let cabang = document.getElementById('form-saldo-cabang') ? document.getElementById('form-saldo-cabang').value : "Pusat Tasikmalaya";
+    let akunTujuan = document.getElementById('form-saldo-akun') ? document.getElementById('form-saldo-akun').value : "Kas";
+    let userName = document.getElementById('form-saldo-petugas') ? document.getElementById('form-saldo-petugas').value : "System";
+
+    if (!tgl || isNaN(nominal) || nominal <= 0) return showToast("Nominal atau tanggal tidak valid!", "error");
+
+    let isDuplicate = bukuKeuangan.some(bk => bk.kategori === "Modal Awal Usaha" && bk.nominal === nominal && (Date.now() - bk.timestamp < 2000));
+    if (isDuplicate) return showToast("Transaksi diproses, tunggu...", "warning");
+
+    if (typeof isProcessingFin !== 'undefined') isProcessingFin = true;
+
+    bukuKeuangan.unshift({
+        id: "fin_" + Date.now(), tanggal: tgl, cabang: cabang, jenis_transaksi: "Pemasukan", kategori: "Modal Awal Usaha",
+        akun: akunTujuan, nominal: nominal, keterangan: "Set Saldo Awal", user_input: userName, timestamp: Date.now()
+    });
+
+    saveData();
+    if(typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
+    if(typeof renderNeraca === 'function') renderNeraca();
+    document.getElementById('form-saldo-nominal').value = '';
+    renderHistorySaldoAwal(); 
+    showToast(`Saldo diset ke ${akunTujuan} di ${cabang}!`, "success");
+    setTimeout(() => { if (typeof isProcessingFin !== 'undefined') isProcessingFin = false; }, 1000);
+}
+function simpanPiutang() {
+    if (typeof isProcessingFin !== 'undefined' && isProcessingFin) return;
+    
+    let tgl = document.getElementById('form-piutang-tgl') ? document.getElementById('form-piutang-tgl').value : "";
+    let nama = document.getElementById('form-piutang-nama') ? document.getElementById('form-piutang-nama').value.trim() : "";
+    let nominal = parseFloat(document.getElementById('form-piutang-nominal') ? document.getElementById('form-piutang-nominal').value : 0);
+    let cabang = document.getElementById('form-piutang-cabang') ? document.getElementById('form-piutang-cabang').value : "Pusat Tasikmalaya";
+    let akunSumber = document.getElementById('form-piutang-akun') ? document.getElementById('form-piutang-akun').value : "Kas";
+    let userName = document.getElementById('form-piutang-petugas') ? document.getElementById('form-piutang-petugas').value : "System";
+    
+    if (!tgl || !nama || isNaN(nominal) || nominal <= 0) return showToast("Data piutang tidak lengkap!", "error");
+
+    let isDuplicate = bukuKeuangan.some(bk => bk.kategori === "Piutang Manual" && bk.nominal === nominal && (bk.keterangan||"").includes(nama) && (Date.now() - bk.timestamp < 2000));
+    if (isDuplicate) return showToast("Transaksi diproses, tunggu...", "warning");
+
+    if (typeof isProcessingFin !== 'undefined') isProcessingFin = true;
+
+    bukuKeuangan.unshift({
+        id: "fin_" + Date.now(), tanggal: tgl, cabang: cabang, 
+        jenis_transaksi: "Pengeluaran", 
+        kategori: "Piutang Manual", akun: akunSumber, nominal: nominal,
+        keterangan: "Piutang: " + nama, user_input: userName, timestamp: Date.now()
+    });
+
+    saveData();
+    if(typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
+    if(typeof renderNeraca === 'function') renderNeraca();
+    document.getElementById('form-piutang-nama').value = '';
+    document.getElementById('form-piutang-nominal').value = '';
+    renderHistoryPiutang(); 
+    showToast(`Uang pinjaman dikeluarkan dari ${akunSumber}!`, "success");
+    setTimeout(() => { if (typeof isProcessingFin !== 'undefined') isProcessingFin = false; }, 1000);
+}
+function renderHistorySaldoAwal() {
+    let tbody = document.getElementById('list-history-saldo');
+    if (!tbody) return;
+    
+    let history = bukuKeuangan.filter(bk => bk.kategori === 'Modal Awal Usaha').sort((a, b) => b.timestamp - a.timestamp);
+    if (history.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="color: var(--text-muted);">Belum ada penambahan modal.</td></tr>`;
+        return;
+    }
+
+    let html = '';
+    history.forEach(bk => {
+        html += `
+            <tr style="border-bottom: 1px solid #e2e8f0;">
+                <td><b>${bk.tanggal}</b><br><small style="color:#64748b;"><i class="fas fa-user"></i> ${bk.user_input || '-'}</small></td>
+                <td><b style="color:#16a34a;">${bk.akun}</b><br><small><i class="fas fa-store"></i> ${bk.cabang}</small></td>
+                <td class="text-right" style="color: var(--primary); font-weight: 800;">${rp(bk.nominal)}</td>
+                <td class="text-center"><button onclick="hapusHistoryFin('${bk.id}', 'saldo')" style="background: #fee2e2; color: #ef4444; border: none; padding: 5px 8px; border-radius: 6px; cursor: pointer;"><i class="fas fa-trash-alt"></i></button></td>
+            </tr>`;
+    });
+    tbody.innerHTML = html;
+}
+function renderHistoryPiutang() {
+    let tbody = document.getElementById('list-history-piutang');
+    if (!tbody) return;
+    
+    let history = bukuKeuangan.filter(bk => bk.kategori === 'Piutang Manual').sort((a, b) => b.timestamp - a.timestamp);
+    if (history.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="color: var(--text-muted);">Tidak ada catatan piutang.</td></tr>`;
+        return;
+    }
+
+    let html = '';
+    history.forEach(bk => {
+        let namaPeminjam = (bk.keterangan || "").replace("Piutang: ", "");
+        html += `
+            <tr style="border-bottom: 1px solid #e2e8f0;">
+                <td><b>${escapeHTML(namaPeminjam)}</b><br><small style="color:#64748b;"><i class="fas fa-calendar"></i> ${bk.tanggal}</small></td>
+                <td><b style="color:#ef4444;">Ditarik dari ${bk.akun}</b><br><small><i class="fas fa-store"></i> ${bk.cabang}</small></td>
+                <td class="text-right" style="color: var(--danger); font-weight: 800;">${rp(bk.nominal)}</td>
+                <td class="text-center"><button onclick="hapusHistoryFin('${bk.id}', 'piutang')" class="btn btn-success" style="padding: 5px 8px; font-size: 11px; height: auto;" title="Hapus Data (Dianggap Lunas)"><i class="fas fa-check-circle"></i> Lunas/Hapus</button></td>
+            </tr>`;
+    });
+    tbody.innerHTML = html;
+}
+function hapusHistoryFin(idFin, tipeModal) {
+    let pesan = tipeModal === 'piutang' 
+        ? "Apakah hutang ini sudah dilunasi? Jika dihapus, uang di catatan Kas/Bank akan dikembalikan (bertambah)." 
+        : "Hapus riwayat penambahan modal ini? Uang di catatan Kas/Bank Anda akan dikurangi.";
+
+    confirmDelete(pesan, () => {
+        bukuKeuangan = bukuKeuangan.filter(bk => bk.id !== idFin);
+        saveData();
+        try {
+            if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
+                db.collection('buku_keuangan').doc(idFin).delete().then(() => {
+                    console.log("Data berhasil dimusnahkan dari Cloud Firebase.");
+                }).catch(e => {
+                    console.warn("Gagal menghapus dari Cloud:", e);
+                });
+            }
+        } catch (e) { console.log(e); }
+        if (typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
+        if (typeof renderNeraca === 'function') renderNeraca();
+        
+        if (tipeModal === 'saldo') renderHistorySaldoAwal();
+        else if (tipeModal === 'piutang') renderHistoryPiutang();
+        
+        showToast("Riwayat berhasil dihapus permanen dari Cloud!", "success");
+    });
+}
+
