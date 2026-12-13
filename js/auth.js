@@ -519,3 +519,154 @@ setTimeout(() => {
         });
     }
 }, 500);
+// === SISTEM OTORISASI STOK MINUS (TOKEN 6 DIGIT SEKALI PAKAI) ===
+let _callbackOtorisasiStok = null;
+let _ringkasanItemMinus = '';
+
+function bukaModalGeneratorOtpStok() {
+    if (!sesiAktif || sesiAktif.role !== 'owner') {
+        showToast('Hanya Owner yang dapat membuat kode izin!', 'error');
+        return;
+    }
+    const modal = document.getElementById('modal-generator-otp-stok');
+    if (modal) {
+        modal.style.display = 'flex';
+        setTimeout(() => modal.classList.add('show'), 10);
+    }
+}
+
+async function buatKodeOtorisasiStok() {
+    if (!sesiAktif || sesiAktif.role !== 'owner') return;
+    if (typeof db === 'undefined') {
+        showToast('Koneksi Cloud belum siap!', 'error');
+        return;
+    }
+
+    const kode = String(Math.floor(100000 + Math.random() * 900000));
+    const sekarang = Date.now();
+    const expiredAt = sekarang + (15 * 60 * 1000); // Berlaku 15 menit
+
+    try {
+        await db.collection('otorisasi_stok').doc(kode).set({
+            kode: kode,
+            createdBy: sesiAktif.user || sesiAktif.username || 'Owner',
+            createdAt: sekarang,
+            expiredAt: expiredAt,
+            used: false
+        });
+
+        document.getElementById('teks-kode-otp-stok').textContent = kode;
+        document.getElementById('box-hasil-otp-stok').style.display = 'block';
+        showToast('Kode izin dibuat (berlaku 15 menit)', 'success');
+    } catch (err) {
+        console.error('Gagal membuat kode otorisasi:', err);
+        showToast('Gagal menyimpan kode ke Cloud', 'error');
+    }
+}
+
+function salinKodeOtpStok() {
+    const kode = document.getElementById('teks-kode-otp-stok')?.textContent || '';
+    if (!kode) return;
+    navigator.clipboard.writeText(kode).then(() => {
+        showToast('Kode ' + kode + ' disalin!', 'success');
+    }).catch(() => {
+        showToast('Silakan salin kode secara manual: ' + kode, 'accent');
+    });
+}
+
+// Fungsi reusable: panggil ini dari Penjualan atau Checklist saat stok bakal minus
+function mintaOtorisasiStokMinus(ringkasanTeks, onApproved) {
+    _callbackOtorisasiStok = onApproved;
+    _ringkasanItemMinus = ringkasanTeks;
+
+    const infoEl = document.getElementById('info-item-minus');
+    const alasanEl = document.getElementById('input-alasan-minus');
+    const otpEl = document.getElementById('input-kode-otp-stok');
+    const grupOtp = document.getElementById('grup-input-otp-pegawai');
+    const btnSubmit = document.getElementById('btn-submit-otp-stok');
+
+    if (infoEl) infoEl.innerHTML = ringkasanTeks;
+    if (alasanEl) alasanEl.value = '';
+    if (otpEl) otpEl.value = '';
+
+    // Jika yang login adalah Owner, langsung konfirmasi tanpa perlu ketik kode
+    const isOwner = (sesiAktif && sesiAktif.role === 'owner');
+    if (grupOtp) grupOtp.style.display = isOwner ? 'none' : 'block';
+    if (btnSubmit) {
+        btnSubmit.innerHTML = isOwner
+            ? '<i class="fas fa-check-circle"></i> Lanjut (Otorisasi Owner)'
+            : '<i class="fas fa-check-circle"></i> Verifikasi & Lanjut';
+    }
+
+    const modal = document.getElementById('modal-verifikasi-otp-stok');
+    if (modal) {
+        modal.style.display = 'flex';
+        setTimeout(() => modal.classList.add('show'), 10);
+    }
+}
+
+async function prosesVerifikasiOtpStok() {
+    const alasan = (document.getElementById('input-alasan-minus')?.value || '').trim();
+    if (!alasan) {
+        showToast('Wajib isi alasan stok minus!', 'error');
+        return;
+    }
+
+    const isOwner = (sesiAktif && sesiAktif.role === 'owner');
+    const petugas = (sesiAktif && (sesiAktif.user || sesiAktif.username)) || 'User';
+
+    if (isOwner) {
+        tutupModal('modal-verifikasi-otp-stok');
+        if (typeof catatLogAktivitas === 'function') {
+            catatLogAktivitas(`Otorisasi Stok Minus (Owner: ${petugas}) - Alasan: ${alasan}`);
+        }
+        if (typeof _callbackOtorisasiStok === 'function') _callbackOtorisasiStok();
+        return;
+    }
+
+    const kodeInput = (document.getElementById('input-kode-otp-stok')?.value || '').trim();
+    if (kodeInput.length !== 6) {
+        showToast('Masukkan 6 digit kode otorisasi!', 'error');
+        return;
+    }
+
+    try {
+        const docRef = db.collection('otorisasi_stok').doc(kodeInput);
+        const snap = await docRef.get();
+
+        if (!snap.exists) {
+            showToast('Kode otorisasi tidak valid!', 'error');
+            return;
+        }
+
+        const data = snap.data();
+        if (data.used) {
+            showToast('Kode ini sudah pernah digunakan!', 'error');
+            return;
+        }
+        if (Date.now() > data.expiredAt) {
+            showToast('Kode sudah kedaluwarsa (lebih dari 15 menit)!', 'error');
+            return;
+        }
+
+        // Tandai kode sudah terpakai (hangus)
+        await docRef.update({
+            used: true,
+            usedBy: petugas,
+            usedAt: Date.now(),
+            alasan: alasan,
+            detail: _ringkasanItemMinus
+        });
+
+        tutupModal('modal-verifikasi-otp-stok');
+        showToast('Otorisasi disetujui!', 'success');
+
+        if (typeof catatLogAktivitas === 'function') {
+            catatLogAktivitas(`Izin Stok Minus oleh ${data.createdBy} untuk ${petugas} (${alasan})`);
+        }
+        if (typeof _callbackOtorisasiStok === 'function') _callbackOtorisasiStok();
+    } catch (err) {
+        console.error('Gagal verifikasi kode:', err);
+        showToast('Gagal memverifikasi kode ke Cloud', 'error');
+    }
+}
