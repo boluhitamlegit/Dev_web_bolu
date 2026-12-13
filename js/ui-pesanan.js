@@ -1,6 +1,6 @@
 
 let isProcessingPesanan = false;
-
+//
 function handleNameInput(realIdx, element) {
     let nameVal = element.value;
     pesanan[realIdx].n = nameVal; 
