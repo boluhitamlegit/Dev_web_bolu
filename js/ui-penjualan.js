@@ -506,8 +506,6 @@ function eksekusiTerimaBayar() {
         if (nominalBayar > 0) j.dibayar = (parseFloat(j.dibayar) || 0) + nominalBayar;
 
         j.riwayat_bayar.push({ tgl: tglBayar, bayar: nominalBayar, retur: nominalRetur, metode: pilihanMetode, timestamp: Date.now() });
-
-        // Update Rumus Tagihan Akhir
         let basisPajak = Math.max(0, j.subTotal - j.diskon - j.totalReturUang);
         j.ppn = j.isPpn ? Math.round(basisPajak * 0.11) : 0;
         j.total = Math.max(0, Math.round(basisPajak + j.ppn));
