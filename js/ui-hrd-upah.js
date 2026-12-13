@@ -3,7 +3,7 @@ let dataAbsensi = [];
 window.renderAbsensi = async function() {
     const listBody = document.getElementById('tabel-absensi-body');
     if (!listBody) return;
-
+//
     // 1. Tarik Konfigurasi Jam Kerja dari Cloud secara Real-Time
     let config = {};
     if (typeof db !== 'undefined' && isFirebaseReady) {
