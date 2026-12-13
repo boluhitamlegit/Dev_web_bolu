@@ -44,8 +44,7 @@ function bukaModalTransaksiFin() {
     updateKategoriFin();
     document.getElementById('form-fin-nominal').value = '';
     document.getElementById('form-fin-keterangan').value = '';
-    
-    // INJEKSI DROPDOWN CABANG TRANSAKSI
+   
     let container = document.getElementById('form-fin-akun').parentNode.parentNode; 
     if (!document.getElementById('form-fin-cabang-container')) {
         let div = document.createElement('div');
