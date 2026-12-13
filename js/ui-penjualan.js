@@ -116,11 +116,51 @@ function hapusItemPenjualan(invIdx, itemIdx) {
     }
 }
 
-function recalcPenjualan(idx) {
+function recalcPenjualan(idx, bypassOtorisasi = false) {
     let j = penjualan[idx];
     if (!j) return;
-    let hitungSubTotal = 0;
 
+    // 1. Cek apakah ada item yang melebihi stok tersedia
+    if (!bypassOtorisasi && !j.authorizedMinus) {
+        let itemKurang = [];
+        let pendingRestore = [];
+
+        j.items.forEach((item, itemIdx) => {
+            if (!item.prodNama) return;
+            let pObj = produkBolu.find(x => x.nama === item.prodNama);
+            if (!pObj) return;
+
+            let pcsPerLoyang = pObj.rPcs || 12;
+            let mult = getPcsMultiplier(item.unitJual || "Pak", pcsPerLoyang);
+            let amanQtyJual = parseFloat(item.qtyJual) || 0;
+            let totalPcsBersih = amanQtyJual * mult;
+            let oldPcs = (item._recordedProd === item.prodNama) ? (parseFloat(item._recordedPcs) || 0) : 0;
+            let diff = totalPcsBersih - oldPcs;
+
+            if (diff > 0 && (parseFloat(pObj.stokPcs) || 0) < diff) {
+                let sisaLyg = Math.floor((parseFloat(pObj.stokPcs) || 0) / pcsPerLoyang);
+                itemKurang.push(`• ${pObj.nama} (Sisa: ${sisaLyg} Lyg, Diminta: ${amanQtyJual} ${item.unitJual || 'Pak'})`);
+                pendingRestore.push({ itemIdx: itemIdx, qty: amanQtyJual });
+
+                // Kembalikan sementara ke qty sebelumnya agar aman jika modal dibatalkan
+                item.qtyJual = oldPcs > 0 ? Math.floor(oldPcs / mult) : 0;
+            }
+        });
+
+        if (itemKurang.length > 0 && typeof mintaOtorisasiStokMinus === 'function') {
+            mintaOtorisasiStokMinus(`<b>Penjualan (${j.n || 'Walk-in'})</b><br>${itemKurang.join('<br>')}`, () => {
+                pendingRestore.forEach(p => {
+                    if (j.items[p.itemIdx]) j.items[p.itemIdx].qtyJual = p.qty;
+                });
+                j.authorizedMinus = true;
+                recalcPenjualan(idx, true);
+                debouncedRenderPenjualan();
+            });
+        }
+    }
+
+    // 2. Hitung ulang stok & subtotal
+    let hitungSubTotal = 0;
     j.items.forEach(item => {
         if (!item.prodNama) return;
         let pObj = produkBolu.find(x => x.nama === item.prodNama);
@@ -139,15 +179,7 @@ function recalcPenjualan(idx) {
         let oldPcs = parseFloat(item._recordedPcs) || 0; 
         let diff = totalPcsBersih - oldPcs;  
         
-        if (diff > 0 && (parseFloat(pObj.stokPcs) || 0) < diff) {
-            if (oldPcs > 0) pObj.stokPcs = (parseFloat(pObj.stokPcs) || 0) + oldPcs;
-            item.qtyJual = 0;
-            amanQtyJual = 0;
-            item._recordedPcs = 0;
-            if (typeof showToast === 'function') {
-                showToast(`Stok ${pObj.nama} habis/tidak mencukupi! Tambahkan stok atau hapus dari nota.`, "error");
-            }
-        } else if (diff !== 0) {
+        if (diff !== 0) {
             pObj.stokPcs = (parseFloat(pObj.stokPcs) || 0) - diff;
             item._recordedPcs = totalPcsBersih;
         }
@@ -449,6 +481,45 @@ function renderPenjualan() {
 let _idxFakturAktif = null;
 let isProcessingBayar = false; 
 
+function hitungSimulasiReturModal() {
+    if (_idxFakturAktif === null) return;
+    let j = penjualan[_idxFakturAktif];
+    if (!j) return;
+
+    const selVarian = document.getElementById('input-retur-varian');
+    const qtyInput = document.getElementById('input-retur-qty');
+    const unitSelect = document.getElementById('input-retur-unit');
+    const hiddenNominal = document.getElementById('input-nominal-retur');
+    const previewEl = document.getElementById('preview-nominal-retur');
+    const inputNominalBayar = document.getElementById('input-nominal-bayar');
+
+    let itemIdx = selVarian ? selVarian.value : "";
+    let qtyRetur = parseFloat(qtyInput ? qtyInput.value : 0) || 0;
+    let unitRetur = unitSelect ? unitSelect.value : "Pak";
+    let nilaiReturInput = 0;
+
+    if (itemIdx !== "" && qtyRetur > 0 && j.items && j.items[itemIdx]) {
+        let item = j.items[itemIdx];
+        let pObj = produkBolu.find(x => x.nama === item.prodNama);
+        if (pObj) {
+            let hargaSatuan = getHargaMatriks(pObj, item.tier, unitRetur);
+            nilaiReturInput = Math.round(qtyRetur * hargaSatuan);
+        }
+    }
+
+    if (hiddenNominal) hiddenNominal.value = nilaiReturInput;
+    if (previewEl) previewEl.innerText = typeof rp === 'function' ? rp(nilaiReturInput) : ("Rp " + nilaiReturInput);
+
+    let simulasiTotalRetur = (parseFloat(j.totalReturUang) || 0) + nilaiReturInput;
+    let basisPajak = Math.max(0, j.subTotal - j.diskon - simulasiTotalRetur);
+    let simulasiPpn = j.isPpn ? Math.round(basisPajak * 0.11) : 0;
+    let simulasiTotalTagihan = Math.max(0, Math.round(basisPajak + simulasiPpn));
+    let simulasiSisaBayar = Math.max(0, simulasiTotalTagihan - (parseFloat(j.dibayar) || 0));
+
+    document.getElementById('bayar-info-sisa').innerText = typeof rp === 'function' ? rp(simulasiSisaBayar) : simulasiSisaBayar;
+    if (inputNominalBayar) inputNominalBayar.value = simulasiSisaBayar > 0 ? simulasiSisaBayar : '';
+}
+
 function terimaPembayaranPenjualan(idx) {
     let j = penjualan[idx];
     if (!j) return;
@@ -461,27 +532,36 @@ function terimaPembayaranPenjualan(idx) {
     
     let tglEl = document.getElementById('input-tgl-bayar');
     if (tglEl) tglEl.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0,10) : new Date().toISOString().slice(0,10);
-    
-    const inputRetur = document.getElementById('input-nominal-retur');
+    const selVarian = document.getElementById('input-retur-varian');
+    const qtyInput = document.getElementById('input-retur-qty');
+    const unitSelect = document.getElementById('input-retur-unit');
     const inputNominal = document.getElementById('input-nominal-bayar');
-    
-    inputRetur.value = '';
-    inputNominal.value = j.sisaBayar > 0 ? j.sisaBayar : '';
-    inputRetur.oninput = function() {
-        let nilaiReturInput = parseFloat(this.value) || 0;
-        let simulasiTotalRetur = (parseFloat(j.totalReturUang) || 0) + nilaiReturInput;
-        let basisPajak = Math.max(0, j.subTotal - j.diskon - simulasiTotalRetur);
-        let simulasiPpn = j.isPpn ? Math.round(basisPajak * 0.11) : 0;
-        let simulasiTotalTagihan = Math.max(0, Math.round(basisPajak + simulasiPpn));
-        let simulasiSisaBayar = Math.max(0, simulasiTotalTagihan - (parseFloat(j.dibayar) || 0));
-        document.getElementById('bayar-info-sisa').innerText = typeof rp === 'function' ? rp(simulasiSisaBayar) : simulasiSisaBayar;
-        inputNominal.value = simulasiSisaBayar > 0 ? simulasiSisaBayar : '';
-    };
+
+    if (selVarian) {
+        let opts = '';
+        let validItems = (j.items || []).map((it, i) => ({ it, i })).filter(x => x.it.prodNama);
+        if (validItems.length === 0) {
+            opts = `<option value="">-- Tidak ada produk di nota --</option>`;
+        } else {
+            validItems.forEach(({ it, i }) => {
+                opts += `<option value="${i}">${escapeHTML(it.prodNama)} (${it.qtyJual} ${it.unitJual || 'Pak'})</option>`;
+            });
+        }
+        selVarian.innerHTML = opts;
+        if (unitSelect && validItems.length > 0) {
+            unitSelect.value = validItems[0].it.unitJual || 'Pak';
+        }
+    }
+
+    if (qtyInput) qtyInput.value = '';
+    hitungSimulasiReturModal();
+    if (inputNominal) inputNominal.value = j.sisaBayar > 0 ? j.sisaBayar : '';
+
     const modal = document.getElementById('modal-terima-bayar');
     modal.style.display = 'flex';
     requestAnimationFrame(() => {
         modal.classList.add('show');
-        setTimeout(() => { inputNominal.focus(); inputNominal.select(); }, 350);
+        setTimeout(() => { if (inputNominal) { inputNominal.focus(); inputNominal.select(); } }, 350);
     });
 }
 
@@ -494,6 +574,15 @@ function eksekusiTerimaBayar() {
     let nominalRetur = parseFloat(document.getElementById('input-nominal-retur').value) || 0;
     let nominalBayar = parseFloat(document.getElementById('input-nominal-bayar').value) || 0;
     let pilihanMetode = document.getElementById('jual-metode-bayar') ? document.getElementById('jual-metode-bayar').value : "Kas";
+
+    // Ambil keterangan detail retur barang jika ada
+    let selVarian = document.getElementById('input-retur-varian');
+    let qtyRetur = parseFloat(document.getElementById('input-retur-qty')?.value) || 0;
+    let unitRetur = document.getElementById('input-retur-unit')?.value || 'Pak';
+    let detailRetur = "";
+    if (nominalRetur > 0 && selVarian && selVarian.value !== "" && j.items[selVarian.value]) {
+        detailRetur = `${qtyRetur} ${unitRetur} ${j.items[selVarian.value].prodNama}`;
+    }
     
     if (!tglBayar) {
         showToast("Tanggal Realisasi wajib diisi!", "error");
@@ -505,7 +594,15 @@ function eksekusiTerimaBayar() {
         if (nominalRetur > 0) j.totalReturUang = (parseFloat(j.totalReturUang) || 0) + nominalRetur;
         if (nominalBayar > 0) j.dibayar = (parseFloat(j.dibayar) || 0) + nominalBayar;
 
-        j.riwayat_bayar.push({ tgl: tglBayar, bayar: nominalBayar, retur: nominalRetur, metode: pilihanMetode, timestamp: Date.now() });
+        j.riwayat_bayar.push({
+            tgl: tglBayar,
+            bayar: nominalBayar,
+            retur: nominalRetur,
+            detailRetur: detailRetur,
+            metode: pilihanMetode,
+            timestamp: Date.now()
+        });
+
         let basisPajak = Math.max(0, j.subTotal - j.diskon - j.totalReturUang);
         j.ppn = j.isPpn ? Math.round(basisPajak * 0.11) : 0;
         j.total = Math.max(0, Math.round(basisPajak + j.ppn));
@@ -534,7 +631,7 @@ async function cetakStrukPenjualan(idx) {
         if (pObj) {
             let stokSisa = parseFloat(pObj.stokPcs) || 0;
             let qty = parseFloat(item.qtyJual) || 0;
-            if (qty <= 0 || stokSisa < 0) {
+            if (qty <= 0 || (stokSisa < 0 && !j.authorizedMinus)) {
                 varianHabis.push(pObj.nama);
             }
         }
