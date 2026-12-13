@@ -81,9 +81,6 @@ function loadData() {
             if(d.daftarCabang) daftarCabang = d.daftarCabang;
             if(d.daftarToken) daftarToken = d.daftarToken;
         }
-        if (daftarUser.length === 0) {
-            daftarUser.push({ id: "usr_dev_1", username: "admin", pin: "1234", cabang: "Pusat Tasikmalaya", role: "owner", tgl_daftar: "2026-01-01" });
-        }
         applyLoadedData();
         cekSesiLogin(); 
         hideLoading();
