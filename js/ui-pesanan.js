@@ -162,55 +162,86 @@ function renderPesanan() {
     let tbodyHtml = '';
     const tbody = document.getElementById('tabel-pesanan-body');
     
-    if (filteredPesanan.length === 0) { 
-        tbodyHtml = `<tr><td colspan="4" class="empty-state" style="border-radius: 12px;"><i class="fas fa-folder-open"></i><br>Belum ada pesanan di cabang ini pada tanggal/pencarian tersebut.</td></tr>`; 
+    if (filteredPesanan.length === 0) {
+        tbodyHtml = `
+            <tr class="pesanan-empty-row">
+                <td colspan="4">
+                    <div class="pesanan-empty-card">
+                        <div class="pesanan-empty-icon"><i class="fas fa-folder-open"></i></div>
+                        <p class="pesanan-empty-text">Belum ada pesanan di cabang ini pada tanggal/pencarian tersebut.</p>
+                    </div>
+                </td>
+            </tr>`;
     } else {
         tbodyHtml = filteredPesanan.map(p => {
             let realIdx = pesanan.findIndex(orig => orig.id === p.id);
-            let itemsHtml = `<div style="background: var(--surface); padding: 10px; border-radius: var(--radius-sm); border: 1px dashed var(--border);">`;
-            
-            if(p.items && Array.isArray(p.items)) {
-            
+            let itemsHtml = '';
+
+            if (p.items && Array.isArray(p.items) && p.items.length > 0) {
                 itemsHtml += p.items.map((item, itemIdx) => {
                     let productOptions = `<option value="">-- Pilih Varian --</option>`;
-                    if(typeof produkBolu !== 'undefined') {
-                        produkBolu.forEach(prod => { productOptions += `<option value="${escapeHTML(prod.nama)}" ${item.name === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)}</option>`; });
+                    if (typeof produkBolu !== 'undefined') {
+                        produkBolu.forEach(prod => {
+                            productOptions += `<option value="${escapeHTML(prod.nama)}" ${item.name === prod.nama ? 'selected' : ''}>${escapeHTML(prod.nama)}</option>`;
+                        });
                     }
                     return `
-                        <div class="pesanan-item-row">
-                            <select class="wide" onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'name', this)" style="flex: 1; min-height: 48px; font-weight: 700; border: 1px solid var(--border); border-radius: var(--radius-sm); background-color: white;">${productOptions}</select>
-                            <div class="input-group" style="display: flex !important; flex-direction: row !important; gap: 8px !important; width: 100% !important; max-width: 200px !important; margin: 0 !important;">
-                               <input type="number" inputmode="numeric" pattern="[0-9]*" class="text-right" value="${item.qty}" onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'qty', this)" onfocus="this.select()" style="width: 50% !important; height: 48px !important; border-radius: 8px !important; border: 1px solid var(--border) !important; font-weight: 800 !important; font-size: 15px !important; background: #ffffff !important; padding: 0 10px !important; box-shadow: none !important;">
-                                <select onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'unit', this)" style="width: 50% !important; height: 48px !important; border-radius: 8px !important; border: 1px solid var(--border) !important; background-color: #f8fafc !important; font-weight: 800 !important; font-size: 14px !important; padding: 0 20px 0 10px !important; background-position: right 8px center !important; box-shadow: none !important;">
+                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 8px;">
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <select onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'name', this)" style="flex: 1; min-width: 0; width: 100%; height: 42px; font-weight: 700; border: 1.5px solid #cbd5e1; border-radius: 8px; background-color: #ffffff;">${productOptions}</select>
+                                <button class="btn-danger" style="width: 38px; height: 38px; padding: 0; border-radius: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center;" onclick="hapusPesananItem(${realIdx}, ${itemIdx})" title="Hapus Varian"><i class="fas fa-times"></i></button>
+                            </div>
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <input type="number" inputmode="numeric" pattern="[0-9]*" value="${item.qty}" onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'qty', this)" onfocus="this.select()" style="flex: 1; min-width: 0; height: 40px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-weight: 800; font-size: 14.5px; text-align: center; background: #f8fafc; padding: 0 10px; box-sizing: border-box;">
+                                <select onchange="updatePesananItem(${realIdx}, ${itemIdx}, 'unit', this)" style="width: 96px; flex-shrink: 0; height: 40px; border-radius: 8px; border: 1.5px solid #cbd5e1; background-color: #ffffff; font-weight: 800; font-size: 13.5px;">
                                     <option value="Pak" ${(!item.unit || item.unit === 'Pak') ? 'selected' : ''}>Pak</option>
                                     <option value="Lyg" ${item.unit === 'Lyg' ? 'selected' : ''}>Lyg</option>
                                     <option value="Ksk" ${item.unit === 'Ksk' ? 'selected' : ''}>Ksk</option>
                                     <option value="Pcs" ${item.unit === 'Pcs' ? 'selected' : ''}>Pcs</option>
                                 </select>
                             </div>
-                            <button class="btn-danger" style="padding: 10px; border-radius: 6px;" onclick="hapusPesananItem(${realIdx}, ${itemIdx})" title="Hapus Varian"><i class="fas fa-times"></i></button>
                         </div>`;
-                }).join(''); 
+                }).join('');
             }
-            
-            itemsHtml += `<button class="btn" style="padding: 8px 12px; font-size: 12px; background: var(--accent); margin-top: 10px; width: 100%; border-style: dashed;" onclick="tambahPesananItem(${realIdx})"><i class="fas fa-plus"></i> Tambah Varian Bolu</button></div>`;
-            
-            return `<tr>
-                <td data-label="Info Pemesan">
-                    <div class="autocomplete-wrapper">
-                       <input type="text" id="input-nama-pesanan-${realIdx}" class="wide" value="${escapeHTML(p.n)}" placeholder="Ketik/Pilih Nama..." oninput="filterPelanggan(this, ${realIdx}, 'pesanan')" onfocus="filterPelanggan(this, ${realIdx}, 'pesanan')" onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-pesanan-${realIdx}'); if(el) el.style.display='none'; }, 200)" style="margin-bottom: 0; font-weight: 800; color: var(--primary); background: #ffffff; border: 2px solid var(--border); border-radius: 8px;">
-                       <ul id="list-pelanggan-pesanan-${realIdx}" class="autocomplete-list"></ul>
-                    </div>
-                    <input type="text" class="wide" value="${escapeHTML(p.al || '')}" placeholder="Ketik Alamat Lengkap..." onchange="pesanan[${realIdx}].al=this.value; saveData();" style="font-size: 13.5px; background: ${p.al ? '#f0f9ff' : '#ffffff'}; border: 1px solid #cbd5e1; border-radius: 8px;">
-                </td>
-                <td data-label="Untuk Tanggal"><input type="date" value="${p.tgl || ''}" onchange="pesanan[${realIdx}].tgl=this.value; saveData(); renderPesanan();"></td>
-                <td data-label="Rincian Varian">${itemsHtml}</td>
-                <td data-label="Aksi" class="text-center"><button class="btn-danger" style="border:none; border-radius:8px; padding: 15px;" onclick="hapusPesanan(${realIdx})" title="Hapus Pesanan Ini"><i class="fas fa-trash"></i></button></td>
-            </tr>`;
-        }).join(''); 
+
+            return `
+                <tr>
+                    <td colspan="4">
+                        <div class="pesanan-card-clean">
+                            <div class="pesanan-card-head">
+                                <div class="pesanan-card-title">
+                                    <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--secondary); border: 1.5px solid var(--primary); display: inline-block;"></span>
+                                    <span>Info Pemesan</span>
+                                </div>
+                                <button class="btn-danger" style="width: 34px; height: 34px; padding: 0; border: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer;" onclick="hapusPesanan(${realIdx})" title="Hapus Pesanan Ini">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                            <div class="pesanan-card-body">
+                                <div class="autocomplete-wrapper" style="width: 100%; margin: 0;">
+                                    <input type="text" id="input-nama-pesanan-${realIdx}" class="pesanan-input-full" value="${escapeHTML(p.n)}" placeholder="Ketik/Pilih Nama..." oninput="filterPelanggan(this, ${realIdx}, 'pesanan')" onfocus="filterPelanggan(this, ${realIdx}, 'pesanan')" onblur="setTimeout(() => { let el = document.getElementById('list-pelanggan-pesanan-${realIdx}'); if(el) el.style.display='none'; }, 200)" style="font-weight: 800;">
+                                    <ul id="list-pelanggan-pesanan-${realIdx}" class="autocomplete-list"></ul>
+                                </div>
+                                <input type="text" class="pesanan-input-full" value="${escapeHTML(p.al || '')}" placeholder="Ketik Alamat Lengkap..." onchange="pesanan[${realIdx}].al=this.value; saveData();" style="font-size: 13.5px; background: ${p.al ? '#f0f9ff' : '#ffffff'};">
+                                <div>
+                                    <label style="font-size: 10px; color: #64748b; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 6px;">Untuk Tanggal</label>
+                                    <input type="date" class="pesanan-input-full" value="${p.tgl || ''}" onchange="pesanan[${realIdx}].tgl=this.value; saveData(); renderPesanan();">
+                                </div>
+                                <div style="background: #f8fafc; padding: 12px; border-radius: 12px; border: 1.5px dashed #cbd5e1;">
+                                    <label style="font-size: 10px; color: var(--primary); font-weight: 900; text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 10px;">Rincian Varian</label>
+                                    ${itemsHtml}
+                                    <button class="btn" style="padding: 10px 12px; font-size: 12.5px; background: var(--accent); color: var(--primary); width: 100%; border: 1.5px dashed #94a3b8; border-radius: 10px; font-weight: 800; box-shadow: none; margin-top: 2px;" onclick="tambahPesananItem(${realIdx})">
+                                        <i class="fas fa-plus"></i> Tambah Varian Bolu
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>`;
+        }).join('');
     }
-    
-    if(tbody) tbody.innerHTML = tbodyHtml;
+
+    if (tbody) tbody.innerHTML = tbodyHtml;
     
     let summaryPak = [], summaryLoyang = [], summaryKresek = [];
     if (typeof produkBolu !== 'undefined') {
