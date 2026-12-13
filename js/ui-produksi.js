@@ -136,6 +136,7 @@ function initTabelHPP() {
 
     wrapBolu.innerHTML = htmlBolu || `<div class="stok-empty-msg">Tidak ada varian bolu yang cocok.</div>`;
 
+    // 2. Render Stok Gudang Bahan Baku
     let htmlBahan = '';
     let bahanHabisCount = 0;
     bahanBaku.forEach(b => {
@@ -631,8 +632,8 @@ function filterTampilanStok() {
             let nextNum = maxUrutan + 1;
             inputNo.value = prefixChk + (nextNum < 10 ? "0" + nextNum : nextNum);
         }
-    }
-    function generateChecklistPreview() {
+    }   
+    function generateChecklistPreview(bypassOtorisasi = false) {
         updateAutoNoAdonan(); 
         
         let no = document.getElementById('chk-no-adonan').value;
@@ -659,7 +660,10 @@ function filterTampilanStok() {
             if (need > 0) {
                 let stokTersedia = parseFloat(b.stok) || 0;
                 if (stokTersedia <= 0 || stokTersedia < need) {
-                    bahanKurang.push(b.nama);
+                    let u = b.isKg ? 'kg' : (b.unit || 'pcs');
+                    let sisaFmt = b.isKg ? stokTersedia.toFixed(2) : Math.round(stokTersedia);
+                    let butuhFmt = b.isKg ? need.toFixed(2) : Math.ceil(need);
+                    bahanKurang.push(`• ${b.nama} (Sisa: ${sisaFmt} ${u}, Butuh: ${butuhFmt} ${u})`);
                 }
 
                 let calcNeedVal, calcUnit;
@@ -679,11 +683,19 @@ function filterTampilanStok() {
             }
         });
 
-        if (bahanKurang.length > 0) {
+        if (bahanKurang.length > 0 && !bypassOtorisasi) {
             document.getElementById('preview-checklist-card').style.display = 'none';
             currentChecklistData = null;
-            return showToast(`Ditolak! Stok bahan habis/kurang: ${bahanKurang.join(', ')}. Tambahkan stok terlebih dahulu.`, "error");
+            if (typeof mintaOtorisasiStokMinus === 'function') {
+                mintaOtorisasiStokMinus(`<b>Produksi ${prodNama} (${qtyLyg} Lyg)</b><br>${bahanKurang.join('<br>')}`, () => {
+                    generateChecklistPreview(true);
+                });
+            } else {
+                showToast(`Ditolak! Stok bahan habis/kurang.`, "error");
+            }
+            return;
         }
+
         let selectOwner = document.getElementById('chk-cabang-owner');
         let finalCabang;
         if (sesiAktif && sesiAktif.role === 'owner') {
@@ -698,7 +710,8 @@ function filterTampilanStok() {
             id: "chk_" + Date.now(), tgl: tgl, no: no, petugas: petugas,
             prod: prodNama, qty: qtyLyg, items: listBahan,
             waktu_generate: new Date().toLocaleString('id-ID'),
-            cabang: finalCabang
+            cabang: finalCabang,
+            authorizedMinus: bypassOtorisasi
         };
 
         let htmlPreview = `
@@ -722,91 +735,103 @@ function filterTampilanStok() {
         document.getElementById('preview-checklist-content').innerHTML = htmlPreview;
         document.getElementById('preview-checklist-card').style.display = 'block';
     }
-    function simpanChecklistData() {
-    if (!currentChecklistData || isProcessingApp) return;
-    let bahanKurang = [];
-    currentChecklistData.items.forEach(item => {
-        let bObj = bahanBaku.find(x => x.nama === item.nama);
-        if (bObj) {
-            let nilaiButuh = parseFloat(String(item.rawButuh || item.butuh).replace(',', '.')) || 0;
-            let unitGudang = typeof unt === 'function' ? unt(bObj) : (bObj.unit || "Gram");
-            if (!item.rawButuh) {
-                if ((item.unit.toLowerCase() === 'kg') && (unitGudang.toLowerCase() === 'gram')) nilaiButuh *= 1000;
-                else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) nilaiButuh /= 1000;
-            }
-            let stokTersedia = parseFloat(bObj.stok) || 0;
-            if (stokTersedia <= 0 || stokTersedia < nilaiButuh) {
-                bahanKurang.push(bObj.nama);
-            }
-        }
-    });
 
-    if (bahanKurang.length > 0) {
-        return showToast(`Gagal simpan! Stok bahan habis/kurang: ${bahanKurang.join(', ')}.`, "error");
-    }
-    showLoading("Mengunci Data Produksi & Memotong Stok...");
-    isProcessingApp = true;
-    let checkboxes = document.querySelectorAll('#preview-checklist-content input[type="checkbox"]');
-    let bahanDigunakan = []; 
-    let finalCabang = currentChecklistData.cabang || "Pusat Tasikmalaya"; 
+    function simpanChecklistData(bypassOtorisasi = false) {
+        if (!currentChecklistData || isProcessingApp) return;
+        let sudahDiizinkan = bypassOtorisasi || currentChecklistData.authorizedMinus;
+        let bahanKurang = [];
 
-    currentChecklistData.items.forEach((item, index) => {
-        if(checkboxes[index]) item.checked = checkboxes[index].checked; 
-        
-        let bObj = bahanBaku.find(x => x.nama === item.nama);
-        if (bObj) {
-            let nilaiButuh = parseFloat(item.rawButuh || item.butuh) || 0;
-            let unitGudang = typeof unt === 'function' ? unt(bObj) : (bObj.unit || "Gram");
-            
-            if ((item.unit.toLowerCase() === 'kg') && (unitGudang.toLowerCase() === 'gram')) {
-                nilaiButuh = nilaiButuh * 1000;
-            } else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) {
-                nilaiButuh = nilaiButuh / 1000;
-            }
-            bObj.stok = (parseFloat(bObj.stok) || 0) - nilaiButuh;
-
-            bahanDigunakan.push({
-                prod: `${bObj.nama} (${unitGudang})`,
-                qty: nilaiButuh
+        if (!sudahDiizinkan) {
+            currentChecklistData.items.forEach(item => {
+                let bObj = bahanBaku.find(x => x.nama === item.nama);
+                if (bObj) {
+                    let nilaiButuh = parseFloat(String(item.rawButuh || item.butuh).replace(',', '.')) || 0;
+                    let unitGudang = typeof unt === 'function' ? unt(bObj) : (bObj.unit || "Gram");
+                    if (!item.rawButuh) {
+                        if ((item.unit.toLowerCase() === 'kg') && (unitGudang.toLowerCase() === 'gram')) nilaiButuh *= 1000;
+                        else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) nilaiButuh /= 1000;
+                    }
+                    let stokTersedia = parseFloat(bObj.stok) || 0;
+                    if (stokTersedia <= 0 || stokTersedia < nilaiButuh) {
+                        bahanKurang.push(`• ${bObj.nama}`);
+                    }
+                }
             });
+
+            if (bahanKurang.length > 0) {
+                if (typeof mintaOtorisasiStokMinus === 'function') {
+                    mintaOtorisasiStokMinus(`<b>Simpan Produksi ${currentChecklistData.prod}</b><br>${bahanKurang.join('<br>')}`, () => {
+                        simpanChecklistData(true);
+                    });
+                } else {
+                    showToast(`Gagal simpan! Stok bahan habis/kurang.`, "error");
+                }
+                return;
+            }
         }
-    });
 
-    checklistHistory.push(currentChecklistData);
-    
-    laporanPenggunaan.push({
-        id: "lap_" + Date.now(),
-        no: currentChecklistData.no, 
-        tgl: currentChecklistData.tgl,
-        cabang: finalCabang, 
-        prod: currentChecklistData.prod,
-        qty: currentChecklistData.qty,
-        petugas: currentChecklistData.petugas,
-        items: bahanDigunakan.length > 0 ? bahanDigunakan : [{ prod: currentChecklistData.prod, qty: currentChecklistData.qty }]
-    });
+        showLoading("Mengunci Data Produksi & Memotong Stok...");
+        isProcessingApp = true;
+        let checkboxes = document.querySelectorAll('#preview-checklist-content input[type="checkbox"]');
+        let bahanDigunakan = []; 
+        let finalCabang = currentChecklistData.cabang || "Pusat Tasikmalaya"; 
 
-    saveData();
-    renderChecklistHistory();
-    renderLaporanPenggunaan(); 
-    cetakChecklistStrukPDF(checklistHistory.length - 1, 'download');
-    
-    if (typeof selesaiProduksiTambahStok === 'function') {
-        selesaiProduksiTambahStok(currentChecklistData.prod, currentChecklistData.qty, finalCabang);
+        currentChecklistData.items.forEach((item, index) => {
+            if(checkboxes[index]) item.checked = checkboxes[index].checked; 
+            
+            let bObj = bahanBaku.find(x => x.nama === item.nama);
+            if (bObj) {
+                let nilaiButuh = parseFloat(item.rawButuh || item.butuh) || 0;
+                let unitGudang = typeof unt === 'function' ? unt(bObj) : (bObj.unit || "Gram");
+                
+                if (!item.rawButuh) {
+                    if ((item.unit.toLowerCase() === 'kg') && (unitGudang.toLowerCase() === 'gram')) nilaiButuh *= 1000;
+                    else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) nilaiButuh /= 1000;
+                }
+                bObj.stok = (parseFloat(bObj.stok) || 0) - nilaiButuh;
+
+                bahanDigunakan.push({
+                    prod: `${bObj.nama} (${unitGudang})`,
+                    qty: nilaiButuh
+                });
+            }
+        });
+
+        checklistHistory.push(currentChecklistData);
+        
+        laporanPenggunaan.push({
+            id: "lap_" + Date.now(),
+            no: currentChecklistData.no, 
+            tgl: currentChecklistData.tgl,
+            cabang: finalCabang, 
+            prod: currentChecklistData.prod,
+            qty: currentChecklistData.qty,
+            petugas: currentChecklistData.petugas,
+            items: bahanDigunakan.length > 0 ? bahanDigunakan : [{ prod: currentChecklistData.prod, qty: currentChecklistData.qty }]
+        });
+
+        saveData();
+        renderChecklistHistory();
+        renderLaporanPenggunaan(); 
+        cetakChecklistStrukPDF(checklistHistory.length - 1, 'download');
+        
+        if (typeof selesaiProduksiTambahStok === 'function') {
+            selesaiProduksiTambahStok(currentChecklistData.prod, currentChecklistData.qty, finalCabang);
+        }
+
+        document.getElementById('chk-produk').value = '';
+        document.getElementById('chk-qty').value = '';
+        document.getElementById('preview-checklist-card').style.display = 'none';
+        currentChecklistData = null;
+        
+        if (typeof updateAutoNoAdonan === 'function') updateAutoNoAdonan();
+        if (typeof initTabelHPP === 'function') initTabelHPP(); 
+
+        setTimeout(() => {
+            isProcessingApp = false;
+            hideLoading();
+        }, 1000);
     }
-
-    document.getElementById('chk-produk').value = '';
-    document.getElementById('chk-qty').value = '';
-    document.getElementById('preview-checklist-card').style.display = 'none';
-    currentChecklistData = null;
-    
-    if (typeof updateAutoNoAdonan === 'function') updateAutoNoAdonan();
-    if (typeof initTabelHPP === 'function') initTabelHPP(); 
-
-    setTimeout(() => {
-        isProcessingApp = false;
-        hideLoading();
-    }, 1000);
-}
     function selesaiProduksiTambahStok(namaBolu, targetLoyang, cabangDibuat = "Pusat Tasikmalaya") {
         let pObj = produkBolu.find(x => x.nama === namaBolu);
         if (!pObj) return;
