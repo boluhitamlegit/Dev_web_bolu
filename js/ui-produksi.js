@@ -3,10 +3,7 @@ function initTabelHPP() {
     const gridStokBolu = document.getElementById('grid-stok-bolu');
     const tbodyBeli = document.getElementById('tabel-beli-bahan-body');
     
-    let filterEl = document.getElementById('filter-cabang-stok');
-    let targetCabang = (filterEl && filterEl.value !== 'semua') ? filterEl.value : "";
-    
-    // Pastikan variabel html diset kosong setiap kali fungsi dipanggil ulang
+    let targetCabang = "";
     let htmlStokBahan = ''; 
     let htmlStokBolu = '';
     let htmlBeli = '';
@@ -14,22 +11,9 @@ function initTabelHPP() {
     if (typeof bahanBaku !== 'undefined') {
         bahanBaku.forEach((b, i) => {
             let unit = typeof unt === 'function' ? unt(b) : (b.unit || "Gram");
-            let stok = 0; // Reset ke 0 untuk setiap baris item baru
+            let stok = 0; 
             
-            if (targetCabang === "") {
-                stok = parseFloat(b.stok) || 0;
-                if (b.stokCabang) {
-                    Object.keys(b.stokCabang).forEach(k => {
-                        if (k !== "Pusat Tasikmalaya") {
-                            stok += parseFloat(b.stokCabang[k]) || 0;
-                        }
-                    });
-                }
-            } else if (targetCabang === "Pusat Tasikmalaya") {
-                stok = parseFloat(b.stok) || 0;
-            } else {
-                stok = (b.stokCabang && typeof b.stokCabang[targetCabang] !== 'undefined') ? parseFloat(b.stokCabang[targetCabang]) : 0;
-            }
+            stok = parseFloat(b.stok) || 0;
 
             let harga = Math.ceil((b.harga || 0) / 50) * 50;
             let stokTampil = Number.isInteger(stok) ? stok : parseFloat(stok).toFixed(2);
@@ -74,22 +58,8 @@ function initTabelHPP() {
     if (typeof produkBolu !== 'undefined') {
         produkBolu.forEach(p => {
             let rPcs = p.rPcs || 12;
-            let stokPcs = 0; // Reset ke 0 untuk setiap jenis bolu baru agar tidak ada efek akumulasi stuck
-            
-            if (targetCabang === "") {
-                stokPcs = parseFloat(p.stokPcs) || 0;
-                if (p.stokCabang) {
-                    Object.keys(p.stokCabang).forEach(k => {
-                        if (k !== "Pusat Tasikmalaya") {
-                            stokPcs += parseFloat(p.stokCabang[k]) || 0;
-                        }
-                    });
-                }
-            } else if (targetCabang === "Pusat Tasikmalaya") {
-                stokPcs = parseFloat(p.stokPcs) || 0;
-            } else {
-                stokPcs = (p.stokCabang && typeof p.stokCabang[targetCabang] !== 'undefined') ? parseFloat(p.stokCabang[targetCabang]) : 0;
-            }
+            let stokPcs = 0; 
+            stokPcs = parseFloat(p.stokPcs) || 0;
             
             let stokLyg = Math.floor(stokPcs / rPcs);
             let sisaPcs = stokPcs % rPcs;
@@ -124,6 +94,93 @@ function initTabelHPP() {
     
     if (typeof hitungTotalBeliBahan === 'function') hitungTotalBeliBahan(); 
     if (typeof renderLaporanPenggunaan === 'function') renderLaporanPenggunaan();
+    renderHalamanStokBaru();
+}
+    function renderHalamanStokBaru() {
+    const wrapBolu = document.getElementById('list-stok-bolu-baru');
+    const wrapBahan = document.getElementById('list-stok-bahan-baru');
+    if (!wrapBolu || !wrapBahan) return;
+
+    const keyword = (document.getElementById('filter-cari-stok')?.value || '').trim().toLowerCase();
+
+    // 1. Render Stok Etalase Bolu
+    let htmlBolu = '';
+    let boluHabisCount = 0;
+    produkBolu.forEach(p => {
+        let stokPcs = parseFloat(p.stokPcs) || 0;
+        if (stokPcs <= 0) boluHabisCount++;
+        if (keyword && !p.nama.toLowerCase().includes(keyword)) return;
+
+        let rPcs = parseFloat(p.rPcs) || 12;
+        let stokLyg = Math.floor(stokPcs / rPcs);
+        let sisaPcs = Math.round(stokPcs % rPcs);
+
+        let statusCls = 'aman', statusTxt = 'Aman';
+        if (stokPcs <= 0) { statusCls = 'habis'; statusTxt = 'Habis'; }
+        else if (stokLyg < 2) { statusCls = 'menipis'; statusTxt = 'Menipis'; }
+
+        let teksAngka = `${stokLyg} <span class="stok-unit-muted">Lyg</span>`;
+        if (sisaPcs > 0) {
+            teksAngka += `<span class="stok-dot-sep">&bull;</span> ${sisaPcs} <span class="stok-unit-muted">Pcs</span>`;
+        }
+
+        htmlBolu += `
+            <div class="stok-row">
+                <div class="stok-row-left">
+                    <div class="stok-item-name">${typeof escapeHTML === 'function' ? escapeHTML(p.nama) : p.nama}</div>
+                    <span class="stok-badge ${statusCls}">&bull; ${statusTxt}</span>
+                </div>
+                <div class="stok-row-right ${statusCls}">${teksAngka}</div>
+            </div>`;
+    });
+
+    wrapBolu.innerHTML = htmlBolu || `<div class="stok-empty-msg">Tidak ada varian bolu yang cocok.</div>`;
+
+    // 2. Render Stok Gudang Bahan Baku
+    let htmlBahan = '';
+    let bahanHabisCount = 0;
+    bahanBaku.forEach(b => {
+        let stok = parseFloat(b.stok) || 0;
+        if (stok <= 0) bahanHabisCount++;
+        if (keyword && !b.nama.toLowerCase().includes(keyword)) return;
+
+        let unitTxt = b.isKg ? 'kg' : (b.unit || 'pcs');
+        let angkaFmt = b.isKg ? stok.toFixed(2) : Math.round(stok);
+
+        let statusCls = 'aman', statusTxt = 'Aman';
+        if (stok <= 0) { statusCls = 'habis'; statusTxt = 'Habis'; }
+        else if ((b.isKg && stok < 1) || (!b.isKg && stok < 5)) { statusCls = 'menipis'; statusTxt = 'Menipis'; }
+
+        htmlBahan += `
+            <div class="stok-row">
+                <div class="stok-row-left">
+                    <div class="stok-item-name">${typeof escapeHTML === 'function' ? escapeHTML(b.nama) : b.nama}</div>
+                    <span class="stok-badge ${statusCls}">&bull; ${statusTxt}</span>
+                </div>
+                <div class="stok-row-right ${statusCls}">${angkaFmt} <span class="stok-unit-muted">${unitTxt}</span></div>
+            </div>`;
+    });
+
+    wrapBahan.innerHTML = htmlBahan || `<div class="stok-empty-msg">Tidak ada bahan baku yang cocok.</div>`;
+    const sumBolu = document.getElementById('stok-sum-bolu');
+    const sumBahan = document.getElementById('stok-sum-bahan');
+    const alertBolu = document.getElementById('stok-alert-bolu');
+    const alertBahan = document.getElementById('stok-alert-bahan');
+
+    if (sumBolu) sumBolu.textContent = produkBolu.length;
+    if (sumBahan) sumBahan.textContent = bahanBaku.length;
+    if (alertBolu) {
+        alertBolu.style.display = boluHabisCount > 0 ? 'inline-block' : 'none';
+        alertBolu.textContent = `${boluHabisCount} Habis`;
+    }
+    if (alertBahan) {
+        alertBahan.style.display = bahanHabisCount > 0 ? 'inline-block' : 'none';
+        alertBahan.textContent = `${bahanHabisCount} Habis`;
+    }
+}
+
+function filterTampilanStok() {
+    renderHalamanStokBaru();
 }
     function hitungTotalBeliBahan() {
         let totalKotor = 0;
@@ -164,8 +221,6 @@ function initTabelHPP() {
         if(document.getElementById('restock-total-potongan')) document.getElementById('restock-total-potongan').innerText = rp(totalPotongan);
         if(document.getElementById('restock-bersih')) document.getElementById('restock-bersih').innerText = rp(bersih);
     }
-    function calcHPP() { return true; } function updateHPPFromLaporan() { return true; }
-
     async function simpanPembelianBahan() {
     if (isProcessingApp) return;
     isProcessingApp = true;
@@ -180,6 +235,7 @@ function initTabelHPP() {
         let finalCabang = (role === 'owner') ? valOwner : ((typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.cabang : "Pusat Tasikmalaya");
         
         if (role === 'owner' && finalCabang === 'semua') {
+            isProcessingApp = false;
             return typeof showToast === 'function' ? showToast("Pilih lokasi cabang spesifik sebelum menyimpan!", "error") : alert("Pilih cabang spesifik!");
         }
 
@@ -195,12 +251,7 @@ function initTabelHPP() {
                 if (qty > 0) {
                     let hargaBaru = parseFloat(hargaEl.value) || 0;
                     b.harga = hargaBaru;
-                    if (finalCabang === "Pusat Tasikmalaya") {
-                        b.stok = (b.stok || 0) + qty; 
-                    } else {
-                        if (!b.stokCabang) b.stokCabang = {};
-                        b.stokCabang[finalCabang] = (parseFloat(b.stokCabang[finalCabang]) || 0) + qty;
-                    }
+                    b.stok = (parseFloat(b.stok) || 0) + qty;
                     adaPembelian = true;
                     let sub = qty * hargaBaru;
                     totalKotor += sub;
@@ -216,7 +267,10 @@ function initTabelHPP() {
         let retur = parseFloat(returInput ? returInput.value : 0) || 0;
         let diskon = parseFloat(diskonInput ? diskonInput.value : 0) || 0;
 
-        if (!adaPembelian && retur === 0 && diskon === 0) return showToast("Isi minimal 1 bahan yang dibeli atau nominal retur.", "warning");
+        if (!adaPembelian && retur === 0 && diskon === 0) {
+            isProcessingApp = false;
+            return showToast("Isi minimal 1 bahan yang dibeli atau nominal retur.", "warning");
+        }
         let totalPotongan = retur + diskon;
         let bersih = totalKotor - totalPotongan;
         if(bersih < 0) bersih = 0;
@@ -254,7 +308,7 @@ function initTabelHPP() {
         if(document.getElementById('restock-supplier')) document.getElementById('restock-supplier').value = '';
         hitungTotalBeliBahan();
         let ready = await initPdfModules();
-        if (!ready) return;
+        if (!ready) { isProcessingApp = false; return; }
 
         showLoading('Mencetak Struk Pembelian...');
         setTimeout(() => {
@@ -321,7 +375,7 @@ function initTabelHPP() {
             doc.save(`Pembelian_${tgl}_${Date.now()}.pdf`);
             hideLoading(); showToast("Data Disimpan & Struk Dicetak!", "success");
         }, 800);
-        setTimeout(() => { window.isDownloadingPDF = false; }, 1500);
+        setTimeout(() => { isProcessingApp = false; }, 1500);
     }
 
     function renderLaporanPenggunaan() {
@@ -596,6 +650,7 @@ function initTabelHPP() {
         let rasioAdonan = qtyLyg / (prodObj.rAdonan || 1);
         
         let listBahan = [];
+        let bahanKurang = [];
         bahanBaku.forEach(b => {
             let need = 0;
             let nilaiResepMaster = b.resep[prodObj.id] || 0;
@@ -603,11 +658,16 @@ function initTabelHPP() {
             need = b.isKg ? (totalHitungGram / 1000) : totalHitungGram;
 
             if (need > 0) {
+                let stokTersedia = parseFloat(b.stok) || 0;
+                if (stokTersedia <= 0 || stokTersedia < need) {
+                    bahanKurang.push(b.nama);
+                }
+
                 let calcNeedVal, calcUnit;
-                if (!b.isKg) { 
+                if (!b.isKg) {
                     calcNeedVal = Math.ceil(need);
                     calcUnit = 'pcs';
-                } else { 
+                } else {
                     if (need > 0 && need < 1) {
                         calcNeedVal = Math.round(need * 1000);
                         calcUnit = 'gram';
@@ -616,9 +676,15 @@ function initTabelHPP() {
                         calcUnit = 'kg';
                     }
                 }
-                listBahan.push({ nama: b.nama, butuh: calcNeedVal, unit: calcUnit });
+                listBahan.push({ nama: b.nama, butuh: calcNeedVal, rawButuh: need, unit: calcUnit });
             }
         });
+
+        if (bahanKurang.length > 0) {
+            document.getElementById('preview-checklist-card').style.display = 'none';
+            currentChecklistData = null;
+            return showToast(`Ditolak! Stok bahan habis/kurang: ${bahanKurang.join(', ')}. Tambahkan stok terlebih dahulu.`, "error");
+        }
         let selectOwner = document.getElementById('chk-cabang-owner');
         let finalCabang;
         if (sesiAktif && sesiAktif.role === 'owner') {
@@ -659,7 +725,26 @@ function initTabelHPP() {
     }
     function simpanChecklistData() {
     if (!currentChecklistData || isProcessingApp) return;
-    
+    let bahanKurang = [];
+    currentChecklistData.items.forEach(item => {
+        let bObj = bahanBaku.find(x => x.nama === item.nama);
+        if (bObj) {
+            let nilaiButuh = parseFloat(String(item.rawButuh || item.butuh).replace(',', '.')) || 0;
+            let unitGudang = typeof unt === 'function' ? unt(bObj) : (bObj.unit || "Gram");
+            if (!item.rawButuh) {
+                if ((item.unit.toLowerCase() === 'kg') && (unitGudang.toLowerCase() === 'gram')) nilaiButuh *= 1000;
+                else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) nilaiButuh /= 1000;
+            }
+            let stokTersedia = parseFloat(bObj.stok) || 0;
+            if (stokTersedia <= 0 || stokTersedia < nilaiButuh) {
+                bahanKurang.push(bObj.nama);
+            }
+        }
+    });
+
+    if (bahanKurang.length > 0) {
+        return showToast(`Gagal simpan! Stok bahan habis/kurang: ${bahanKurang.join(', ')}.`, "error");
+    }
     showLoading("Mengunci Data Produksi & Memotong Stok...");
     isProcessingApp = true;
     let checkboxes = document.querySelectorAll('#preview-checklist-content input[type="checkbox"]');
@@ -679,12 +764,7 @@ function initTabelHPP() {
             } else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) {
                 nilaiButuh = nilaiButuh / 1000;
             }
-            if (finalCabang === "Pusat Tasikmalaya") {
-                bObj.stok = (bObj.stok || 0) - nilaiButuh;
-            } else {
-                if (!bObj.stokCabang) bObj.stokCabang = {};
-                bObj.stokCabang[finalCabang] = (parseFloat(bObj.stokCabang[finalCabang]) || 0) - nilaiButuh;
-            }
+            bObj.stok = (parseFloat(bObj.stok) || 0) - nilaiButuh;
 
             bahanDigunakan.push({
                 prod: `${bObj.nama} (${unitGudang})`,
@@ -734,12 +814,7 @@ function initTabelHPP() {
         
         let pcsPerLoyang = pObj.rPcs || 12;
         let totalPcsMasuk = parseInt(targetLoyang) * pcsPerLoyang;
-        if (cabangDibuat === "Pusat Tasikmalaya") {
-            pObj.stokPcs = (pObj.stokPcs || 0) + totalPcsMasuk;
-        } else {
-            if (!pObj.stokCabang) pObj.stokCabang = {};
-            pObj.stokCabang[cabangDibuat] = (parseFloat(pObj.stokCabang[cabangDibuat]) || 0) + totalPcsMasuk;
-        }
+        pObj.stokPcs = (parseFloat(pObj.stokPcs) || 0) + totalPcsMasuk;
         saveData(); 
         if (typeof renderPenjualan === 'function') renderPenjualan();
         showToast(`Stok ${namaBolu} bertambah ${targetLoyang} Loyang di ${cabangDibuat}!`, "success");
@@ -938,18 +1013,6 @@ function initTabelHPP() {
             if (divPegawaiRes) {
                 divPegawaiRes.style.display = 'flex';
                 divPegawaiRes.innerText = escapeHTML(userCabang);
-            }
-        }
-        let selectFilterStok = document.getElementById('filter-cabang-stok');
-        if (userRole === 'owner') {
-            if (selectFilterStok && selectFilterStok.options.length <= 1 && typeof daftarCabang !== 'undefined') {
-                selectFilterStok.innerHTML = '<option value="semua">-- Semua Cabang (Stok Global) --</option>';
-                daftarCabang.forEach(c => selectFilterStok.innerHTML += `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`);
-            }
-        } else {
-            if (selectFilterStok) {
-                selectFilterStok.innerHTML = `<option value="${escapeHTML(userCabang)}">${escapeHTML(userCabang)}</option>`;
-                selectFilterStok.disabled = true;
             }
         }
         if (typeof daftarCabang !== 'undefined' && daftarCabang.length > 0) {
