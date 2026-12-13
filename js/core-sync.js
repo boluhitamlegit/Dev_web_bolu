@@ -2,7 +2,7 @@ function loadData() {
     if(!isFirebaseReady) { 
         if (localStorage.getItem(typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'boluSakinahData_CloudV6')) { isSafeToSave = true; fallbackLoadLocal(); } 
         else { blockAppKritis(); }
-        return; 
+        return; //
     }
     showLoading('Menyiapkan Sistem (Menarik Data Atomic)...');
     const BATAS_WAKTU_MS = 60 * 24 * 60 * 60 * 1000;
