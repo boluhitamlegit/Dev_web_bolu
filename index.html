@@ -20,17 +20,17 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
-    
-    <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js" defer></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js" defer></script>
     <script src="js/firebase-config.js" defer></script>
     <script src="js/data-utils.js" defer></script>
+    <script src="js/core-sync.js" defer></script>
     <script src="js/auth.js" defer></script>
+    <script src="js/ui-master.js" defer></script>
+    <script src="js/ui-hrd-upah.js" defer></script>
     <script src="js/ui-pesanan.js" defer></script>
     <script src="js/ui-penjualan.js" defer></script>
     <script src="js/ui-produksi.js" defer></script>
-    <script src="js/ui-kas-dashboard.js" defer></script>
     <script src="js/ui-buku-keuangan.js" defer></script> 
     <script src="js/app.js" defer></script>
 </head>
@@ -593,17 +593,6 @@
                 <p>Manajemen arus kas dan harga pokok produksi</p>
             </div>
         </div>
-        <div style="padding: 0 20px 15px 20px;">
-            <div style="position: relative; width: 100%;">
-                <span style="position: absolute; left: 15px; top: 50%; transform: translateY(-50%); color: var(--primary); font-size: 16px; z-index: 10; pointer-events: none;"><i class="fas fa-store"></i></span>
-                
-                <select id="fin-filter-cabang-owner" onchange="window.filterCabangOwnerAktif=this.value; renderBukuKeuangan(); kalkulasiHPP(); renderLaporanLabaRugi(); renderNeraca();" class="custom-select" style="width: 100%; padding-left: 45px !important; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #f8fafc; color: var(--primary); height: 52px; display: none;">
-                    <option value="semua">-- Semua Cabang --</option>
-                </select>
-                
-                <div id="fin-filter-cabang-pegawai" style="width: 100%; padding-left: 45px; font-weight: 800; font-size: 15px; border: 2px solid #cbd5e1; border-radius: 12px; background-color: #e2e8f0; color: #64748b; height: 52px; display: none; align-items: center; box-sizing: border-box;">Memuat...</div>
-            </div>
-        </div>
 
         <div class="fin-dashboard-grid">
             <div class="fin-card">
@@ -945,27 +934,51 @@
             </div>
             <i class="fas fa-boxes" style="position: absolute; right: -15px; bottom: -15px; font-size: 110px; color: rgba(255,255,255,0.04); transform: rotate(-15deg);"></i>
         </div>
-        <div style="margin-bottom: 20px; background: #ffffff; padding: 15px; border-radius: 12px; border: 1px dashed #cbd5e1;">
-                <label style="font-size: 12px; font-weight: 800; color: #64748b; margin-bottom: 8px; display: block;"><i class="fas fa-filter"></i> Filter Pemantauan Stok Cabang</label>
-                <select id="filter-cabang-stok" class="custom-select" style="width: 100%; height: 44px; border-radius: 8px; font-weight: bold; color: var(--primary); background: #f8fafc; border: 2px solid #e2e8f0;" 
-                    onfocus="if(document.getElementById('fin-filter-cabang-owner')) { this.innerHTML = document.getElementById('fin-filter-cabang-owner').innerHTML; this.value = document.getElementById('fin-filter-cabang-owner').value; }"
-                    onchange="if(typeof initTabelHPP === 'function') initTabelHPP();">
-                    <option value="semua">-- Semua Cabang (Stok Global) --</option>
-                </select>
+        <div class="stok-summary-grid">
+            <div class="stok-summary-card">
+                <span class="stok-summary-label">Varian Bolu</span>
+                <div class="stok-summary-val">
+                    <span id="stok-sum-bolu">0</span>
+                    <span id="stok-alert-bolu" class="stok-summary-alert" style="display:none;">0 Habis</span>
+                </div>
             </div>
-        <div class="card" style="margin-bottom: 25px;">
-            <div class="card-header" style="border-bottom: none; margin-bottom: 5px;">
-                <h2 style="margin: 0; font-size: 18px; color: var(--primary);"><i class="fas fa-birthday-cake" style="color: #f59e0b; background: #fffbeb; padding: 8px; border-radius: 8px; border: 1px solid #fcd34d;"></i> Stok Etalase Bolu</h2>
-            </div>
-            <div id="grid-stok-bolu" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px;">
+            <div class="stok-summary-card">
+                <span class="stok-summary-label">Bahan Baku</span>
+                <div class="stok-summary-val">
+                    <span id="stok-sum-bahan">0</span>
+                    <span id="stok-alert-bahan" class="stok-summary-alert" style="display:none;">0 Habis</span>
+                </div>
             </div>
         </div>
 
-        <div class="card" style="margin-bottom: 25px;">
-            <div class="card-header" style="border-bottom: none; margin-bottom: 5px;">
-                <h2 style="margin: 0; font-size: 18px; color: var(--primary);"><i class="fas fa-boxes" style="color: #22c55e; background: #f0fdf4; padding: 8px; border-radius: 8px; border: 1px solid #bbf7d0;"></i> Stok Gudang Bahan Baku</h2>
+        <div class="stok-search-box">
+            <i class="fas fa-search"></i>
+            <input type="text" id="filter-cari-stok" placeholder="Cari nama bolu atau bahan baku..." oninput="filterTampilanStok()">
+        </div>
+
+        <div class="stok-main-grid">
+            <div class="stok-section-card">
+                <div class="stok-section-head">
+                    <div class="stok-section-title">
+                        <span style="width:32px; height:32px; border-radius:10px; background:#fef3c7; color:#d97706; display:inline-flex; align-items:center; justify-content:center;">
+                            <i class="fas fa-birthday-cake"></i>
+                        </span>
+                        <span>Stok Etalase Bolu</span>
+                    </div>
+                </div>
+                <div id="list-stok-bolu-baru" class="stok-list-wrap"></div>
             </div>
-            <div id="grid-stok-bahan" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 15px;">
+
+            <div class="stok-section-card">
+                <div class="stok-section-head">
+                    <div class="stok-section-title">
+                        <span style="width:32px; height:32px; border-radius:10px; background:#dcfce7; color:#16a34a; display:inline-flex; align-items:center; justify-content:center;">
+                            <i class="fas fa-cubes"></i>
+                        </span>
+                        <span>Stok Gudang Bahan Baku</span>
+                    </div>
+                </div>
+                <div id="list-stok-bahan-baru" class="stok-list-wrap"></div>
             </div>
         </div>
     </div>
@@ -1256,12 +1269,6 @@
                     </div>
                     <span style="font-size: 13.5px; font-weight: 800; color: #334155;">Periode Laporan</span>
                 </div>
-                <div style="margin-bottom: 12px; width: 100%; display: flex; flex-direction: column; align-items: flex-start;">
-                            <label style="font-size: 11.5px; font-weight: 800; color: #64748b; margin-bottom: 5px; text-align: left; width: 100%;">Lokasi Cabang</label>
-                            <select id="filter-cabang-laba-ui" class="custom-select" style="width: 100%; height: 44px; border-radius: 8px; font-weight: bold; color: var(--primary); background: #f8fafc; border: 1px solid #cbd5e1; text-align: left;" onchange="if(typeof renderLaporanLabaRugi === 'function') renderLaporanLabaRugi();">
-                                <option value="semua">-- Semua Cabang --</option>
-                            </select>
-                        </div>
                 <input type="month" id="filter-bulan-laba" style="border: 1px solid #cbd5e1; background: #f8fafc; font-weight: 800; font-size: 14px; color: var(--primary); outline: none; cursor: pointer; padding: 8px 12px; border-radius: 10px;" onchange="renderLaporanLabaRugi()">
             </div>
 
@@ -1330,12 +1337,6 @@
                 <div style="position: relative; z-index: 2;">
                     <div style="text-align: center; margin-bottom: 20px; border-bottom: 1px dashed #cbd5e1; padding-bottom: 15px;">
                         <h2 style="margin: 0; font-size: 14px; font-weight: 900; color: var(--primary); text-transform: uppercase; letter-spacing: 1px;">Sistem Operasional Bolu Sakinah</h2>
-                        <div style="margin-bottom: 12px; width: 100%; display: flex; flex-direction: column; align-items: flex-start;">
-                            <label style="font-size: 11.5px; font-weight: 800; color: #64748b; margin-bottom: 5px; text-align: left; width: 100%;">Lokasi Cabang</label>
-                            <select id="filter-cabang-neraca-ui" class="custom-select" style="width: 100%; height: 44px; border-radius: 8px; font-weight: bold; color: var(--primary); background: #f8fafc; border: 1px solid #cbd5e1; text-align: left;" onchange="if(typeof renderNeraca === 'function') renderNeraca();">
-                                <option value="semua">-- Semua Cabang --</option>
-                            </select>
-                        </div>
                         <div style="display: inline-flex; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 6px 12px; margin-top: 12px;">
                             <i class="fas fa-calendar-day" style="color: #64748b; margin-right: 8px; font-size: 12px;"></i>
                             <span style="font-size: 11px; color: #64748b; font-weight: 800; margin-right: 6px; text-transform: uppercase;">Per Tanggal:</span>
@@ -1382,66 +1383,6 @@
         </div>
 
     </div>
-    <div id="page-kas" class="page-container">
-        
-            <div class="card owner-card" style="margin-bottom: 25px; border-top: 4px solid var(--primary);">
-            <div class="card-header" style="border-bottom: none; padding-bottom: 0;">
-                <div style="width: 100%; display: flex; justify-content: space-between; align-items: center;">
-                    <h2 style="margin: 0;"><i class="fas fa-book-open"></i> Buku Kas & Laporan</h2>
-                    <button class="btn btn-primary" onclick="toggleFilterKas()" style="height: 40px; padding: 0 15px; font-size: 13px;">
-                        <i class="fas fa-filter"></i> <span class="hide-mobile">Filter & Laporan</span>
-                    </button>
-                </div>
-            </div>
-
-            <div id="area-filter-kas" style="display: none; margin-top: 20px; border-top: 2px dashed var(--border); padding-top: 20px;">
-                <div class="form-grid" style="background: var(--accent); padding: 20px; border-radius: var(--radius-lg); border: 1px solid var(--border); margin-bottom: 20px;">
-                    <div class="form-group" style="grid-column: 1 / -1;"><label>Pencarian Keterangan</label><input type="text" id="filter-search" placeholder="Cari data transaksi..." oninput="debouncedRenderKas()"></div>
-                    <div class="form-group"><label>Pilih Bulan</label><input type="month" id="filter-bulan" onchange="resetDateRange(); renderKas()"></div>
-                    <div class="form-group"><label>Mulai Tanggal</label><input type="date" id="filter-start" onchange="clearMonth(); renderKas()"></div>
-                    <div class="form-group"><label>Sampai Tanggal</label><input type="date" id="filter-end" onchange="clearMonth(); renderKas()"></div>
-                </div>
-
-                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                    <button class="btn btn-gold" style="flex: 1;" onclick="exportCSV()"><i class="fas fa-file-csv"></i> Unduh CSV</button>
-                    <button class="btn btn-primary" style="flex: 1;" onclick="exportPDF()"><i class="fas fa-file-pdf"></i> Unduh PDF</button>
-                </div>
-            </div>
-
-            <button class="btn btn-success" style="width: 100%; margin-top: 15px;" onclick="tambahKas()">
-                <i class="fas fa-plus"></i> Tambah Transaksi Kas Baru
-            </button>
-        </div>
-        
-
-        <div class="grid-owner" id="kas-summary" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); margin-bottom: 25px;">
-            </div>
-        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px;">
-            <div class="card owner-card" style="margin-bottom: 0; padding: 25px;">
-                <div class="card-header" style="margin-bottom: 20px;"><h2><i class="fas fa-chart-area"></i> Tren Pergerakan Kas</h2></div>
-                <div style="position: relative; height: 250px; width: 100%;"><canvas id="cashChart"></canvas></div>
-            </div>
-            
-            <div class="card owner-card" style="margin-bottom: 0; background: var(--secondary); padding: 25px;">
-                <div class="card-header" style="border-bottom-color: var(--primary); margin-bottom: 20px;">
-                    <h2><i class="fas fa-lightbulb" style="color: var(--primary);"></i> Smart Insights</h2>
-                </div>
-                <div id="smart-insights-content" style="color: var(--primary); font-weight: 600;"></div>
-            </div>
-        </div>
-
-        <div class="card owner-card" style="padding: 0; overflow: hidden; border-top: none;">
-            <div class="table-responsive" style="border: none; border-radius: 0;">
-                <table>
-                    <thead>
-                        <tr><th class="text-center">No</th><th>Tanggal</th><th>Keterangan</th><th class="text-right">Kas(Rp)</th><th class="text-right">Bank(Rp)</th><th class="text-right">Bolu(Rp)</th><th class="text-right">Sisa(Rp)</th><th class="text-right">Jumlah(Rp)</th><th class="text-right">Selisih(Rp)</th><th class="text-center">Aksi</th></tr>
-                    </thead>
-                    <tbody id="tabel-kas-body"></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
     <div id="page-pengaturan" class="page-container">
         
       
