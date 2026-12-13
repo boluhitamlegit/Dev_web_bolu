@@ -441,7 +441,12 @@ function updatePwaUI() {
     const installView = document.getElementById('pwa-install-view');
     const updateView = document.getElementById('pwa-update-view');
     const btnUpdate = document.getElementById('btn-check-update');
-    const updateModal = document.getElementById('pwa-update-modal'); 
+    const updateModal = document.getElementById('pwa-update-modal');
+    if (newWorker && newWorker.state === 'installed' && updateModal) {
+        if (typeof isiReleaseNotes === 'function') isiReleaseNotes();
+        updateModal.style.display = 'flex';
+        setTimeout(() => updateModal.classList.add('show'), 50);
+    }
 
     if (mainContainer && installView && updateView) {
         mainContainer.style.display = 'block';
@@ -454,17 +459,11 @@ function updatePwaUI() {
             updateView.style.display = 'block';
 
             if (newWorker && newWorker.state === 'installed') {
-
                 if (btnUpdate) {
                     btnUpdate.innerHTML = '<i class="fas fa-download"></i> Install Pembaruan';
                     btnUpdate.className = 'btn btn-primary';
                     btnUpdate.onclick = applyPwaUpdate;
                 }
-                if (updateModal) { 
-                    if(typeof isiReleaseNotes === 'function') isiReleaseNotes();
-                    updateModal.style.display = 'flex';
-                    setTimeout(() => updateModal.classList.add('show'), 50);
-                } 
             } else {
                 if (btnUpdate) {
                     btnUpdate.innerHTML = '<i class="fas fa-search"></i> Periksa Pembaruan';
@@ -945,6 +944,8 @@ function toggleHistoryHPP() {
     function scanAllSelects() {
         document.querySelectorAll('select:not([data-bs-upgraded="1"])').forEach(upgradeSelectElement);
     }
+
+    // Sinkron otomatis jika JS mengubah nilai lewat el.value = "..."
     const valDesc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
     if (valDesc && valDesc.set) {
         Object.defineProperty(HTMLSelectElement.prototype, 'value', {
