@@ -136,7 +136,6 @@ function initTabelHPP() {
 
     wrapBolu.innerHTML = htmlBolu || `<div class="stok-empty-msg">Tidak ada varian bolu yang cocok.</div>`;
 
-    // 2. Render Stok Gudang Bahan Baku
     let htmlBahan = '';
     let bahanHabisCount = 0;
     bahanBaku.forEach(b => {
