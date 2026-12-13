@@ -1,8 +1,15 @@
+
 {
   "versi": "Patch V 2.4.4",
-  "tanggal": "03 Juli 2026",
+  "tanggal": "13 Desember 2026",
   "fitur": [
-     "FIx Bug & error Logika Stock"
-    
-]
+    "Perbaikan bug stok dan validasi stok kosong",
+    "Sentralisasi laporan keuangan ke mode General",
+    "Penerapan dropdown custom tema Bolu Sakinah",
+    "Redesain halaman Informasi Stok dan Rekap Pesanan",
+    "Perapian layout halaman Beranda dan Database Master",
+    "Optimalisasi form Checklist Bahan dan Restock",
+    "Perbaikan dropdown Cabang dan Tanggal pada Bagi Hasil Upah",
+    "Pembersihan CSS dan perbaikan layout input"
+  ]
 }
