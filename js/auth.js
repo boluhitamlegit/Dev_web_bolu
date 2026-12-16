@@ -174,6 +174,7 @@ function buatSesiAktif(userObj) {
     if (typeof bukaPage === 'function') bukaPage('page-home', document.querySelector('[onclick*="page-home"]'));
     if (typeof renderHomeMenu === 'function') renderHomeMenu();
     if (typeof updateAutoNoAdonan === 'function') updateAutoNoAdonan();
+    if (typeof muatDataPascaLogin === 'function') muatDataPascaLogin();
 
     resetActivityTimer();
 }
@@ -204,6 +205,7 @@ function bukaProfileMenu() {
 
 function logoutUser() {
     sesiAktif = null;
+    if (typeof lepasSemuaListener === 'function') lepasSemuaListener();
     localStorage.removeItem('activePageBoluSakinah');
 
     const authScreen = document.getElementById('auth-screen');
