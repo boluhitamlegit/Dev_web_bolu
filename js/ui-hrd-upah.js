@@ -287,23 +287,26 @@ window.renderAbsensi = async function() {
             elBadgeToday.className = `abs-badge ${todayInfo.badgeClass}`;
             elBadgeToday.innerText = todayInfo.badgeText;
         }
-        if (elMasukToday) elMasukToday.innerText = todayInfo.wMasuk !== '-' ? todayInfo.wMasuk : '--:--';
+       if (elMasukToday) elMasukToday.innerText = todayInfo.wMasuk !== '-' ? todayInfo.wMasuk : '--:--';
         if (elPulangToday) elPulangToday.innerText = todayInfo.wPulang !== '-' ? todayInfo.wPulang : '--:--';
         _updateTombolAbsenPintar(todayInfo, config, nowMinsToday);
-        const filterBlnEl = document.getElementById('abs-pegawai-filter-bulan');
-        if (filterBlnEl && !filterBlnEl.value) filterBlnEl.value = bulanIniStr;
-        const targetBulan = (filterBlnEl && filterBlnEl.value) ? filterBlnEl.value : bulanIniStr;
 
-        const [thnStr, blnStr] = targetBulan.split('-');
-        const thn = parseInt(thnStr);
-        const bln = parseInt(blnStr);
-        const jmlHari = new Date(thn, bln, 0).getDate();
+        const filterMggEl = document.getElementById('abs-pegawai-filter-minggu');
+        const mingguKe = parseInt(filterMggEl ? filterMggEl.value : '0') || 0;
+
+        const todayObj = new Date(hariIniStr + "T00:00:00");
+        const dayOfWeek = todayObj.getDay(); // 0 = Minggu, 1 = Senin, ..., 6 = Sabtu
+        const diffToMonday = dayOfWeek === 0 ? -6 : (1 - dayOfWeek);
+        const senin = new Date(todayObj);
+        senin.setDate(todayObj.getDate() + diffToMonday - (mingguKe * 7));
 
         let sumHadir = 0, sumTelat = 0, sumIzin = 0;
         const listCards = [];
 
-        for (let d = jmlHari; d >= 1; d--) {
-            const tglStr = `${thn}-${String(bln).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        for (let d = 6; d >= 0; d--) {
+            const cur = new Date(senin);
+            cur.setDate(senin.getDate() + d);
+            const tglStr = `${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`;
             if (tglStr > hariIniStr) continue;
 
             const info = hitungStatusHarian(username, tglStr);
@@ -311,7 +314,7 @@ window.renderAbsensi = async function() {
             else if (info.kategori === 'telat') sumTelat++;
             else if (info.kategori === 'izin') sumIzin++;
 
-            const labelTgl = new Date(tglStr + "T00:00:00").toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
+            const labelTgl = cur.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' });
             listCards.push(`
                 <div class="abs-item-card">
                     <div class="abs-item-head">
@@ -342,7 +345,7 @@ window.renderAbsensi = async function() {
         if (listContainer) {
             listContainer.innerHTML = listCards.length > 0
                 ? listCards.join('')
-                : `<div class="stok-empty-msg">Belum ada riwayat absensi pada bulan ini.</div>`;
+                : `<div class="stok-empty-msg">Belum ada riwayat absensi pada minggu ini.</div>`;
         }
         return;
     }
