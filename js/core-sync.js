@@ -39,19 +39,32 @@ function _updateSyncIndicator(key, hasPending) {
 function monitorSyncStatus() {
     _updateSyncIndicator('_init', false);
 }
+const _splashStartTime = Date.now();
+function tutupSplashScreen() {
+    const splash = document.getElementById('app-splash-screen');
+    if (!splash || splash.classList.contains('splash-hide')) return;
+    // Tahan minimal 1.2 detik agar animasi masuk terasa mulus, tidak berkedip
+    const elapsed = Date.now() - _splashStartTime;
+    const sisaTunggu = Math.max(0, 1200 - elapsed);
+    setTimeout(() => {
+        splash.classList.add('splash-hide');
+        setTimeout(() => { splash.style.display = 'none'; }, 480);
+    }, sisaTunggu);
+}
+// Pengaman: otomatis tutup maksimal 6 detik jika koneksi sangat lambat
+setTimeout(tutupSplashScreen, 6000);
 
-// =========================================================
-// TAHAP 1: PRA-LOGIN (CUMA 1 READ DOKUMEN AUTH, 0 LISTENER)
-// =========================================================
 function loadData() {
     const key = typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'boluSakinahData_CloudV6';
     if (!isFirebaseReady || typeof db === 'undefined') {
         if (localStorage.getItem(key)) { isSafeToSave = true; fallbackLoadLocal(); }
         else { blockAppKritis(); }
+        tutupSplashScreen(); // <-- TAMBAHKAN BARIS INI
         return;
     }
 
-    showLoading('Menyiapkan Akses Login...');
+    const statusSplash = document.getElementById('splash-status-text');
+    if (statusSplash) statusSplash.innerText = 'Menyinkronkan akses...';
 
     db.collection('bolu_sakinah').doc('auth_data').get().then((authDoc) => {
         if (authDoc.exists) {
@@ -67,8 +80,8 @@ function loadData() {
 
         cekSesiLogin();
         hideLoading();
+        tutupSplashScreen(); // <-- TAMBAHKAN BARIS INI
 
-        // Jika sesi sudah aktif (misal auto-login), langsung muat data operasional
         if (typeof sesiAktif !== 'undefined' && sesiAktif) {
             muatDataPascaLogin();
         }
@@ -82,6 +95,7 @@ function loadData() {
         } else {
             blockAppKritis();
         }
+        tutupSplashScreen(); // <-- TAMBAHKAN BARIS INI
     });
 }
 
