@@ -634,23 +634,6 @@ function filterSupplier(inputEl) {
     }, 200);
 }
 
-setTimeout(() => {
-    if (typeof db !== 'undefined' && isFirebaseReady) {
-        db.collection('bolu_sakinah').doc('produksi').onSnapshot((doc) => {
-            if (doc.exists) {
-                const data = doc.data();
-                if (data.daftarSupplier && Array.isArray(data.daftarSupplier)) {
-                    window.daftarSupplier = data.daftarSupplier;
-                    const modalSupp = document.getElementById('modal-manajemen-supplier');
-                    if (modalSupp && modalSupp.classList.contains('show')) {
-                        if (typeof renderListSupplierDB === 'function') renderListSupplierDB();
-                    }
-                }
-            }
-        });
-    }
-}, 3000);
-
 function bukaModalManajemenPelanggan() {
     const selectCbg = document.getElementById('db-cust-cabang');
     if (selectCbg && typeof daftarCabang !== 'undefined') {
