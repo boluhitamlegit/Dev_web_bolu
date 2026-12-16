@@ -103,6 +103,9 @@ function loadDataResepBolu() {
     const p = produkBolu.find(x => x.id === boluId);
     if (!p) return;
 
+    const inputNama = document.getElementById('edit-r-nama'); // <-- TAMBAHKAN
+    if (inputNama) inputNama.value = p.nama || '';            // <-- TAMBAHKAN
+
     const inputLyg = document.getElementById('edit-r-loyang');
     const inputPcs = document.getElementById('edit-r-pcs');
     if (inputLyg) inputLyg.value = p.rAdonan || 1;
@@ -145,8 +148,15 @@ function simpanPerubahanResep() {
     const pIndex = produkBolu.findIndex(x => x.id === boluId);
     if (pIndex === -1) return showToast("Pilih bolu terlebih dahulu!", "error");
 
-    isProcessingApp = true;
     const prod = produkBolu[pIndex];
+    const elNama = document.getElementById('edit-r-nama');
+    const namaBaru = elNama ? elNama.value.trim() : prod.nama;
+    if (!namaBaru) return showToast("Nama varian bolu tidak boleh kosong!", "error");
+    const namaKembar = produkBolu.some(item => item.id !== prod.id && item.nama.toLowerCase() === namaBaru.toLowerCase());
+    if (namaKembar) return showToast("Nama varian bolu sudah digunakan!", "error");
+
+    isProcessingApp = true;
+    prod.nama = namaBaru;
     const numVal = (id, def = 0) => parseFloat(document.getElementById(id)?.value) || def;
 
     prod.rAdonan = numVal('edit-r-loyang', 1);
@@ -861,3 +871,40 @@ function simpanEditSupplier() {
     tutupModal('modal-edit-supplier');
     showToast("Data supplier berhasil diperbarui!", "success");
 }
+window.hapusVarianBolu = function() {
+    const sel = document.getElementById('select-edit-bolu');
+    const prodId = sel ? sel.value : '';
+    if (!prodId) return showToast("Pilih varian bolu terlebih dahulu!", "error");
+
+    const idx = produkBolu.findIndex(p => p.id === prodId);
+    if (idx === -1) return;
+
+    if (produkBolu.length <= 1) {
+        return showToast("Minimal harus tersisa 1 varian bolu di sistem!", "error");
+    }
+
+    const namaVarian = produkBolu[idx].nama;
+    const eksekusiHapus = () => {
+        produkBolu.splice(idx, 1);
+
+        if (typeof bahanBaku !== 'undefined') {
+            bahanBaku.forEach(b => {
+                if (b.resep && typeof b.resep[prodId] !== 'undefined') {
+                    delete b.resep[prodId];
+                }
+            });
+        }
+
+        if (typeof saveData === 'function') saveData();
+        if (typeof applyLoadedData === 'function') applyLoadedData();
+        if (typeof tutupModal === 'function') tutupModal('manajemen-resep-modal');
+        if (typeof logActivity === 'function') logActivity("DELETE", `Menghapus varian bolu: ${namaVarian}`);
+        if (typeof showToast === 'function') showToast(`Varian "${namaVarian}" berhasil dihapus!`, "success");
+    };
+
+    if (typeof confirmDelete === 'function') {
+        confirmDelete(`Yakin ingin menghapus varian "${namaVarian}" secara permanen?`, eksekusiHapus);
+    } else if (confirm(`Yakin ingin menghapus varian "${namaVarian}" secara permanen?`)) {
+        eksekusiHapus();
+    }
+};
