@@ -52,12 +52,11 @@ window.setTabAbsensiOwner = function(mode, btnEl) {
 };
 
 window.renderAbsensi = async function() {
+    if (typeof aktifkanListenerAbsensi === 'function') await aktifkanListenerAbsensi(false);
     const viewPegawai = document.getElementById('absensi-view-pegawai');
     const viewOwner = document.getElementById('absensi-view-owner');
     const badgeRole = document.getElementById('absensi-badge-role');
     if (!viewPegawai || !viewOwner) return;
-
-    // 1. Ambil Konfigurasi Jam Kerja (dari cache memori jika sudah ada)
     const config = await _getJamKerjaConfig(false);
 
     const jMasuk = config.jam_masuk || "08:00";
@@ -557,6 +556,7 @@ window.simpanAbsenManual = async function() {
         if (typeof tutupModal === 'function') tutupModal('modal-absen-manual');
         showToast(`Absensi ${user} (${tgl}) berhasil disimpan!`, "success");
         if (typeof logActivity === 'function') logActivity("UPDATE", `Input/Edit Absensi Manual: ${user} (${tgl}) - ${status}`);
+        if (typeof aktifkanListenerAbsensi === 'function') await aktifkanListenerAbsensi(true);
         renderAbsensi();
     } catch (e) {
         if (typeof hideLoading === 'function') hideLoading();
@@ -678,25 +678,26 @@ window.cetakLaporanAbsensiPDF = async function() {
 };
 window.cetakPDFAbsensi = window.cetakLaporanAbsensiPDF;
 
-// Listener Real-Time Firestore Koleksi 'absensi'
-setTimeout(() => {
-    if (typeof db !== 'undefined') {
-        db.collection('absensi').onSnapshot(snap => {
-            if (typeof dataAbsensi !== 'undefined') {
-                dataAbsensi.length = 0;
-                snap.forEach(doc => {
-                    dataAbsensi.push(Object.assign({ _id: doc.id }, doc.data()));
-                });
-                const pageAbsensi = document.getElementById('page-absensi');
-                if (pageAbsensi && pageAbsensi.classList.contains('active') && typeof renderAbsensi === 'function') {
-                    renderAbsensi();
-                }
-            }
-        });
-    }
-}, 2500);
+// Ambil Data Absensi 35 Hari Terakhir via .get() (0 Listener Permanen, Sangat Hemat Reads)
+let _absensiLoaded = false;
+window.aktifkanListenerAbsensi = async function(forceRefresh = false) {
+    if ((_absensiLoaded && !forceRefresh) || typeof db === 'undefined' || typeof isFirebaseReady === 'undefined' || !isFirebaseReady) return;
 
-// ========================================================
+    const cutoffAbsen = Date.now() - (35 * 24 * 60 * 60 * 1000);
+    try {
+        const snap = await db.collection('absensi')
+            .where('timestamp', '>=', cutoffAbsen)
+            .get();
+        dataAbsensi.length = 0;
+        snap.forEach(doc => {
+            dataAbsensi.push(Object.assign({ _id: doc.id }, doc.data()));
+        });
+        _absensiLoaded = true;
+    } catch (err) {
+        console.warn("Gagal memuat data absensi:", err);
+    }
+};
+
 // PENGATURAN JAM KERJA & STATUS HARI LIBUR
 // ========================================================
 function toggleStatusHari(statusPaksa = null) {
@@ -807,6 +808,7 @@ function simpanPengaturanAbsen() {
 // BAGI HASIL UPAH HARIAN
 // ========================================================
 window.persiapanHalamanUpah = async function(isManualRefresh = false) {
+    if (typeof aktifkanListenerAbsensi === 'function') await aktifkanListenerAbsensi(isManualRefresh);
     if (isManualRefresh) {
         const iconRefresh = document.getElementById('icon-refresh-upah');
         if (iconRefresh) {
