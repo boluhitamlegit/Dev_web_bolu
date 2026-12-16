@@ -1,15 +1,10 @@
-
 {
-  "versi": "Patch V 3.0",
-  "tanggal": "13 Desember 2026",
+  "versi": "Patch V 3.2.1",
+  "tanggal": "16 Desember 2026",
   "fitur": [
-    "Perbaikan bug stok dan validasi stok kosong",
-    "Sentralisasi laporan keuangan ke mode General",
-    "Penerapan dropdown custom tema Bolu Sakinah",
-    "Redesain halaman Informasi Stok dan Rekap Pesanan",
-    "Perapian layout halaman Beranda dan Database Master",
-    "Optimalisasi form Checklist Bahan dan Restock",
-    "Perbaikan dropdown Cabang dan Tanggal pada Bagi Hasil Upah",
-    "Pembersihan CSS dan perbaikan layout input"
+    "Perombakan tampilan dashboard dan seluruh menu web.",
+    "Otomatisasi pencatatan Barang Sisa (BS) berdasarkan struk pembayaran.",
+    "Optimasi performa dan sinkronisasi sistem.",
+    "Penambahan absensi GPS dengan verifikasi sidik jari/Face ID."
   ]
 }
