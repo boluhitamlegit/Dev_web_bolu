@@ -1,10 +1,10 @@
 const firebaseConfig = {
-  apiKey: "AIzaSyCe7i-vmQARRPcv9ODMv6uT9AreF6j1qf4",
-  authDomain: "devweb1-2c700.firebaseapp.com",
-  projectId: "devweb1-2c700",
-  storageBucket: "devweb1-2c700.firebasestorage.app",
-  messagingSenderId: "721896329238",
-  appId: "1:721896329238:web:e1b9dc9e10d390b164a537"
+    apiKey: "AIzaSyCgot-cmGOQ_P_gOjN_HmwVRT3vIDtqB7I",
+    authDomain: "hpp-bolu.firebaseapp.com",
+    projectId: "hpp-bolu",
+    storageBucket: "hpp-bolu.firebasestorage.app",
+    messagingSenderId: "66021256539",
+    appId: "1:66021256539:web:2d841d39970662495d3e7e"
 };
 
 let isFirebaseReady = false;
