@@ -1730,8 +1730,7 @@
                         <strong id="abs-pegawai-jam-pulang">--:--</strong>
                     </div>
                 </div>
-                <!-- TOMBOL ABSEN GPS + BIOMETRIK HP -->
-               <!-- TOMBOL ABSEN GPS + BIOMETRIK HP -->
+            
                 <div class="abs-gps-action-wrap">
                     <button type="button" id="btn-absen-gps-hp" class="abs-gps-btn" onclick="prosesAbsenGpsHp()">
                         <i class="fas fa-map-marker-alt"></i> Absen Sekarang (GPS + Sidik Jari)
@@ -1744,7 +1743,6 @@
                     </button>
                 </div>
                 </div>
-            </div>
 
             <!-- Ringkasan Bulan Ini (3 Kartu Mini) -->
             <div class="abs-stat-grid-3">
@@ -1762,16 +1760,21 @@
                 </div>
             </div>
 
-            <!-- Filter Bulan & Daftar Riwayat Pribadi -->
+           <!-- Filter Minggu & Daftar Riwayat Pribadi -->
             <div class="abs-section-bar">
                 <h3><i class="fas fa-history"></i> Riwayat Absensi Saya</h3>
-                <input type="month" id="abs-pegawai-filter-bulan" class="abs-filter-input" onchange="renderAbsensi()">
+                <select id="abs-pegawai-filter-minggu" class="abs-filter-input no-custom-dropdown" onchange="renderAbsensi()">
+                    <option value="0">Minggu Ini</option>
+                    <option value="1">Minggu Lalu</option>
+                    <option value="2">2 Minggu Lalu</option>
+                    <option value="3">3 Minggu Lalu</option>
+                </select>
             </div>
 
             <div id="list-absensi-pegawai" class="abs-card-list">
                 <div class="stok-empty-msg">Memuat riwayat absensi...</div>
             </div>
-        </div>
+            </div>
 
         <!-- ========================================== -->
         <!-- TAMPILAN 2: KHUSUS OWNER / ADMIN           -->
