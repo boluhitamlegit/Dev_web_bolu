@@ -6,7 +6,6 @@ const firebaseConfig = {
     messagingSenderId: "66021256539",
     appId: "1:66021256539:web:2d841d39970662495d3e7e"
 };
-
 let isFirebaseReady = false;
 let isSafeToSave = false;
 let isPersistenceEnabled = false;
