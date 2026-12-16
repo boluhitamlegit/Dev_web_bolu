@@ -1,8 +1,9 @@
 let lastCloudSyncHash = {};
 let syncTimer = null;
 let _localSaveTimer = null;
-let _listenersInitialized = false;
-let _syncMonitorInitialized = false;
+let _postLoginLoaded = false;
+let _activeUnsubs = [];
+const _pendingWriteCollections = new Set();
 
 function _canonicalizeData(obj) {
     if (obj === null || typeof obj !== 'object') return obj;
@@ -20,108 +21,59 @@ function _isPageActive(pageId) {
     return !!(el && el.classList.contains('active'));
 }
 
+function _updateSyncIndicator(key, hasPending) {
+    const indicator = document.getElementById('sync-indicator');
+    if (!indicator) return;
+    if (hasPending) _pendingWriteCollections.add(key);
+    else _pendingWriteCollections.delete(key);
+
+    if (_pendingWriteCollections.size > 0) {
+        indicator.style.color = "var(--danger)";
+        indicator.title = "Data Menunggu Sinkronisasi...";
+    } else {
+        indicator.style.color = "var(--success)";
+        indicator.title = "Semua Data Tersinkron ke Cloud";
+    }
+}
+
+function monitorSyncStatus() {
+    _updateSyncIndicator('_init', false);
+}
+
+// =========================================================
+// TAHAP 1: PRA-LOGIN (CUMA 1 READ DOKUMEN AUTH, 0 LISTENER)
+// =========================================================
 function loadData() {
     const key = typeof STORAGE_KEY !== 'undefined' ? STORAGE_KEY : 'boluSakinahData_CloudV6';
-    if (!isFirebaseReady) {
+    if (!isFirebaseReady || typeof db === 'undefined') {
         if (localStorage.getItem(key)) { isSafeToSave = true; fallbackLoadLocal(); }
         else { blockAppKritis(); }
         return;
     }
 
-    showLoading('Menyiapkan Sistem (Menarik Data Atomic)...');
-    const BATAS_WAKTU_MS = 60 * 24 * 60 * 60 * 1000;
-    const cutoffTimestamp = Date.now() - BATAS_WAKTU_MS;
-    const emptySnap = { empty: true, forEach: () => {} };
+    showLoading('Menyiapkan Akses Login...');
 
-    Promise.all([
-        db.collection('resep_bolu').get().catch(e => { console.warn("Gagal load resep", e); return emptySnap; }),
-        db.collection('bahan_baku').get().catch(e => { console.warn("Gagal load bahan", e); return emptySnap; }),
-        db.collection('pelanggan').get().catch(e => { console.warn("Gagal load pelanggan", e); return emptySnap; }),
-        db.collection('checklist_produksi').where('timestamp', '>=', cutoffTimestamp).get().catch(() => emptySnap),
-        db.collection('laporan_bahan').where('timestamp', '>=', cutoffTimestamp).get().catch(() => emptySnap),
-        db.collection('buku_keuangan').where('timestamp', '>=', cutoffTimestamp).get().catch(() => emptySnap),
-        db.collection('bolu_sakinah').doc('produksi').get().catch(() => ({ exists: false })),
-        db.collection('bolu_sakinah').doc('laba').get().catch(() => ({ exists: false })),
-        db.collection('bolu_sakinah').doc('auth_data').get().catch(() => ({ exists: false })),
-        db.collection('pesanan').where('timestamp', '>=', cutoffTimestamp).get().catch(() => emptySnap),
-        db.collection('kas').get().catch(() => emptySnap),
-        db.collection('penjualan').where('timestamp', '>=', cutoffTimestamp).get().catch(() => emptySnap)
-    ]).then(([
-        resepSnap, bahanSnap, pelangganSnap, checklistSnap, laporanSnap, keuanganSnap,
-        prodDoc, labDoc, authDoc,
-        pesananSnap, kasSnap, penjualanSnap
-    ]) => {
-        isSafeToSave = true;
-
-        produkBolu = []; resepSnap.forEach(doc => produkBolu.push(doc.data()));
-        bahanBaku = []; bahanSnap.forEach(doc => bahanBaku.push(doc.data()));
-        pelanggan = []; pelangganSnap.forEach(doc => pelanggan.push(doc.data()));
-        checklistHistory = []; checklistSnap.forEach(doc => checklistHistory.push(doc.data()));
-        laporanPenggunaan = []; laporanSnap.forEach(doc => laporanPenggunaan.push(doc.data()));
-        bukuKeuangan = []; keuanganSnap.forEach(doc => bukuKeuangan.push(doc.data()));
-        pesanan = []; pesananSnap.forEach(doc => pesanan.push(doc.data()));
-        kas = []; kasSnap.forEach(doc => kas.push(doc.data()));
-        penjualan = []; penjualanSnap.forEach(doc => penjualan.push(doc.data()));
-
-        let needMigration = false;
-        if (prodDoc.exists) {
-            const d = prodDoc.data();
-            if (produkBolu.length === 0 && d.produkBolu) { produkBolu = d.produkBolu; needMigration = true; }
-            if (bahanBaku.length === 0 && d.bahanBaku) { bahanBaku = d.bahanBaku; needMigration = true; }
-            if (pelanggan.length === 0 && d.pelanggan) { pelanggan = d.pelanggan; needMigration = true; }
-            if (checklistHistory.length === 0 && d.checklistHistory) { checklistHistory = d.checklistHistory; needMigration = true; }
-            if (laporanPenggunaan.length === 0 && d.laporanPenggunaan) { laporanPenggunaan = d.laporanPenggunaan; needMigration = true; }
-            if (d.daftarSupplier) window.daftarSupplier = d.daftarSupplier;
-            if (pesanan.length === 0 && d.pesanan) { pesanan = d.pesanan; needMigration = true; }
-            if (kas.length === 0 && d.kas) { kas = d.kas; needMigration = true; }
-            if (penjualan.length === 0 && d.penjualan) { penjualan = d.penjualan; needMigration = true; }
-            if (bukuKeuangan.length === 0 && d.bukuKeuangan) { bukuKeuangan = d.bukuKeuangan; needMigration = true; }
-        }
-
-        const idSet = new Set();
-        let isHealed = false;
-        produkBolu.forEach((p, idx) => {
-            if (!p.id || idSet.has(p.id)) {
-                const oldId = p.id;
-                p.id = "p_" + Date.now() + "_" + Math.floor(Math.random() * 1000) + "_" + idx;
-                isHealed = true;
-
-                bahanBaku.forEach(b => {
-                    if (!b.resep) b.resep = {};
-                    b.resep[p.id] = (oldId && typeof b.resep[oldId] !== 'undefined') ? b.resep[oldId] : 0;
-                });
-            }
-            idSet.add(p.id);
-        });
-
-        if (labDoc.exists && labDoc.data().ownerBeban) ownerBeban = labDoc.data().ownerBeban;
+    db.collection('bolu_sakinah').doc('auth_data').get().then((authDoc) => {
         if (authDoc.exists) {
             const d = authDoc.data();
             if (d.daftarUser) daftarUser = d.daftarUser;
             if (d.daftarCabang) daftarCabang = d.daftarCabang;
             if (d.daftarToken) daftarToken = d.daftarToken;
+            lastCloudSyncHash["_doc_auth_data"] = JSON.stringify(_canonicalizeData({ daftarUser, daftarCabang, daftarToken }));
         }
         if (daftarUser.length === 0) {
             daftarUser.push({ id: "usr_dev_1", username: "admin", pin: "1234", cabang: "Pusat Tasikmalaya", role: "owner", tgl_daftar: "2026-01-01" });
         }
 
-        // Inisialisasi hash dokumen master agar tidak ditulis ulang jika tidak berubah
-        lastCloudSyncHash["_doc_produksi"] = JSON.stringify(_canonicalizeData({ daftarSupplier: window.daftarSupplier || [] }));
-        lastCloudSyncHash["_doc_laba"] = JSON.stringify(_canonicalizeData({ ownerBeban: ownerBeban }));
-        lastCloudSyncHash["_doc_auth_data"] = JSON.stringify(_canonicalizeData({ daftarUser, daftarCabang, daftarToken }));
-
-        applyLoadedData();
         cekSesiLogin();
         hideLoading();
-        initAtomicListeners();
 
-        if (needMigration || isHealed) {
-            console.log("Menjalankan Recovery & Healing Data Master...");
-            saveData();
-            setTimeout(() => { if (typeof syncKeCloudSecaraAtomic === 'function') syncKeCloudSecaraAtomic(); }, 1500);
+        // Jika sesi sudah aktif (misal auto-login), langsung muat data operasional
+        if (typeof sesiAktif !== 'undefined' && sesiAktif) {
+            muatDataPascaLogin();
         }
-    }).catch(e => {
-        console.error("Gagal sinkronisasi data dari Cloud:", e);
+    }).catch((e) => {
+        console.error("Gagal memuat auth_data:", e);
         if (localStorage.getItem(key)) {
             isSafeToSave = true;
             fallbackLoadLocal();
@@ -133,6 +85,178 @@ function loadData() {
     });
 }
 
+// =========================================================
+// TAHAP 2: PASCA-LOGIN (MASTER .get() + 3 LISTENER LIVE 7 HARI)
+// =========================================================
+window.muatDataPascaLogin = async function(forceRefreshMaster = false) {
+    if (!isFirebaseReady || typeof db === 'undefined') return;
+    if (_postLoginLoaded && !forceRefreshMaster) return;
+
+    const isOwner = (typeof sesiAktif !== 'undefined' && sesiAktif && sesiAktif.role === 'owner');
+    showLoading('Memuat Data Operasional...');
+
+    const now = Date.now();
+    const cutoff7Hari = now - (7 * 24 * 60 * 60 * 1000);
+    const cutoff30Hari = now - (30 * 24 * 60 * 60 * 1000);
+    const emptySnap = { empty: true, forEach: () => {} };
+
+    try {
+        // A. Tarik Master Data 1x saja (.get() - 0 Listener)
+        const fetchTasks = [
+            db.collection('resep_bolu').get().catch(() => emptySnap),
+            db.collection('bahan_baku').get().catch(() => emptySnap),
+            db.collection('pelanggan').get().catch(() => emptySnap),
+            db.collection('bolu_sakinah').doc('produksi').get().catch(() => ({ exists: false })),
+            // Khusus Owner: tarik laporan_bahan, buku_keuangan (30 hari), dan laba
+            isOwner ? db.collection('laporan_bahan').where('timestamp', '>=', cutoff30Hari).get().catch(() => emptySnap) : Promise.resolve(emptySnap),
+            isOwner ? db.collection('buku_keuangan').where('timestamp', '>=', cutoff30Hari).get().catch(() => emptySnap) : Promise.resolve(emptySnap),
+            isOwner ? db.collection('bolu_sakinah').doc('laba').get().catch(() => ({ exists: false })) : Promise.resolve({ exists: false })
+        ];
+
+        const [resepSnap, bahanSnap, pelangganSnap, prodDoc, laporanSnap, keuanganSnap, labDoc] = await Promise.all(fetchTasks);
+
+        const simpanKoleksi = (koleksi, snap) => {
+            const arr = [];
+            snap.forEach(doc => {
+                const d = doc.data();
+                arr.push(d);
+                lastCloudSyncHash[koleksi + "_" + d.id] = JSON.stringify(_canonicalizeData(d));
+            });
+            return arr;
+        };
+
+        produkBolu = simpanKoleksi('resep_bolu', resepSnap);
+        bahanBaku = simpanKoleksi('bahan_baku', bahanSnap);
+        pelanggan = simpanKoleksi('pelanggan', pelangganSnap);
+
+        if (prodDoc.exists) {
+            const d = prodDoc.data();
+            if (d.daftarSupplier && Array.isArray(d.daftarSupplier)) {
+                window.daftarSupplier = d.daftarSupplier;
+            }
+            lastCloudSyncHash["_doc_produksi"] = JSON.stringify(_canonicalizeData({ daftarSupplier: window.daftarSupplier || [] }));
+        }
+
+        if (isOwner) {
+            laporanPenggunaan = simpanKoleksi('laporan_bahan', laporanSnap);
+            bukuKeuangan = simpanKoleksi('buku_keuangan', keuanganSnap);
+            if (labDoc.exists && labDoc.data().ownerBeban) {
+                ownerBeban = labDoc.data().ownerBeban;
+                lastCloudSyncHash["_doc_laba"] = JSON.stringify(_canonicalizeData({ ownerBeban }));
+            }
+        }
+
+        // B. Pasang HANYA 3 Listener Live (7 Hari Terakhir) jika belum terpasang
+        if (!_postLoginLoaded) {
+            const livePromises = [];
+
+            const attachLive7Hari = (koleksi, getArr, setArr, triggerRender) => {
+                let resolved = false;
+                let isFirst = true;
+
+                const p = new Promise((resolve) => {
+                    const unsub = db.collection(koleksi)
+                        .where('timestamp', '>=', cutoff7Hari)
+                        .onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
+                            _updateSyncIndicator(koleksi, snapshot.metadata.hasPendingWrites);
+
+                            if (isFirst) {
+                                const fresh = [];
+                                snapshot.forEach(doc => {
+                                    const d = doc.data();
+                                    fresh.push(d);
+                                    lastCloudSyncHash[koleksi + "_" + d.id] = JSON.stringify(_canonicalizeData(d));
+                                });
+                                setArr(fresh);
+                                isFirst = false;
+                                if (!resolved) { resolved = true; resolve(); }
+                                return;
+                            }
+
+                            const changes = snapshot.docChanges();
+                            if (changes.length === 0) return;
+
+                            const arr = getArr();
+                            let adaPerubahan = false;
+
+                            for (let i = 0; i < changes.length; i++) {
+                                const change = changes[i];
+                                const dataAwan = change.doc.data();
+                                const hashKey = koleksi + "_" + dataAwan.id;
+
+                                if (change.type === "removed") {
+                                    delete lastCloudSyncHash[hashKey];
+                                } else {
+                                    lastCloudSyncHash[hashKey] = JSON.stringify(_canonicalizeData(dataAwan));
+                                }
+
+                                const idx = arr.findIndex(item => item.id === dataAwan.id);
+                                if (change.type === "added" || change.type === "modified") {
+                                    if (idx !== -1) arr[idx] = dataAwan;
+                                    else arr.push(dataAwan);
+                                    adaPerubahan = true;
+                                } else if (change.type === "removed" && idx !== -1) {
+                                    arr.splice(idx, 1);
+                                    adaPerubahan = true;
+                                }
+                            }
+
+                            if (adaPerubahan && typeof triggerRender === 'function') {
+                                triggerRender();
+                            }
+                        }, (err) => {
+                            console.warn(`Listener ${koleksi} error:`, err);
+                            if (!resolved) { resolved = true; resolve(); }
+                        });
+
+                    _activeUnsubs.push(unsub);
+                });
+
+                livePromises.push(p);
+            };
+
+            attachLive7Hari('penjualan', () => penjualan, (v) => { penjualan = v; }, () => {
+                if (_isPageActive('page-penjualan') && typeof renderPenjualan === 'function') renderPenjualan();
+                if (_isPageActive('page-home') && typeof updateHeroWidget === 'function') updateHeroWidget();
+            });
+
+            attachLive7Hari('pesanan', () => pesanan, (v) => { pesanan = v; }, () => {
+                if (_isPageActive('page-pesanan') && typeof renderPesanan === 'function') renderPesanan();
+                if (_isPageActive('page-home') && typeof updateHeroWidget === 'function') updateHeroWidget();
+            });
+
+            attachLive7Hari('checklist_produksi', () => checklistHistory, (v) => { checklistHistory = v; }, () => {
+                if (_isPageActive('page-checklist') && typeof renderChecklistHistory === 'function') renderChecklistHistory();
+                if (_isPageActive('page-home') && typeof updateHeroWidget === 'function') updateHeroWidget();
+            });
+
+            await Promise.race([Promise.all(livePromises), new Promise(r => setTimeout(r, 6000))]);
+        }
+
+        _postLoginLoaded = true;
+        isSafeToSave = true;
+        applyLoadedData();
+    } catch (e) {
+        console.error("Gagal memuat data pasca-login:", e);
+        showToast("Sebagian data gagal dimuat, cek koneksi.", "error");
+    } finally {
+        hideLoading();
+    }
+};
+
+window.lepasSemuaListener = function() {
+    while (_activeUnsubs.length > 0) {
+        const unsub = _activeUnsubs.pop();
+        try { if (typeof unsub === 'function') unsub(); } catch (e) {}
+    }
+    _postLoginLoaded = false;
+    _pendingWriteCollections.clear();
+};
+
+function initAtomicListeners() {
+    // Dikelola oleh muatDataPascaLogin()
+}
+
 function saveToLocal() {
     const sortByNewest = (arr) => [...arr].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
 
@@ -140,7 +264,7 @@ function saveToLocal() {
         produkBolu,
         bahanBaku,
         pesanan: sortByNewest(pesanan).slice(0, 150),
-        kas: sortByNewest(kas).slice(0, 200),
+        kas: sortByNewest(kas).slice(0, 50),
         ownerBeban,
         laporanPenggunaan: sortByNewest(laporanPenggunaan).slice(0, 100),
         checklistHistory: sortByNewest(checklistHistory).slice(0, 100),
@@ -170,20 +294,21 @@ function logActivity(action, note) {
     }).catch(e => console.warn(e));
 }
 
-let lastVisible = null;
 const LIMIT_DATA = 20;
 
-async function loadDataPaginated(collectionName, isInitial = true) {
-    if (!isFirebaseReady) return [];
-    if (isInitial) lastVisible = null;
+// Pagination akurat berbasis timestamp terlama (tidak baca ulang 20 data terbaru)
+async function loadDataPaginated(collectionName, isInitial = true, oldestTimestamp = null) {
+    if (!isFirebaseReady || typeof db === 'undefined') return [];
 
-    let query = db.collection(collectionName).orderBy('timestamp', 'desc').limit(LIMIT_DATA);
-    if (lastVisible) query = query.startAfter(lastVisible);
+    let query = db.collection(collectionName).orderBy('timestamp', 'desc');
+    if (oldestTimestamp && !isInitial) {
+        query = query.where('timestamp', '<', oldestTimestamp);
+    }
+    query = query.limit(LIMIT_DATA);
 
     try {
         const snapshot = await query.get();
         if (snapshot.docs.length > 0) {
-            lastVisible = snapshot.docs[snapshot.docs.length - 1];
             return snapshot.docs.map(doc => doc.data());
         }
         return [];
@@ -214,41 +339,8 @@ function fallbackLoadLocal() {
         } catch (e) {
             console.error("Data load error", e);
         }
-    } else {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        kas = [{ id: "kas_" + Date.now(), t: todayStr, k: "Saldo Awal Sistem", kas: 0, bnk: 0, bol: 0, sis: 0, sel: 0, timestamp: Date.now() }];
     }
     applyLoadedData();
-}
-
-function monitorSyncStatus() {
-    if (!isFirebaseReady || _syncMonitorInitialized) return;
-    _syncMonitorInitialized = true;
-
-    const indicator = document.getElementById('sync-indicator');
-    const pendingRefs = new Set();
-
-    const pantauKoleksi = (key, ref) => {
-        ref.onSnapshot({ includeMetadataChanges: true }, (snapshot) => {
-            if (!indicator) return;
-            if (snapshot.metadata.hasPendingWrites) pendingRefs.add(key);
-            else pendingRefs.delete(key);
-
-            if (pendingRefs.size > 0) {
-                indicator.style.color = "var(--danger)";
-                indicator.title = "Data Menunggu Sinkronisasi...";
-            } else {
-                indicator.style.color = "var(--success)";
-                indicator.title = "Semua Data Tersinkron ke Cloud";
-            }
-        });
-    };
-
-    pantauKoleksi('produksi', db.collection('bolu_sakinah').doc('produksi'));
-    pantauKoleksi('kas', db.collection('kas').limit(1));
-    pantauKoleksi('penjualan', db.collection('penjualan').limit(1));
-    pantauKoleksi('pesanan', db.collection('pesanan').limit(1));
-    pantauKoleksi('buku_keuangan', db.collection('buku_keuangan').limit(1));
 }
 
 window.saveData = function() {
@@ -280,7 +372,6 @@ async function syncKeCloudSecaraAtomic() {
         const batch = db.batch();
         let writeCount = 0;
 
-        // Hanya tulis dokumen master jika isinya benar-benar berubah
         const syncMasterDoc = (hashKey, docRef, payload) => {
             const str = JSON.stringify(_canonicalizeData(payload));
             if (lastCloudSyncHash[hashKey] !== str && writeCount < 450) {
@@ -342,149 +433,14 @@ async function syncKeCloudSecaraAtomic() {
         prosesBatch('laporan_bahan', laporanPenggunaan);
         prosesBatch('pelanggan', pelanggan);
         prosesBatch('pesanan', pesanan);
-        prosesBatch('kas', kas);
         prosesBatch('penjualan', penjualan);
         prosesBatch('buku_keuangan', bukuKeuangan);
 
         if (writeCount > 0) {
             await batch.commit();
-            console.log(`[Sync Pintar] ${writeCount} Operasi (Tambah/Ubah/Hapus) berhasil dieksekusi di Cloud.`);
+            console.log(`[Sync Pintar] ${writeCount} Operasi berhasil dieksekusi di Cloud.`);
         }
     } catch (error) {
         console.error("Gagal Sinkronisasi Atomic:", error);
     }
-}
-
-function initAtomicListeners() {
-    if (_listenersInitialized || typeof isFirebaseReady === 'undefined' || !isFirebaseReady || typeof db === 'undefined') return;
-    _listenersInitialized = true;
-
-    const listenKoleksi = (koleksi, arrayLokal, triggerRender, isMasterData = false) => {
-        let query = db.collection(koleksi);
-        if (!isMasterData) {
-            const batasWaktu = Date.now() - (60 * 24 * 60 * 60 * 1000);
-            query = query.where('timestamp', '>=', batasWaktu);
-        }
-
-        let isFirstSnapshot = true;
-        query.onSnapshot((snapshot) => {
-            const changes = snapshot.docChanges();
-            let adaPerubahan = false;
-
-            // Buat index map O(1) jika jumlah perubahan banyak (terutama snapshot awal)
-            let idToIdx = null;
-            if (changes.length > 8) {
-                idToIdx = new Map();
-                for (let i = 0; i < arrayLokal.length; i++) {
-                    idToIdx.set(arrayLokal[i].id, i);
-                }
-            }
-
-            for (let i = 0; i < changes.length; i++) {
-                const change = changes[i];
-                const dataAwan = change.doc.data();
-                const key = koleksi + "_" + dataAwan.id;
-
-                if (change.type === "removed") {
-                    delete lastCloudSyncHash[key];
-                } else {
-                    lastCloudSyncHash[key] = JSON.stringify(_canonicalizeData(dataAwan));
-                }
-
-                const idx = idToIdx ? (idToIdx.has(dataAwan.id) ? idToIdx.get(dataAwan.id) : -1) : arrayLokal.findIndex(item => item.id === dataAwan.id);
-
-                if (change.type === "added" || change.type === "modified") {
-                    if (idx !== -1) {
-                        arrayLokal[idx] = dataAwan;
-                    } else {
-                        arrayLokal.push(dataAwan);
-                        if (idToIdx) idToIdx.set(dataAwan.id, arrayLokal.length - 1);
-                    }
-                    adaPerubahan = true;
-                } else if (change.type === "removed" && idx !== -1) {
-                    arrayLokal.splice(idx, 1);
-                    if (idToIdx) idToIdx = null; // Rebuild tidak perlu jika jarang remove massal
-                    adaPerubahan = true;
-                }
-            }
-
-            if (isFirstSnapshot) {
-                isFirstSnapshot = false;
-                return;
-            }
-
-            if (adaPerubahan && typeof triggerRender === 'function') {
-                triggerRender();
-            }
-        });
-    };
-
-    listenKoleksi('resep_bolu', produkBolu, () => {
-        if (_isPageActive('page-penjualan') && typeof renderPenjualan === 'function') renderPenjualan();
-        if (_isPageActive('page-stok') && typeof renderHalamanStokBaru === 'function') renderHalamanStokBaru();
-        if (_isPageActive('page-home') && typeof updateHeroWidget === 'function') updateHeroWidget();
-    }, true);
-
-    listenKoleksi('bahan_baku', bahanBaku, () => {
-        if (_isPageActive('page-hpp') && typeof initTabelHPP === 'function') initTabelHPP();
-        if (_isPageActive('page-stok') && typeof renderHalamanStokBaru === 'function') renderHalamanStokBaru();
-        if (_isPageActive('page-home') && typeof updateHeroWidget === 'function') updateHeroWidget();
-    }, true);
-
-    listenKoleksi('pelanggan', pelanggan, () => {
-        const modalPlg = document.getElementById('modal-manajemen-pelanggan');
-        if (modalPlg && modalPlg.classList.contains('show') && typeof renderListPelangganDB === 'function') renderListPelangganDB();
-    }, true);
-
-    listenKoleksi('checklist_produksi', checklistHistory, () => {
-        if (_isPageActive('page-checklist') && typeof renderChecklistHistory === 'function') renderChecklistHistory();
-        if (_isPageActive('page-home') && typeof updateHeroWidget === 'function') updateHeroWidget();
-    }, false);
-
-    listenKoleksi('laporan_bahan', laporanPenggunaan, () => {
-        if (_isPageActive('page-hpp') && typeof renderLaporanPenggunaan === 'function') renderLaporanPenggunaan();
-    }, false);
-
-    listenKoleksi('buku_keuangan', bukuKeuangan, () => {
-        if (_isPageActive('page-buku-keuangan') && typeof renderBukuKeuangan === 'function') renderBukuKeuangan();
-        if (_isPageActive('page-home') && typeof updateHeroWidget === 'function') updateHeroWidget();
-        const modalPiutang = document.getElementById('modal-piutang');
-        if (modalPiutang && modalPiutang.classList.contains('show') && typeof renderHistoryPiutang === 'function') renderHistoryPiutang();
-    }, false);
-
-    listenKoleksi('penjualan', penjualan, () => {
-        if (_isPageActive('page-penjualan') && typeof renderPenjualan === 'function') renderPenjualan();
-        if (_isPageActive('page-home') && typeof updateHeroWidget === 'function') updateHeroWidget();
-    }, false);
-
-    listenKoleksi('pesanan', pesanan, () => {
-        if (_isPageActive('page-pesanan') && typeof renderPesanan === 'function') renderPesanan();
-        if (_isPageActive('page-home') && typeof updateHeroWidget === 'function') updateHeroWidget();
-    }, false);
-
-    listenKoleksi('kas', kas, () => {
-        if (typeof renderKas === 'function') renderKas();
-    }, false);
-
-    db.collection('bolu_sakinah').doc('produksi').onSnapshot((doc) => {
-        if (doc.exists && !doc.metadata.hasPendingWrites) {
-            const d = doc.data();
-            if (d.daftarSupplier) window.daftarSupplier = d.daftarSupplier;
-            lastCloudSyncHash["_doc_produksi"] = JSON.stringify(_canonicalizeData({ daftarSupplier: window.daftarSupplier || [] }));
-        }
-    });
-
-    db.collection('bolu_sakinah').doc('auth_data').onSnapshot((doc) => {
-        if (doc.exists && !doc.metadata.hasPendingWrites) {
-            const d = doc.data();
-            if (d.daftarUser) daftarUser = d.daftarUser;
-            if (d.daftarCabang) daftarCabang = d.daftarCabang;
-            if (d.daftarToken) daftarToken = d.daftarToken;
-            lastCloudSyncHash["_doc_auth_data"] = JSON.stringify(_canonicalizeData({ daftarUser, daftarCabang, daftarToken }));
-
-            if (_isPageActive('page-admin') && typeof bukaHalamanAdmin === 'function') {
-                bukaHalamanAdmin();
-            }
-        }
-    });
 }
