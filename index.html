@@ -35,6 +35,18 @@
     <script src="js/app.js" defer></script>
 </head>
 <body>
+    <div id="app-splash-screen">
+        <div class="splash-content">
+            <div class="splash-logo-wrap">
+                <i class="fas fa-cookie-bite"></i>
+            </div>
+            <h1 class="splash-title">Bolu Sakinah</h1>
+            <p class="splash-sub" id="splash-status-text">Menyiapkan sistem...</p>
+            <div class="splash-bar-track">
+                <div class="splash-bar-fill"></div>
+            </div>
+        </div>
+    </div>
 <datalist id="customer-list-datalist"></datalist>
     <div id="loading-overlay">
         <div class="spinner"></div>
@@ -444,6 +456,7 @@
 
             <div id="area-edit-resep" style="display: none;">
                 <div class="form-grid" style="margin-bottom: 20px; background: #fafff0; padding: 15px; border-radius: var(--radius-md); border: 1px solid var(--secondary);">
+                    <div class="form-group" style="grid-column: 1 / -1;"><label>Nama Varian Bolu</label><input type="text" id="edit-r-nama" placeholder="Nama varian bolu..." style="font-weight: 800; background: #fff;"></div> <!-- <-- TAMBAHKAN BARIS INI -->
                     <div class="form-group"><label>1 Adonan = ? Loyang</label><div class="input-group full-width"><input type="number" id="edit-r-loyang" min="1" class="has-unit text-right"><span class="input-unit">loyang</span></div></div>
                     <div class="form-group"><label>1 Loyang = ? Pcs (Isi)</label><div class="input-group full-width"><input type="number" id="edit-r-pcs" min="1" class="has-unit text-right"><span class="input-unit">pcs</span></div></div>
                     
@@ -500,6 +513,7 @@
                 </div>
                 
                 <button class="btn btn-success" style="width: 100%; margin-top: 20px;" onclick="simpanPerubahanResep()"><i class="fas fa-save"></i> Simpan Perubahan Resep</button>
+                <button type="button" class="btn btn-danger" style="width: 100%; margin-top: 10px;" onclick="hapusVarianBolu()"><i class="fas fa-trash-alt"></i> Hapus Varian Bolu Ini</button> <!-- <-- TAMBAHKAN BARIS INI -->
             </div>
         </div>
     </div>
