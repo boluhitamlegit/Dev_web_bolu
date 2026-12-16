@@ -289,7 +289,7 @@ window.renderAbsensi = async function() {
         }
         if (elMasukToday) elMasukToday.innerText = todayInfo.wMasuk !== '-' ? todayInfo.wMasuk : '--:--';
         if (elPulangToday) elPulangToday.innerText = todayInfo.wPulang !== '-' ? todayInfo.wPulang : '--:--';
-
+        _updateTombolAbsenPintar(todayInfo, config, nowMinsToday);
         const filterBlnEl = document.getElementById('abs-pegawai-filter-bulan');
         if (filterBlnEl && !filterBlnEl.value) filterBlnEl.value = bulanIniStr;
         const targetBulan = (filterBlnEl && filterBlnEl.value) ? filterBlnEl.value : bulanIniStr;
@@ -798,19 +798,17 @@ async function simpanPengaturanAbsen() {
         updated_by: (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : "Admin"
     };
 
-    showLoading("Menyimpan konfigurasi...");
+    // Simpan ke cache & langsung tutup modal (instan, tidak perlu tunggu server)
+    _cacheJamKerja = payload;
+    if (typeof tutupModal === 'function') tutupModal('modal-pengaturan-absen');
+    showToast("Konfigurasi & Status Jam Kerja diperbarui!", "success");
 
+    // Simpan ke Cloud di latar belakang
     try {
-        // Pengaman timeout 4 detik (jika antre offline persistence, tetap tutup loading)
         await Promise.race([
             db.collection('pengaturan').doc('jam_kerja').set(payload, { merge: true }),
             new Promise((resolve) => setTimeout(() => resolve('queued'), 4000))
         ]);
-
-        _cacheJamKerja = payload;
-        hideLoading();
-        tutupModal('modal-pengaturan-absen');
-        showToast("Konfigurasi & Status Jam Kerja diperbarui!", "success");
         if (typeof logActivity === 'function') logActivity("UPDATE", "Memperbarui Master Konfigurasi Absensi");
 
         // Hanya render ulang jika halaman Absensi sedang aktif
@@ -819,9 +817,8 @@ async function simpanPengaturanAbsen() {
             renderAbsensi();
         }
     } catch (e) {
-        hideLoading();
-        showToast("Gagal menyimpan ke Cloud (cek koneksi/kuota Firebase).", "error");
         console.error(e);
+        showToast("Tersimpan lokal, tapi gagal sinkron ke Cloud.", "error");
     }
 }
 
@@ -1128,9 +1125,94 @@ window.ambilLokasiTokoSekarang = async function() {
 };
 
 let _isProcessingGpsAbsen = false;
+let _sesiAbsenAktif = null;
+
+function _updateTombolAbsenPintar(todayInfo, config, nowMins) {
+    const btn = document.getElementById('btn-absen-gps-hp');
+    const infoEl = document.getElementById('abs-gps-info-text');
+    const btnIzin = document.getElementById('btn-lapor-izin-hp');
+    if (!btn || !infoEl) return;
+
+    const jMasuk = config.jam_masuk || "08:00";
+    const toleransi = parseInt(config.toleransi) || 15;
+    const jIsMulai = config.ist_mulai || "12:00";
+    const jIsSelesai = config.ist_selesai || "13:00";
+    const jPulang = config.jam_pulang || "17:00";
+
+    const mMasuk = _toMins(jMasuk);
+    const mIsMulai = _toMins(jIsMulai);
+    const mIsSelesai = _toMins(jIsSelesai);
+    const mPulang = _toMins(jPulang);
+
+    const setBtn = (disabled, text, bg, color, infoText, sesi) => {
+        _sesiAbsenAktif = sesi;
+        btn.disabled = disabled;
+        btn.innerHTML = text;
+        btn.style.background = bg;
+        btn.style.color = color;
+        infoEl.innerText = infoText;
+    };
+
+    // 1. Jika Hari Libur
+    if (config.status_hari === 'libur') {
+        if (btnIzin) btnIzin.style.display = 'none';
+        return setBtn(true, '<i class="fas fa-calendar-times"></i> Hari Ini Libur', '#475569', '#cbd5e1', 'Absensi dinonaktifkan oleh Owner untuk hari ini.', null);
+    }
+
+    // 2. Jika Sudah Izin / Sakit
+    if (todayInfo.kategori === 'izin') {
+        if (btnIzin) btnIzin.style.display = 'none';
+        return setBtn(true, `<i class="fas fa-file-medical"></i> Tercatat ${todayInfo.badgeText}`, '#1e3a8a', '#bfdbfe', todayInfo.catatan || 'Status izin/sakit sudah tercatat hari ini.', null);
+    }
+
+    // Sembunyikan tombol izin jika sudah ada scan masuk hari ini
+    if (btnIzin) btnIzin.style.display = (todayInfo.wMasuk === '-' && todayInfo.wKembali === '-' && todayInfo.wPulang === '-') ? 'block' : 'none';
+
+    // 3. Sebelum jam buka absen (lebih dari 60 menit sebelum jam masuk)
+    if (nowMins < mMasuk - 60) {
+        const bukaH = String(Math.floor((mMasuk - 60) / 60)).padStart(2, '0');
+        const bukaM = String((mMasuk - 60) % 60).padStart(2, '0');
+        return setBtn(true, '<i class="fas fa-clock"></i> Belum Waktunya Absen', '#334155', '#94a3b8', `Absen masuk dibuka mulai pukul ${bukaH}:${bukaM}.`, null);
+    }
+
+    // 4. Sesi Pagi (Masuk Kerja)
+    if (nowMins >= mMasuk - 60 && nowMins < mIsMulai) {
+        if (todayInfo.wMasuk === '-') {
+            const telatMnt = Math.max(0, nowMins - (mMasuk + toleransi));
+            const infoTelat = telatMnt > 0
+                ? `Perhatian: Anda sudah melewati batas masuk (${jMasuk} + ${toleransi}m).`
+                : `Sesi Masuk Pagi • Batas tepat waktu ${jMasuk} (+${toleransi}m).`;
+            return setBtn(false, '<i class="fas fa-sign-in-alt"></i> Absen Masuk Kerja', 'var(--secondary)', 'var(--primary)', infoTelat, 'masuk');
+        }
+        return setBtn(true, `<i class="fas fa-check-circle"></i> Sudah Absen Masuk (${todayInfo.wMasuk})`, '#1e293b', '#86efac', `Sesi konfirmasi istirahat dibuka pukul ${jIsMulai}.`, null);
+    }
+
+    // 5. Sesi Istirahat (Konfirmasi Kembali Kerja)
+    if (nowMins >= mIsMulai && nowMins < mPulang - 60) {
+        if (todayInfo.wKembali === '-') {
+            const catatanPagi = todayInfo.wMasuk === '-' ? ' (Catatan: Belum ada data masuk pagi)' : '';
+            const infoIst = nowMins > (mIsSelesai + toleransi)
+                ? `Melewati batas kembali istirahat (${jIsSelesai}).${catatanPagi}`
+                : `Klik saat selesai istirahat (Batas ${jIsSelesai}).${catatanPagi}`;
+            return setBtn(false, '<i class="fas fa-utensils"></i> Konfirmasi Masuk Istirahat', '#f59e0b', '#191A23', infoIst, 'istirahat');
+        }
+        return setBtn(true, `<i class="fas fa-briefcase"></i> Sedang Bekerja • Pulang ${jPulang}`, '#1e293b', '#93c5fd', `Istirahat selesai (${todayInfo.wKembali}). Absen pulang dibuka 1 jam sebelum ${jPulang}.`, null);
+    }
+
+    // 6. Sesi Pulang Kerja
+    if (todayInfo.wPulang === '-') {
+        const isPulangCepat = nowMins < mPulang;
+        const infoPulang = isPulangCepat
+            ? `Belum jam pulang (${jPulang}). Absen sekarang akan tercatat Pulang Cepat.`
+            : `Sesi Pulang Kerja • Pastikan berada di area toko.`;
+        return setBtn(false, '<i class="fas fa-sign-out-alt"></i> Absen Pulang Kerja', '#ef4444', '#ffffff', infoPulang, 'pulang');
+    }
+
+    return setBtn(true, `<i class="fas fa-check-double"></i> Absensi Hari Ini Selesai`, '#14532d', '#bbf7d0', `Masuk ${todayInfo.wMasuk} • Pulang ${todayInfo.wPulang}. Terima kasih!`, null);
+}
 
 window.prosesAbsenGpsHp = async function() {
-    if (_isProcessingGpsAbsen) return;
+    if (_isProcessingGpsAbsen || !_sesiAbsenAktif) return;
     if (!sesiAktif) return;
     if (typeof db === 'undefined' || typeof isFirebaseReady === 'undefined' || !isFirebaseReady) {
         return showToast("Absen GPS membutuhkan koneksi internet!", "error");
@@ -1138,6 +1220,16 @@ window.prosesAbsenGpsHp = async function() {
 
     const btn = document.getElementById('btn-absen-gps-hp');
     const infoEl = document.getElementById('abs-gps-info-text');
+    const sesiSekarang = _sesiAbsenAktif;
+
+    // Pengaman Pulang Cepat
+    const config = await _getJamKerjaConfig(false);
+    const jPulang = config.jam_pulang || "17:00";
+    const nowMins = _toMins(new Date().toLocaleTimeString('id-ID', { hour12: false }).slice(0, 5));
+    if (sesiSekarang === 'pulang' && nowMins < _toMins(jPulang)) {
+        if (!confirm(`Belum jam pulang (${jPulang}). Yakin ingin absen sekarang dan tercatat sebagai Pulang Cepat?`)) return;
+    }
+
     _isProcessingGpsAbsen = true;
     if (btn) {
         btn.disabled = true;
@@ -1145,8 +1237,6 @@ window.prosesAbsenGpsHp = async function() {
     }
 
     try {
-        // 1. Cek konfigurasi titik GPS toko dari Owner
-        const config = await _getJamKerjaConfig(true);
         if (config.status_hari === 'libur') {
             throw new Error("Hari ini disetel LIBUR oleh Owner.");
         }
@@ -1154,20 +1244,21 @@ window.prosesAbsenGpsHp = async function() {
             throw new Error("Titik lokasi GPS toko belum diatur oleh Owner di menu Atur Jam Kerja.");
         }
 
-        // 2. Ambil koordinat GPS HP pegawai & hitung jarak
+        // 1. Ambil koordinat GPS HP & pengaman akurasi sinyal
         const pos = await _ambilPosisiGpsHp();
+        if (pos.akurasi > 150) {
+            throw new Error(`Sinyal GPS kurang akurat (±${pos.akurasi}m). Pindah ke dekat pintu/jendela lalu coba lagi.`);
+        }
+
         const jarak = _hitungJarakMeter(pos.lat, pos.lng, parseFloat(config.gps_lat), parseFloat(config.gps_lng));
         const maxRadius = parseInt(config.gps_radius) || 50;
 
-        if (infoEl) {
-            infoEl.innerText = `Jarak Anda: ${jarak}m dari toko (Maks: ${maxRadius}m)`;
-        }
-
+        if (infoEl) infoEl.innerText = `Jarak Anda: ${jarak}m dari toko (Maks: ${maxRadius}m)`;
         if (jarak > maxRadius) {
             throw new Error(`Di luar area toko! Jarak Anda ${jarak}m (maksimal ${maxRadius}m).`);
         }
 
-        // 3. Verifikasi Sidik Jari / FaceID HP (jika aktif di perangkat ini)
+        // 2. Verifikasi Sidik Jari / FaceID HP (jika aktif di perangkat ini)
         const bioData = (typeof _getBioData === 'function') ? _getBioData() : null;
         const bioReady = (typeof _isBiometricSupported !== 'undefined' && _isBiometricSupported &&
             bioData && bioData.username === sesiAktif.username && typeof _verifikasiSensorHp === 'function');
@@ -1178,7 +1269,7 @@ window.prosesAbsenGpsHp = async function() {
             if (!ok) throw new Error("Verifikasi sidik jari gagal.");
         }
 
-        // 4. Simpan data absensi ke Firestore (kompatibel dengan sistem 3-Gate & Upah)
+        // 3. Simpan ke Firestore dengan pengaman TIMEOUT 4 detik (Anti-Stuck)
         if (btn) btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Menyimpan Absensi...';
 
         const now = new Date();
@@ -1186,23 +1277,30 @@ window.prosesAbsenGpsHp = async function() {
         const jamStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
         const docId = `gps_${sesiAktif.username}_${tglStr}_${Date.now()}`;
 
-        await db.collection('absensi').doc(docId).set({
+        const payload = {
             user: sesiAktif.username,
             cabang: sesiAktif.cabang || 'Pusat Tasikmalaya',
             tgl: tglStr,
             jam_masuk: jamStr,
+            sesi: sesiSekarang,
             sumber: 'GPS_HP',
             jarak_meter: jarak,
             lat: pos.lat,
             lng: pos.lng,
             verified_bio: !!bioReady,
             timestamp: Date.now()
-        });
+        };
 
-        showToast(`Absensi berhasil dicatat pukul ${jamStr} (${jarak}m dari toko)!`, "success");
-        if (infoEl) infoEl.innerText = `Tercatat pukul ${jamStr} • Jarak ${jarak}m dari toko`;
-        if (typeof aktifkanListenerAbsensi === 'function') await aktifkanListenerAbsensi(true); 
-        if (typeof renderAbsensi === 'function') renderAbsensi();
+        await Promise.race([
+            db.collection('absensi').doc(docId).set(payload),
+            new Promise((resolve) => setTimeout(() => resolve('queued'), 4000))
+        ]);
+
+        // 4. Optimistic UI Update (langsung tampil tanpa menunggu .get() ulang)
+        dataAbsensi.push(Object.assign({ _id: docId }, payload));
+        _absensiLoaded = true;
+
+        showToast(`Absen ${sesiSekarang} berhasil dicatat pukul ${jamStr} (${jarak}m)!`, "success");
     } catch (err) {
         if (err && err.name === 'NotAllowedError') {
             showToast("Verifikasi sidik jari dibatalkan.", "accent");
@@ -1211,9 +1309,60 @@ window.prosesAbsenGpsHp = async function() {
         }
     } finally {
         _isProcessingGpsAbsen = false;
-        if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<i class="fas fa-map-marker-alt"></i> Absen Sekarang (GPS + Sidik Jari)';
-        }
+        if (typeof renderAbsensi === 'function') renderAbsensi();
+    }
+};
+
+window.bukaModalLaporIzin = function() {
+    if (!sesiAktif) return;
+    const elAlasan = document.getElementById('izin-alasan');
+    if (elAlasan) elAlasan.value = '';
+    const modal = document.getElementById('modal-lapor-izin');
+    if (modal) {
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => modal.classList.add('show'));
+    }
+};
+
+window.kirimLaporIzin = async function() {
+    if (!sesiAktif || typeof db === 'undefined') return;
+    const jenis = document.getElementById('izin-jenis')?.value || 'Izin';
+    const alasan = (document.getElementById('izin-alasan')?.value || '').trim();
+    if (!alasan) return showToast("Alasan wajib diisi!", "error");
+
+    const tglStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0, 10) : new Date().toISOString().slice(0, 10);
+    const docId = `manual_${sesiAktif.username}_${tglStr}`;
+
+    const payload = {
+        user: sesiAktif.username,
+        cabang: sesiAktif.cabang || 'Pusat Tasikmalaya',
+        tgl: tglStr,
+        is_manual: true,
+        status_manual: jenis,
+        jam_masuk: '',
+        jam_pulang: '',
+        catatan: alasan,
+        updated_by: sesiAktif.username,
+        timestamp: Date.now()
+    };
+
+    if (typeof showLoading === 'function') showLoading("Mengirim laporan...");
+    try {
+        await Promise.race([
+            db.collection('absensi').doc(docId).set(payload, { merge: true }),
+            new Promise((resolve) => setTimeout(() => resolve('queued'), 4000))
+        ]);
+
+        const idx = dataAbsensi.findIndex(a => a._id === docId);
+        if (idx !== -1) dataAbsensi[idx] = Object.assign({ _id: docId }, payload);
+        else dataAbsensi.push(Object.assign({ _id: docId }, payload));
+
+        if (typeof hideLoading === 'function') hideLoading();
+        if (typeof tutupModal === 'function') tutupModal('modal-lapor-izin');
+        showToast(`Laporan ${jenis} berhasil dikirim!`, "success");
+        if (typeof renderAbsensi === 'function') renderAbsensi();
+    } catch (e) {
+        if (typeof hideLoading === 'function') hideLoading();
+        showToast("Gagal mengirim laporan izin.", "error");
     }
 };
