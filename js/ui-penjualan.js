@@ -871,8 +871,9 @@ async function loadMorePenjualan() {
         return;
     }
 
-    try {
-        const nextData = await loadDataPaginated('penjualan', false);
+   try {
+        const oldestTs = penjualan.length > 0 ? Math.min(...penjualan.map(p => p.timestamp || Date.now())) : null;
+        const nextData = await loadDataPaginated('penjualan', false, oldestTs);
         if (nextData && nextData.length > 0) {
             const existingIds = new Set(penjualan.map(p => p.id));
             const uniqueData = nextData.filter(nd => !existingIds.has(nd.id));
