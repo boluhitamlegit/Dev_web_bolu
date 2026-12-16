@@ -10,13 +10,22 @@ function _toMins(t) {
 
 async function _getJamKerjaConfig(forceRefresh = false) {
     if (_cacheJamKerja && !forceRefresh) return _cacheJamKerja;
-    let config = {};
+    let config = _cacheJamKerja || {};
     if (typeof db !== 'undefined' && typeof isFirebaseReady !== 'undefined' && isFirebaseReady) {
         try {
-            const doc = await db.collection('pengaturan').doc('jam_kerja').get();
-            if (doc.exists) config = doc.data();
+            const docRef = db.collection('pengaturan').doc('jam_kerja');
+            // Pengaman timeout 4 detik agar tidak pernah loading selamanya
+            const doc = await Promise.race([
+                docRef.get(),
+                new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 4000))
+            ]);
+            if (doc && doc.exists) config = doc.data();
         } catch (e) {
-            console.warn("Gagal menarik config jam kerja:", e);
+            console.warn("Config jam kerja fallback ke cache/default:", e.message || e);
+            try {
+                const cached = await db.collection('pengaturan').doc('jam_kerja').get({ source: 'cache' });
+                if (cached.exists) config = cached.data();
+            } catch (_) {}
         }
     }
     _cacheJamKerja = config;
@@ -758,7 +767,7 @@ function bukaModalPengaturanAbsen() {
     });
 }
 
-function simpanPengaturanAbsen() {
+async function simpanPengaturanAbsen() {
     if (!isFirebaseReady) return showToast("Koneksi terputus!", "error");
 
     const statusHari = document.getElementById('absen-status-hari').value;
@@ -770,6 +779,7 @@ function simpanPengaturanAbsen() {
     const gpsLat = (document.getElementById('absen-gps-lat')?.value || '').trim();
     const gpsLng = (document.getElementById('absen-gps-lng')?.value || '').trim();
     const gpsRadius = parseInt(document.getElementById('absen-gps-radius')?.value) || 50;
+
     if (statusHari === 'aktif' && (!jMasuk || !jIsMulai || !jIsSelesai || !jPulang)) {
         return showToast("Lengkapi semua format jam!", "error");
     }
@@ -790,18 +800,29 @@ function simpanPengaturanAbsen() {
 
     showLoading("Menyimpan konfigurasi...");
 
-    db.collection('pengaturan').doc('jam_kerja').set(payload, { merge: true }).then(() => {
+    try {
+        // Pengaman timeout 4 detik (jika antre offline persistence, tetap tutup loading)
+        await Promise.race([
+            db.collection('pengaturan').doc('jam_kerja').set(payload, { merge: true }),
+            new Promise((resolve) => setTimeout(() => resolve('queued'), 4000))
+        ]);
+
         _cacheJamKerja = payload;
         hideLoading();
         tutupModal('modal-pengaturan-absen');
         showToast("Konfigurasi & Status Jam Kerja diperbarui!", "success");
         if (typeof logActivity === 'function') logActivity("UPDATE", "Memperbarui Master Konfigurasi Absensi");
-        renderAbsensi();
-    }).catch(e => {
+
+        // Hanya render ulang jika halaman Absensi sedang aktif
+        const pageAbsensi = document.getElementById('page-absensi');
+        if (pageAbsensi && pageAbsensi.classList.contains('active') && typeof renderAbsensi === 'function') {
+            renderAbsensi();
+        }
+    } catch (e) {
         hideLoading();
-        showToast("Gagal menyimpan ke Cloud", "error");
+        showToast("Gagal menyimpan ke Cloud (cek koneksi/kuota Firebase).", "error");
         console.error(e);
-    });
+    }
 }
 
 // ========================================================
@@ -1180,6 +1201,7 @@ window.prosesAbsenGpsHp = async function() {
 
         showToast(`Absensi berhasil dicatat pukul ${jamStr} (${jarak}m dari toko)!`, "success");
         if (infoEl) infoEl.innerText = `Tercatat pukul ${jamStr} • Jarak ${jarak}m dari toko`;
+        if (typeof aktifkanListenerAbsensi === 'function') await aktifkanListenerAbsensi(true); 
         if (typeof renderAbsensi === 'function') renderAbsensi();
     } catch (err) {
         if (err && err.name === 'NotAllowedError') {
