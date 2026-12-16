@@ -1407,7 +1407,7 @@ window.renderDashboardAnalitik = function() {
         }
         if (typeof bahanBaku !== 'undefined') {
             bahanBaku.forEach(b => {
-                const s = ambilStokAman(b, targetCabang);
+                const s = parseFloat(b.stok) || 0;
                 const satuan = b.isKg ? 'kg' : (b.unit || b.satuan || 'pcs');
                 if (s <= 0) {
                     stokKritis.push({ nama: b.nama, stok: s, satuan: satuan, jenis: 'Bahan' });
@@ -1415,7 +1415,7 @@ window.renderDashboardAnalitik = function() {
             });
         }
 
-        radarHtml += `
+       radarHtml += `
             <div class="bs-radar-card">
                 <div class="bs-slide-head" style="margin-bottom: 8px;">
                     <span class="bs-slide-title"><i class="fas fa-exclamation-triangle" style="color:#f59e0b;"></i> Stok Habis / Menipis</span>
@@ -1430,12 +1430,11 @@ window.renderDashboardAnalitik = function() {
                         </div>
                     `).join('')
                 }
-                <button type="button" class="btn btn-gold" style="width: 100%; min-height: 36px; height: 36px; font-size: 12px; margin-top: 10px;" onclick="bukaPage('${isOwner && stokKritis.some(x => x.jenis === 'Bahan') ? 'page-hpp' : 'page-stok'}', null)">
+                <button type="button" class="btn btn-gold" style="width: 100%; min-height: 36px; height: 36px; font-size: 12px; margin-top: 10px;" onclick="bukaPage('page-stok', null)">
                     <i class="fas fa-boxes"></i> Lihat Semua Stok
                 </button>
             </div>
         `;
-
         radarWrap.innerHTML = radarHtml;
     }
 
