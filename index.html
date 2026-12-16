@@ -1731,6 +1731,7 @@
                     </div>
                 </div>
                 <!-- TOMBOL ABSEN GPS + BIOMETRIK HP -->
+               <!-- TOMBOL ABSEN GPS + BIOMETRIK HP -->
                 <div class="abs-gps-action-wrap">
                     <button type="button" id="btn-absen-gps-hp" class="abs-gps-btn" onclick="prosesAbsenGpsHp()">
                         <i class="fas fa-map-marker-alt"></i> Absen Sekarang (GPS + Sidik Jari)
@@ -1738,6 +1739,10 @@
                     <div id="abs-gps-info-text" class="abs-gps-info">
                         Pastikan GPS HP aktif &amp; berada di area toko.
                     </div>
+                    <button type="button" id="btn-lapor-izin-hp" onclick="bukaModalLaporIzin()" style="width: 100%; margin-top: 10px; height: 38px; border-radius: 10px; background: rgba(255,255,255,0.08); border: 1px dashed rgba(255,255,255,0.28); color: #e2e8f0; font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;">
+                        <i class="fas fa-file-medical"></i> Tidak Masuk? Lapor Izin / Sakit
+                    </button>
+                </div>
                 </div>
             </div>
 
@@ -2258,6 +2263,31 @@
 
         <button type="button" class="btn btn-primary" style="width: 100%; height: 46px;" onclick="simpanAbsenManual()">
             <i class="fas fa-save"></i> Simpan Absensi
+        </button>
+    </div>
+</div>
+<!-- MODAL LAPOR IZIN / SAKIT (PEGAWAI) -->
+<div id="modal-lapor-izin" class="modal-overlay" style="z-index: 4200;">
+    <div class="modal-box" style="max-width: 400px;">
+        <button class="btn-close" onclick="tutupModal('modal-lapor-izin')">&times;</button>
+        <h2 style="font-size: 18px; margin-bottom: 6px;"><i class="fas fa-file-medical" style="color: #2563eb;"></i> Lapor Izin / Sakit</h2>
+        <p style="font-size: 12px; margin-bottom: 16px;">Laporan ini langsung masuk ke rekap absensi Owner tanpa perlu berada di lokasi toko.</p>
+
+        <div class="form-group" style="margin-bottom: 12px;">
+            <label style="font-size: 11px;">Jenis Keterangan</label>
+            <select id="izin-jenis">
+                <option value="Izin">Izin</option>
+                <option value="Sakit">Sakit</option>
+            </select>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 16px;">
+            <label style="font-size: 11px;">Alasan / Keterangan (Wajib)</label>
+            <input type="text" id="izin-alasan" placeholder="Cth: Demam / Ada keperluan keluarga">
+        </div>
+
+        <button type="button" class="btn btn-primary" style="width: 100%; height: 46px;" onclick="kirimLaporIzin()">
+            <i class="fas fa-paper-plane"></i> Kirim Laporan
         </button>
     </div>
 </div>
