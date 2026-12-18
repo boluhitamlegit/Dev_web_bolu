@@ -1,4 +1,4 @@
-const WAKTU_KUNCI_LAYAR = 5 * 60 * 1000;
+const WAKTU_KUNCI_LAYAR = 1 * 60 * 1000;
 const WAKTU_LOGOUT_TOTAL = 15 * 60 * 1000;
 
 let lockTimer;
@@ -203,9 +203,14 @@ function bukaProfileMenu() {
     }
 }
 
-function logoutUser() {
+async function logoutUser() {
+    if (typeof flushPendingSyncSebelumLogout === 'function') {
+        await flushPendingSyncSebelumLogout();
+    }
     sesiAktif = null;
     if (typeof lepasSemuaListener === 'function') lepasSemuaListener();
+    if (typeof resetCacheAbsensi === 'function') resetCacheAbsensi();
+    if (typeof resetCacheKeuangan === 'function') resetCacheKeuangan();
     localStorage.removeItem('activePageBoluSakinah');
 
     const authScreen = document.getElementById('auth-screen');
@@ -326,9 +331,11 @@ window.updateJariPegawai = function(username, targetId) {
         status: "WAITING",
         timestamp: Date.now()
     }, { merge: true }).then(() => {
+        let iotTimeout = null;
         const unsubscribeIoT = hardwareRef.onSnapshot((doc) => {
             const data = doc.data();
             if (data && data.status === "SUCCESS" && data.target_user === username) {
+                clearTimeout(iotTimeout);
                 hideLoading();
                 const userIndex = daftarUser.findIndex(u => u.username === username);
                 if (userIndex !== -1) {
@@ -342,11 +349,17 @@ window.updateJariPegawai = function(username, targetId) {
                 hardwareRef.update({ status: 'WAITING', mode: 'SCAN' }).catch(e => console.warn(e));
                 unsubscribeIoT();
             } else if (data && data.status === "FAILED") {
+                clearTimeout(iotTimeout);
                 hideLoading();
                 if (typeof showToast === 'function') showToast("Alat gagal membaca jari atau memori mesin penuh!", "error");
                 unsubscribeIoT();
             }
         });
+        iotTimeout = setTimeout(() => {
+            unsubscribeIoT();
+            hideLoading();
+            if (typeof showToast === 'function') showToast("Waktu tunggu mesin sidik jari habis (60 detik). Coba lagi.", "error");
+        }, 60000);
     }).catch(e => {
         hideLoading();
         console.error("Gagal mengirim perintah IoT ke Cloud:", e);
