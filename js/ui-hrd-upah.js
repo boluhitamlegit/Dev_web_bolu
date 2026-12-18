@@ -88,7 +88,7 @@ window.renderAbsensi = async function() {
     const bulanIniStr = hariIniStr.slice(0, 7);
     const nowMinsToday = _toMins(new Date().toLocaleTimeString('id-ID', { hour12: false }).slice(0, 5));
 
-    const absensiMap = _buildAbsensiMap();
+    let absensiMap = _buildAbsensiMap();
 
     // 2. Kalkulator Status Kehadiran (Scan Mesin + Input Manual Owner)
     function hitungStatusHarian(namaUser, tglDiperiksa) {
@@ -267,7 +267,7 @@ window.renderAbsensi = async function() {
     }
 
     // ========================================================
-    // MODE 1: TAMPILAN KHUSUS PEGAWAI (RIWAYAT PRIBADI)
+    // MODE 1: TAMPILAN KHUSUS PEGAWAI (RIWAYAT PRIBADI PER MINGGU)
     // ========================================================
     if (userRole !== 'owner') {
         viewPegawai.style.display = 'block';
@@ -287,7 +287,7 @@ window.renderAbsensi = async function() {
             elBadgeToday.className = `abs-badge ${todayInfo.badgeClass}`;
             elBadgeToday.innerText = todayInfo.badgeText;
         }
-       if (elMasukToday) elMasukToday.innerText = todayInfo.wMasuk !== '-' ? todayInfo.wMasuk : '--:--';
+        if (elMasukToday) elMasukToday.innerText = todayInfo.wMasuk !== '-' ? todayInfo.wMasuk : '--:--';
         if (elPulangToday) elPulangToday.innerText = todayInfo.wPulang !== '-' ? todayInfo.wPulang : '--:--';
         _updateTombolAbsenPintar(todayInfo, config, nowMinsToday);
 
@@ -371,6 +371,13 @@ window.renderAbsensi = async function() {
 
     const targetDate = (inputTglOwner && inputTglOwner.value) ? inputTglOwner.value : hariIniStr;
     const targetBulan = (inputBlnOwner && inputBlnOwner.value) ? inputBlnOwner.value : bulanIniStr;
+
+    // Tarik data absensi bulan penuh jika Owner sedang membuka tab Rekap Bulanan
+    if (_tabAbsensiOwner === 'rekap') {
+        await _muatAbsensiBulanOwner(targetBulan);
+        absensiMap = _buildAbsensiMap();
+    }
+
     const keywordCari = (document.getElementById('abs-owner-cari')?.value || '').trim().toLowerCase();
 
     let listPegawai = (typeof daftarUser !== 'undefined' ? daftarUser : []).filter(u => u.role === 'pegawai');
@@ -589,6 +596,10 @@ window.cetakLaporanAbsensiPDF = async function() {
     const targetDate = document.getElementById('abs-owner-tgl')?.value || hariIniStr;
     const targetBulan = document.getElementById('abs-owner-bulan')?.value || hariIniStr.slice(0, 7);
 
+    if (_tabAbsensiOwner === 'rekap') {
+        await _muatAbsensiBulanOwner(targetBulan);
+    }
+
     if (typeof showLoading === 'function') showLoading('Menyiapkan Laporan PDF...');
 
     setTimeout(() => {
@@ -690,17 +701,27 @@ window.cetakLaporanAbsensiPDF = async function() {
 };
 window.cetakPDFAbsensi = window.cetakLaporanAbsensiPDF;
 
-// Ambil Data Absensi 35 Hari Terakhir via .get() (0 Listener Permanen, Sangat Hemat Reads)
+// Ambil Data Absensi 35 Hari Terakhir via .get() (Filter per User untuk Pegawai)
 let _absensiLoaded = false;
+const _cacheAbsensiBulan = {};
+
 window.aktifkanListenerAbsensi = async function(forceRefresh = false) {
     if ((_absensiLoaded && !forceRefresh) || typeof db === 'undefined' || typeof isFirebaseReady === 'undefined' || !isFirebaseReady) return;
 
     const cutoffAbsen = Date.now() - (35 * 24 * 60 * 60 * 1000);
+    const isOwner = (typeof sesiAktif !== 'undefined' && sesiAktif && sesiAktif.role === 'owner');
+    const username = (typeof sesiAktif !== 'undefined' && sesiAktif) ? sesiAktif.username : '';
+
     try {
-        const snap = await db.collection('absensi')
-            .where('timestamp', '>=', cutoffAbsen)
-            .get();
+        let query = db.collection('absensi').where('timestamp', '>=', cutoffAbsen);
+        if (!isOwner && username) {
+            query = db.collection('absensi')
+                .where('user', '==', username)
+                .where('timestamp', '>=', cutoffAbsen);
+        }
+        const snap = await query.get();
         dataAbsensi.length = 0;
+        Object.keys(_cacheAbsensiBulan).forEach(k => delete _cacheAbsensiBulan[k]);
         snap.forEach(doc => {
             dataAbsensi.push(Object.assign({ _id: doc.id }, doc.data()));
         });
@@ -710,6 +731,36 @@ window.aktifkanListenerAbsensi = async function(forceRefresh = false) {
     }
 };
 
+async function _muatAbsensiBulanOwner(bulanKey) {
+    if (!bulanKey || _cacheAbsensiBulan[bulanKey]) return;
+    if (typeof db === 'undefined' || typeof isFirebaseReady === 'undefined' || !isFirebaseReady) return;
+    if (typeof sesiAktif === 'undefined' || !sesiAktif || sesiAktif.role !== 'owner') return;
+
+    try {
+        const snap = await db.collection('absensi')
+            .where('tgl', '>=', `${bulanKey}-01`)
+            .where('tgl', '<=', `${bulanKey}-31`)
+            .get();
+
+        const existingIds = new Set(dataAbsensi.map(a => a._id));
+        snap.forEach(doc => {
+            if (!existingIds.has(doc.id)) {
+                dataAbsensi.push(Object.assign({ _id: doc.id }, doc.data()));
+            }
+        });
+        _cacheAbsensiBulan[bulanKey] = true;
+    } catch (err) {
+        console.warn("Gagal memuat rekap absensi bulan " + bulanKey + ":", err);
+    }
+}
+
+window.resetCacheAbsensi = function() {
+    dataAbsensi.length = 0;
+    _absensiLoaded = false;
+    Object.keys(_cacheAbsensiBulan).forEach(k => delete _cacheAbsensiBulan[k]);
+};
+
+// ========================================================
 // PENGATURAN JAM KERJA & STATUS HARI LIBUR
 // ========================================================
 function toggleStatusHari(statusPaksa = null) {
@@ -1057,12 +1108,6 @@ window.simpanUpahKeKeuangan = function() {
     if (typeof bukuKeuangan !== 'undefined') {
         bukuKeuangan.push(entryBeban);
         if (typeof saveData === 'function') saveData();
-
-        try {
-            if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
-                db.collection('buku_keuangan').doc(entryBeban.id).set(entryBeban);
-            }
-        } catch (e) { console.warn("Firebase upah error: ", e); }
     }
 
     if (typeof logActivity === 'function') logActivity("INTEGRATION", "Pencatatan beban upah harian otomatis ke Buku Kas");
@@ -1076,9 +1121,6 @@ window.simpanUpahKeKeuangan = function() {
         goHome();
     }, 1500);
 };
-// ========================================================
-// ABSENSI GPS + BIOMETRIK HP (PEGAWAI & OWNER)
-// ========================================================
 function _hitungJarakMeter(lat1, lon1, lat2, lon2) {
     const R = 6371000;
     const toRad = (deg) => deg * (Math.PI / 180);
@@ -1294,8 +1336,8 @@ window.prosesAbsenGpsHp = async function() {
             timestamp: Date.now()
         };
 
-        await Promise.race([
-            db.collection('absensi').doc(docId).set(payload),
+        const hasilSimpan = await Promise.race([
+            db.collection('absensi').doc(docId).set(payload).then(() => 'synced'),
             new Promise((resolve) => setTimeout(() => resolve('queued'), 4000))
         ]);
 
@@ -1303,7 +1345,11 @@ window.prosesAbsenGpsHp = async function() {
         dataAbsensi.push(Object.assign({ _id: docId }, payload));
         _absensiLoaded = true;
 
-        showToast(`Absen ${sesiSekarang} berhasil dicatat pukul ${jamStr} (${jarak}m)!`, "success");
+        if (hasilSimpan === 'queued') {
+            showToast(`Absen ${sesiSekarang} (${jamStr}) tersimpan lokal, menunggu sinkronisasi ke server...`, "accent");
+        } else {
+            showToast(`Absen ${sesiSekarang} berhasil dicatat pukul ${jamStr} (${jarak}m)!`, "success");
+        }
     } catch (err) {
         if (err && err.name === 'NotAllowedError') {
             showToast("Verifikasi sidik jari dibatalkan.", "accent");
