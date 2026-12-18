@@ -472,9 +472,16 @@ function renderLaporanPenggunaan() {
 
 function hapusLaporanPenggunaan(idx) {
     confirmDelete("Hapus baris laporan penggunaan ini?", () => {
+        const item = laporanPenggunaan[idx];
+        const deletedId = item ? item.id : null;
         laporanPenggunaan.splice(idx, 1);
         saveData();
         renderLaporanPenggunaan();
+
+        if (deletedId && typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
+            db.collection('laporan_bahan').doc(deletedId).delete().catch(e => console.warn("Gagal hapus laporan_bahan di Cloud:", e));
+            if (typeof lastCloudSyncHash !== 'undefined') delete lastCloudSyncHash["laporan_bahan_" + deletedId];
+        }
     });
 }
 
@@ -888,9 +895,16 @@ function renderChecklistHistory() {
 
 function hapusChecklistHistory(idx) {
     confirmDelete("Hapus data history checklist ini?", () => {
+        const item = checklistHistory[idx];
+        const deletedId = item ? item.id : null;
         checklistHistory.splice(idx, 1);
         saveData();
         renderChecklistHistory();
+
+        if (deletedId && typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
+            db.collection('checklist_produksi').doc(deletedId).delete().catch(e => console.warn("Gagal hapus checklist_produksi di Cloud:", e));
+            if (typeof lastCloudSyncHash !== 'undefined') delete lastCloudSyncHash["checklist_produksi_" + deletedId];
+        }
     });
 }
 
