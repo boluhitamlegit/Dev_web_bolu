@@ -1,4 +1,4 @@
-const WAKTU_KUNCI_LAYAR = 1 * 60 * 1000;
+const WAKTU_KUNCI_LAYAR = 5 * 60 * 1000;
 const WAKTU_LOGOUT_TOTAL = 15 * 60 * 1000;
 
 let lockTimer;
