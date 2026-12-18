@@ -1131,6 +1131,9 @@ window.renderDashboardAnalitik = function() {
     if (isOwner) {
         let saldoKasTxt = 'Rp 0', saldoBankTxt = 'Rp 0';
         if (typeof hitungSaldoPerCabang === 'function') {
+            if (typeof _cacheKumulatifFin !== 'undefined' && !_cacheKumulatifFin.loaded && typeof _muatSaldoKumulatifFirestore === 'function') {
+                _muatSaldoKumulatifFirestore().then(() => { if (_tabBerandaAktif === 'dashboard') renderDashboardAnalitik(); });
+            }
             const { saldoKas, saldoBank } = hitungSaldoPerCabang(targetCabang);
             saldoKasTxt = fmtRp(saldoKas);
             saldoBankTxt = fmtRp(saldoBank);
