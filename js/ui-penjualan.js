@@ -68,6 +68,7 @@ function hapusPenjualan(idx) {
             });
         }
         penjualan.splice(idx, 1);
+        if (typeof hapusPenjualanDariCache === 'function') hapusPenjualanDariCache(deletedId);
         debouncedRenderPenjualan();
         saveData();
         try {
