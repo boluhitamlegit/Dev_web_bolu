@@ -77,6 +77,10 @@ function hapusPelangganDB(idx) {
         showToast("Pelanggan dihapus", "success");
     });
 }
+function hapusPelangganDariDB(id) {
+    const idx = pelanggan.findIndex(c => c.id === id);
+    if (idx !== -1) hapusPelangganDB(idx);
+}
 
 function bukaModalManajemenResep() {
     const selectBolu = document.getElementById('select-edit-bolu');
@@ -156,6 +160,7 @@ function simpanPerubahanResep() {
     if (namaKembar) return showToast("Nama varian bolu sudah digunakan!", "error");
 
     isProcessingApp = true;
+    const namaLama = prod.nama;
     prod.nama = namaBaru;
     const numVal = (id, def = 0) => parseFloat(document.getElementById(id)?.value) || def;
 
@@ -183,9 +188,33 @@ function simpanPerubahanResep() {
         if (!b.resep) b.resep = {};
         b.resep[boluId] = val;
     });
+    if (namaLama && namaLama !== namaBaru) {
+        if (typeof penjualan !== 'undefined') {
+            penjualan.forEach(j => {
+                (j.items || []).forEach(it => {
+                    if (it.prodNama === namaLama) it.prodNama = namaBaru;
+                    if (it._recordedProd === namaLama) it._recordedProd = namaBaru;
+                });
+            });
+        }
+        if (typeof pesanan !== 'undefined') {
+            pesanan.forEach(ps => {
+                (ps.items || []).forEach(it => {
+                    if (it.name === namaLama) it.name = namaBaru;
+                });
+            });
+        }
+        if (typeof checklistHistory !== 'undefined') {
+            checklistHistory.forEach(chk => {
+                if (chk.prod === namaLama) chk.prod = namaBaru;
+            });
+        }
+    }
 
     tutupModal('manajemen-resep-modal');
     if (typeof calcHPP === 'function') calcHPP();
+    if (typeof applyLoadedData === 'function') applyLoadedData();
+    if (typeof renderHalamanStokBaru === 'function') renderHalamanStokBaru();
     saveData();
     if (typeof syncKeCloudSecaraAtomic === 'function') syncKeCloudSecaraAtomic();
 
