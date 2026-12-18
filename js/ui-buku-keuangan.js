@@ -18,6 +18,122 @@ let _ctJenisAktif = 'Pengeluaran';
 let _ctAkunAktif = 'Kas';
 let _ctKategoriAktif = KAT_PENGELUARAN_HPP[0];
 
+// === CACHE LAPORAN BULANAN & SALDO KUMULATIF (ANTI-OVERWRITE SYNC) ===
+const _cacheLaporanBulan = {};
+let _cacheKumulatifFin = { loaded: false, loadingPromise: null, bukuKeuangan: [], penjualan: [] };
+
+function _gabungById(cloudArr, localArr) {
+    const map = new Map();
+    if (Array.isArray(cloudArr)) {
+        for (let i = 0; i < cloudArr.length; i++) {
+            if (cloudArr[i] && cloudArr[i].id) map.set(cloudArr[i].id, cloudArr[i]);
+        }
+    }
+    if (Array.isArray(localArr)) {
+        for (let i = 0; i < localArr.length; i++) {
+            if (localArr[i] && localArr[i].id) map.set(localArr[i].id, localArr[i]);
+        }
+    }
+    return Array.from(map.values());
+}
+
+function _hapusDariCacheKeuangan(idFin) {
+    if (!idFin) return;
+    _cacheKumulatifFin.bukuKeuangan = _cacheKumulatifFin.bukuKeuangan.filter(bk => bk.id !== idFin);
+    Object.keys(_cacheLaporanBulan).forEach(k => {
+        if (_cacheLaporanBulan[k] && Array.isArray(_cacheLaporanBulan[k].keuangan)) {
+            _cacheLaporanBulan[k].keuangan = _cacheLaporanBulan[k].keuangan.filter(bk => bk.id !== idFin);
+        }
+    });
+}
+
+window.hapusPenjualanDariCache = function(idPenjualan) {
+    if (!idPenjualan) return;
+    _cacheKumulatifFin.penjualan = _cacheKumulatifFin.penjualan.filter(j => j.id !== idPenjualan);
+    Object.keys(_cacheLaporanBulan).forEach(k => {
+        if (_cacheLaporanBulan[k] && Array.isArray(_cacheLaporanBulan[k].penjualan)) {
+            _cacheLaporanBulan[k].penjualan = _cacheLaporanBulan[k].penjualan.filter(j => j.id !== idPenjualan);
+        }
+    });
+};
+
+async function _ambilDataBulanFirestore(bulanKey) {
+    if (!bulanKey || typeof db === 'undefined' || typeof isFirebaseReady === 'undefined' || !isFirebaseReady) {
+        return {
+            penjualan: typeof penjualan !== 'undefined' ? penjualan : [],
+            checklist: typeof checklistHistory !== 'undefined' ? checklistHistory : [],
+            keuangan: typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []
+        };
+    }
+
+    if (!_cacheLaporanBulan[bulanKey]) {
+        const startStr = `${bulanKey}-01`;
+        const endStr = `${bulanKey}-31`;
+        try {
+            const [pSnap, cSnap, kSnap] = await Promise.all([
+                db.collection('penjualan').where('tgl', '>=', startStr).where('tgl', '<=', endStr).get(),
+                db.collection('checklist_produksi').where('tgl', '>=', startStr).where('tgl', '<=', endStr).get(),
+                db.collection('buku_keuangan').where('tanggal', '>=', startStr).where('tanggal', '<=', endStr).get()
+            ]);
+
+            const toArr = (snap) => { const a = []; snap.forEach(d => a.push(d.data())); return a; };
+            _cacheLaporanBulan[bulanKey] = {
+                penjualan: toArr(pSnap),
+                checklist: toArr(cSnap),
+                keuangan: toArr(kSnap)
+            };
+        } catch (err) {
+            console.warn("Gagal memuat laporan bulan " + bulanKey + ":", err);
+            if (typeof showToast === 'function') showToast("Gagal memuat sebagian data bulan ini, coba lagi.", "error");
+            return {
+                penjualan: typeof penjualan !== 'undefined' ? penjualan : [],
+                checklist: typeof checklistHistory !== 'undefined' ? checklistHistory : [],
+                keuangan: typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []
+            };
+        }
+    }
+
+    const c = _cacheLaporanBulan[bulanKey];
+    return {
+        penjualan: _gabungById(c.penjualan, typeof penjualan !== 'undefined' ? penjualan : []),
+        checklist: _gabungById(c.checklist, typeof checklistHistory !== 'undefined' ? checklistHistory : []),
+        keuangan: _gabungById(c.keuangan, typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : [])
+    };
+}
+
+async function _muatSaldoKumulatifFirestore() {
+    if (_cacheKumulatifFin.loaded) return;
+    if (_cacheKumulatifFin.loadingPromise) return _cacheKumulatifFin.loadingPromise;
+    if (typeof db === 'undefined' || typeof isFirebaseReady === 'undefined' || !isFirebaseReady) return;
+    if (typeof sesiAktif === 'undefined' || !sesiAktif || sesiAktif.role !== 'owner') return;
+
+    _cacheKumulatifFin.loadingPromise = (async () => {
+        try {
+            const [kSnap, pSnap] = await Promise.all([
+                db.collection('buku_keuangan').get(),
+                db.collection('penjualan').get()
+            ]);
+
+            const toArr = (snap) => { const a = []; snap.forEach(d => a.push(d.data())); return a; };
+            _cacheKumulatifFin.bukuKeuangan = toArr(kSnap);
+            _cacheKumulatifFin.penjualan = toArr(pSnap);
+            _cacheKumulatifFin.loaded = true;
+        } catch (err) {
+            console.warn("Gagal memuat saldo kumulatif:", err);
+            if (typeof showToast === 'function') showToast("Gagal memuat saldo penuh dari Cloud.", "error");
+        } finally {
+            _cacheKumulatifFin.loadingPromise = null;
+        }
+    })();
+
+    return _cacheKumulatifFin.loadingPromise;
+}
+
+window.resetCacheKeuangan = function() {
+    Object.keys(_cacheLaporanBulan).forEach(k => delete _cacheLaporanBulan[k]);
+    _cacheKumulatifFin = { loaded: false, loadingPromise: null, bukuKeuangan: [], penjualan: [] };
+};
+
 function _buildBahanMap() {
     const map = new Map();
     if (typeof bahanBaku !== 'undefined') {
@@ -72,40 +188,53 @@ function hitungSaldoPerCabang(targetCabang) {
     let saldoBank = 0;
     const filterAktif = !!(targetCabang && targetCabang !== 'semua');
 
-    if (typeof bukuKeuangan !== 'undefined') {
-        for (let i = 0; i < bukuKeuangan.length; i++) {
-            const bk = bukuKeuangan[i];
-            const cbg = bk.cabang || "Pusat Tasikmalaya";
-            if (filterAktif && cbg !== targetCabang) continue;
+    const srcKeuangan = _gabungById(_cacheKumulatifFin.bukuKeuangan, typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []);
+    const srcPenjualan = _gabungById(_cacheKumulatifFin.penjualan, typeof penjualan !== 'undefined' ? penjualan : []);
 
-            const nom = parseFloat(bk.nominal) || 0;
-            if (bk.jenis_transaksi === 'Pemasukan') {
-                if (bk.akun === 'Kas') saldoKas += nom;
-                else if (bk.akun === 'Bank') saldoBank += nom;
-            } else if (bk.jenis_transaksi === 'Pengeluaran') {
-                if (bk.akun === 'Kas') saldoKas -= nom;
-                else if (bk.akun === 'Bank') saldoBank -= nom;
-            } else if (bk.jenis_transaksi === 'Mutasi') {
-                if (bk.akun === 'Kas') saldoKas -= nom;
-                else if (bk.akun === 'Bank') saldoBank -= nom;
-                if (bk.akun_tujuan === 'Kas') saldoKas += nom;
-                else if (bk.akun_tujuan === 'Bank') saldoBank += nom;
-            }
+    for (let i = 0; i < srcKeuangan.length; i++) {
+        const bk = srcKeuangan[i];
+        const cbg = bk.cabang || "Pusat Tasikmalaya";
+        if (filterAktif && cbg !== targetCabang) continue;
+
+        const nom = parseFloat(bk.nominal) || 0;
+        if (bk.jenis_transaksi === 'Pemasukan') {
+            if (bk.akun === 'Kas') saldoKas += nom;
+            else if (bk.akun === 'Bank') saldoBank += nom;
+        } else if (bk.jenis_transaksi === 'Pengeluaran') {
+            if (bk.akun === 'Kas') saldoKas -= nom;
+            else if (bk.akun === 'Bank') saldoBank -= nom;
+        } else if (bk.jenis_transaksi === 'Mutasi') {
+            if (bk.akun === 'Kas') saldoKas -= nom;
+            else if (bk.akun === 'Bank') saldoBank -= nom;
+            if (bk.akun_tujuan === 'Kas') saldoKas += nom;
+            else if (bk.akun_tujuan === 'Bank') saldoBank += nom;
         }
     }
 
-    if (typeof penjualan !== 'undefined') {
-        for (let i = 0; i < penjualan.length; i++) {
-            const j = penjualan[i];
-            const cbg = j.cabang || "Pusat Tasikmalaya";
-            if (filterAktif && cbg !== targetCabang) continue;
+    for (let i = 0; i < srcPenjualan.length; i++) {
+        const j = srcPenjualan[i];
+        const cbg = j.cabang || "Pusat Tasikmalaya";
+        if (filterAktif && cbg !== targetCabang) continue;
 
-            const dibayar = parseFloat(j.dibayar) || 0;
-            if (dibayar > 0) {
-                const metode = j.metode_bayar || 'Kas';
-                if (metode === 'Kas') saldoKas += dibayar;
-                else if (metode === 'Bank') saldoBank += dibayar;
+        let totalDariRiwayat = 0;
+        if (j.riwayat_bayar && Array.isArray(j.riwayat_bayar) && j.riwayat_bayar.length > 0) {
+            for (let rIdx = 0; rIdx < j.riwayat_bayar.length; rIdx++) {
+                const r = j.riwayat_bayar[rIdx];
+                const bayar = parseFloat(r.bayar) || 0;
+                if (bayar > 0) {
+                    totalDariRiwayat += bayar;
+                    const m = (r.metode === 'Tunai' || r.metode === 'Kas' || !r.metode) ? 'Kas' : 'Bank';
+                    if (m === 'Kas') saldoKas += bayar;
+                    else saldoBank += bayar;
+                }
             }
+        }
+
+        const sisaHistoris = (parseFloat(j.dibayar) || 0) - totalDariRiwayat;
+        if (sisaHistoris > 0) {
+            const metode = (j.metode_bayar === 'Tunai' || j.metode_bayar === 'Kas' || !j.metode_bayar) ? 'Kas' : 'Bank';
+            if (metode === 'Kas') saldoKas += sisaHistoris;
+            else saldoBank += sisaHistoris;
         }
     }
 
@@ -364,6 +493,7 @@ function simpanCatatTransaksi(tambahLagi = false) {
 function hapusTransaksiFin(idFin) {
     confirmDelete("Hapus baris catatan keuangan ini secara permanen?", () => {
         bukuKeuangan = bukuKeuangan.filter(bk => bk.id !== idFin);
+        _hapusDariCacheKeuangan(idFin);
         saveData();
         renderBukuKeuangan();
 
@@ -402,9 +532,13 @@ function renderBukuKeuangan() {
     _renderKeuanganTimer = setTimeout(_executeRenderBukuKeuangan, 120);
 }
 
-function _executeRenderBukuKeuangan() {
+async function _executeRenderBukuKeuangan() {
     const listContainer = document.getElementById('list-buku-keuangan');
     if (!listContainer) return;
+
+    await _muatSaldoKumulatifFirestore();
+    const srcKeuangan = _gabungById(_cacheKumulatifFin.bukuKeuangan, typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []);
+    const srcPenjualan = _gabungById(_cacheKumulatifFin.penjualan, typeof penjualan !== 'undefined' ? penjualan : []);
 
     const elTglCetak = document.getElementById('tgl-cetak-fin-harian');
     if (elTglCetak && !elTglCetak.value) {
@@ -415,8 +549,8 @@ function _executeRenderBukuKeuangan() {
     let saldoKas = 0, saldoBank = 0, totalPiutang = 0;
     const gabunganRiwayat = [];
 
-    for (let i = 0; i < bukuKeuangan.length; i++) {
-        const bk = bukuKeuangan[i];
+    for (let i = 0; i < srcKeuangan.length; i++) {
+        const bk = srcKeuangan[i];
         const cbg = bk.cabang || "Pusat Tasikmalaya";
         if (targetCabang !== "" && cbg !== targetCabang) continue;
 
@@ -438,27 +572,45 @@ function _executeRenderBukuKeuangan() {
         gabunganRiwayat.push(bk);
     }
 
-    if (typeof penjualan !== 'undefined') {
-        for (let i = 0; i < penjualan.length; i++) {
-            const j = penjualan[i];
-            const cbg = j.cabang || "Pusat Tasikmalaya";
-            if (targetCabang !== "" && cbg !== targetCabang) continue;
+   for (let i = 0; i < srcPenjualan.length; i++) {
+        const j = srcPenjualan[i];
+        const cbg = j.cabang || "Pusat Tasikmalaya";
+        if (targetCabang !== "" && cbg !== targetCabang) continue;
 
-            const sisa = parseFloat(j.sisaBayar) || 0;
-            if (sisa > 0) totalPiutang += sisa;
+        const sisa = parseFloat(j.sisaBayar) || 0;
+        if (sisa > 0) totalPiutang += sisa;
 
-            const dibayar = parseFloat(j.dibayar) || 0;
-            if (dibayar > 0) {
-                const metode = j.metode_bayar || 'Kas';
-                if (metode === 'Kas') saldoKas += dibayar;
-                else if (metode === 'Bank') saldoBank += dibayar;
+        let totalDariRiwayat = 0;
+        if (j.riwayat_bayar && Array.isArray(j.riwayat_bayar) && j.riwayat_bayar.length > 0) {
+            for (let rIdx = 0; rIdx < j.riwayat_bayar.length; rIdx++) {
+                const r = j.riwayat_bayar[rIdx];
+                const bayar = parseFloat(r.bayar) || 0;
+                if (bayar > 0) {
+                    totalDariRiwayat += bayar;
+                    const m = (r.metode === 'Tunai' || r.metode === 'Kas' || !r.metode) ? 'Kas' : 'Bank';
+                    if (m === 'Kas') saldoKas += bayar;
+                    else saldoBank += bayar;
 
-                gabunganRiwayat.push({
-                    id: j.id, tanggal: j.tgl || j.tanggal || "-", jenis_transaksi: 'Pemasukan', kategori: 'Penjualan Kasir',
-                    akun: metode, nominal: dibayar, keterangan: `Nota: ${j.id} (${j.n || 'Umum'})`,
-                    timestamp: j.timestamp || 0, is_auto: true
-                });
+                    gabunganRiwayat.push({
+                        id: `${j.id}_b${rIdx + 1}`, tanggal: r.tgl || j.tgl || "-", jenis_transaksi: 'Pemasukan', kategori: 'Penjualan Kasir',
+                        akun: m, nominal: bayar, keterangan: `Nota: ${j.id} (${j.n || 'Umum'})`,
+                        timestamp: r.timestamp || j.timestamp || 0, is_auto: true
+                    });
+                }
             }
+        }
+
+        const sisaHistoris = (parseFloat(j.dibayar) || 0) - totalDariRiwayat;
+        if (sisaHistoris > 0) {
+            const metode = (j.metode_bayar === 'Tunai' || j.metode_bayar === 'Kas' || !j.metode_bayar) ? 'Kas' : 'Bank';
+            if (metode === 'Kas') saldoKas += sisaHistoris;
+            else saldoBank += sisaHistoris;
+
+            gabunganRiwayat.push({
+                id: j.id, tanggal: j.tgl || j.tanggal || "-", jenis_transaksi: 'Pemasukan', kategori: 'Penjualan Kasir',
+                akun: metode, nominal: sisaHistoris, keterangan: `Nota: ${j.id} (${j.n || 'Umum'})`,
+                timestamp: j.timestamp || 0, is_auto: true
+            });
         }
     }
 
@@ -566,37 +718,35 @@ function togglePanelHPP() {
     }
 }
 
-function kalkulasiHPP() {
+async function kalkulasiHPP() {
     const tglInput = document.getElementById('hpp-filter-tgl');
     if (!tglInput || !tglInput.value) return;
     const bulanKey = tglInput.value.substring(0, 7);
     const targetCabang = getFinCabang();
     const bahanMap = _buildBahanMap();
 
+    const { checklist: srcChecklist, keuangan: srcKeuangan } = await _ambilDataBulanFirestore(bulanKey);
+
     let totalBiayaBahan = 0;
     let totalProduksiLoyang = 0;
     let totalOverhead = 0;
 
-    if (typeof checklistHistory !== 'undefined') {
-        for (let i = 0; i < checklistHistory.length; i++) {
-            const chk = checklistHistory[i];
-            if (targetCabang !== "" && (chk.cabang || "") !== targetCabang) continue;
-            const tglProd = chk.tgl || chk.tanggal || chk.timestamp_str || "";
-            if (tglProd.substring(0, 7) !== bulanKey) continue;
+    for (let i = 0; i < srcChecklist.length; i++) {
+        const chk = srcChecklist[i];
+        if (targetCabang !== "" && (chk.cabang || "") !== targetCabang) continue;
+        const tglProd = chk.tgl || chk.tanggal || chk.timestamp_str || "";
+        if (tglProd.substring(0, 7) !== bulanKey) continue;
 
-            totalProduksiLoyang += (parseFloat(chk.qty) || parseFloat(chk.hasil_loyang) || parseFloat(chk.totalLoyang) || 0);
-            totalBiayaBahan += _hitungBiayaBahanChecklist(chk, bahanMap);
-        }
+        totalProduksiLoyang += (parseFloat(chk.qty) || parseFloat(chk.hasil_loyang) || parseFloat(chk.totalLoyang) || 0);
+        totalBiayaBahan += _hitungBiayaBahanChecklist(chk, bahanMap);
     }
 
-    if (typeof bukuKeuangan !== 'undefined') {
-        for (let i = 0; i < bukuKeuangan.length; i++) {
-            const bk = bukuKeuangan[i];
-            if (targetCabang !== "" && (bk.cabang || "") !== targetCabang) continue;
-            const bkTgl = bk.tanggal || bk.tgl || "";
-            if (bkTgl.substring(0, 7) === bulanKey && bk.jenis_transaksi === 'Pengeluaran' && SET_OVERHEAD_HPP.has(bk.kategori || "")) {
-                totalOverhead += parseFloat(bk.nominal) || 0;
-            }
+    for (let i = 0; i < srcKeuangan.length; i++) {
+        const bk = srcKeuangan[i];
+        if (targetCabang !== "" && (bk.cabang || "") !== targetCabang) continue;
+        const bkTgl = bk.tanggal || bk.tgl || "";
+        if (bkTgl.substring(0, 7) === bulanKey && bk.jenis_transaksi === 'Pengeluaran' && SET_OVERHEAD_HPP.has(bk.kategori || "")) {
+            totalOverhead += parseFloat(bk.nominal) || 0;
         }
     }
 
@@ -613,7 +763,7 @@ function kalkulasiHPP() {
     if (elFinal) elFinal.innerText = fmt(hppPerLoyang);
 }
 
-function renderLaporanLabaRugi() {
+async function renderLaporanLabaRugi() {
     const elBulan = document.getElementById('filter-bulan-laba');
     if (elBulan && !elBulan.value) {
         elBulan.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0, 7) : new Date().toISOString().slice(0, 7);
@@ -650,51 +800,50 @@ function renderLaporanLabaRugi() {
 
     const produkMap = _buildProdukMap();
     const bahanMap = _buildBahanMap();
+    const { penjualan: srcPenjualan, checklist: srcChecklist, keuangan: srcKeuangan } = await _ambilDataBulanFirestore(filterBulan);
+
     let penjualanKotor = 0;
     let returPenjualan = 0;
 
-    if (typeof penjualan !== 'undefined') {
-        for (let i = 0; i < penjualan.length; i++) {
-            const j = penjualan[i];
-            const cbg = j.cabang || "Pusat Tasikmalaya";
-            if (targetCabang !== "" && cbg !== targetCabang) continue;
+    for (let i = 0; i < srcPenjualan.length; i++) {
+        const j = srcPenjualan[i];
+        const cbg = j.cabang || "Pusat Tasikmalaya";
+        if (targetCabang !== "" && cbg !== targetCabang) continue;
 
-            const jTgl = j.tgl || j.tanggal || "";
-            if (jTgl.substring(0, 7) !== filterBulan) continue;
+        const jTgl = j.tgl || j.tanggal || "";
+        if (jTgl.substring(0, 7) !== filterBulan) continue;
 
-            const netTransaksi = parseFloat(j.total) || 0;
-            let nilaiReturDiskon = parseFloat(j.diskon) || 0;
+        const netTransaksi = parseFloat(j.total) || 0;
+        const returUangNota = parseFloat(j.totalReturUang) || 0;
+        let nilaiReturDiskon = (parseFloat(j.diskon) || 0) + returUangNota;
 
-            if (j.items && Array.isArray(j.items)) {
-                for (let k = 0; k < j.items.length; k++) {
-                    const item = j.items[k];
-                    const qtyRetur = parseFloat(item.qtyRetur) || 0;
-                    if (qtyRetur <= 0) continue;
+        if (returUangNota === 0 && j.items && Array.isArray(j.items)) {
+            for (let k = 0; k < j.items.length; k++) {
+                const item = j.items[k];
+                const qtyRetur = parseFloat(item.qtyRetur) || 0;
+                if (qtyRetur <= 0) continue;
 
-                    const pObj = produkMap.get(item.prodNama);
-                    const rPcs = pObj ? (pObj.rPcs || 12) : 12;
-                    const u = item.unitRetur || "Pcs";
-                    const multRetur = (u === 'Lyg') ? (rPcs / 6) : (u === 'Ksk' ? 5 : (u === 'Pcs' ? (1 / 6) : 1));
-                    nilaiReturDiskon += ((parseFloat(item.harga) || 0) * qtyRetur * multRetur);
-                }
+                const pObj = produkMap.get(item.prodNama);
+                const rPcs = pObj ? (pObj.rPcs || 12) : 12;
+                const u = item.unitRetur || "Pcs";
+                const multRetur = (u === 'Lyg') ? (rPcs / 6) : (u === 'Ksk' ? 5 : (u === 'Pcs' ? (1 / 6) : 1));
+                nilaiReturDiskon += ((parseFloat(item.harga) || 0) * qtyRetur * multRetur);
             }
-
-            returPenjualan += nilaiReturDiskon;
-            penjualanKotor += (netTransaksi + nilaiReturDiskon);
         }
+
+        returPenjualan += nilaiReturDiskon;
+        penjualanKotor += (netTransaksi + nilaiReturDiskon);
     }
 
     let bahanBakuLR = 0;
-    if (typeof checklistHistory !== 'undefined') {
-        for (let i = 0; i < checklistHistory.length; i++) {
-            const chk = checklistHistory[i];
-            const cbg = chk.cabang || "Pusat Tasikmalaya";
-            if (targetCabang !== "" && cbg !== targetCabang) continue;
-            const tglProd = chk.tgl || chk.tanggal || chk.timestamp_str || "";
-            if (tglProd.substring(0, 7) !== filterBulan) continue;
+    for (let i = 0; i < srcChecklist.length; i++) {
+        const chk = srcChecklist[i];
+        const cbg = chk.cabang || "Pusat Tasikmalaya";
+        if (targetCabang !== "" && cbg !== targetCabang) continue;
+        const tglProd = chk.tgl || chk.tanggal || chk.timestamp_str || "";
+        if (tglProd.substring(0, 7) !== filterBulan) continue;
 
-            bahanBakuLR += _hitungBiayaBahanChecklist(chk, bahanMap);
-        }
+        bahanBakuLR += _hitungBiayaBahanChecklist(chk, bahanMap);
     }
 
     const mapPengeluaran = {
@@ -705,20 +854,18 @@ function renderLaporanLabaRugi() {
     };
 
     let pemasukanLain = 0;
-    if (typeof bukuKeuangan !== 'undefined') {
-        for (let i = 0; i < bukuKeuangan.length; i++) {
-            const bk = bukuKeuangan[i];
-            const cbg = bk.cabang || "Pusat Tasikmalaya";
-            if (targetCabang !== "" && cbg !== targetCabang) continue;
+    for (let i = 0; i < srcKeuangan.length; i++) {
+        const bk = srcKeuangan[i];
+        const cbg = bk.cabang || "Pusat Tasikmalaya";
+        if (targetCabang !== "" && cbg !== targetCabang) continue;
 
-            const bkTgl = bk.tanggal || bk.tgl || "";
-            if (bkTgl.substring(0, 7) !== filterBulan) continue;
+        const bkTgl = bk.tanggal || bk.tgl || "";
+        if (bkTgl.substring(0, 7) !== filterBulan) continue;
 
-            if (bk.jenis_transaksi === 'Pengeluaran' && mapPengeluaran[bk.kategori] !== undefined) {
-                mapPengeluaran[bk.kategori] += parseFloat(bk.nominal) || 0;
-            } else if (bk.jenis_transaksi === 'Pemasukan' && bk.kategori !== 'Penjualan Tunai' && bk.kategori !== 'Pelunasan Piutang') {
-                pemasukanLain += parseFloat(bk.nominal) || 0;
-            }
+        if (bk.jenis_transaksi === 'Pengeluaran' && mapPengeluaran[bk.kategori] !== undefined) {
+            mapPengeluaran[bk.kategori] += parseFloat(bk.nominal) || 0;
+        } else if (bk.jenis_transaksi === 'Pemasukan' && bk.kategori !== 'Penjualan Tunai' && bk.kategori !== 'Pelunasan Piutang') {
+            pemasukanLain += parseFloat(bk.nominal) || 0;
         }
     }
 
@@ -803,7 +950,7 @@ function switchLaporanTab(tabId) {
     }
 }
 
-function renderNeraca() {
+async function renderNeraca() {
     const tglEl = document.getElementById('filter-tgl-neraca');
     if (tglEl && !tglEl.value) {
         tglEl.value = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0, 10) : new Date().toISOString().slice(0, 10);
@@ -831,42 +978,42 @@ function renderNeraca() {
     }
 
     const bahanMap = _buildBahanMap();
+    await _muatSaldoKumulatifFirestore();
+    const srcKeuangan = _gabungById(_cacheKumulatifFin.bukuKeuangan, typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []);
+    const srcPenjualan = _gabungById(_cacheKumulatifFin.penjualan, typeof penjualan !== 'undefined' ? penjualan : []);
+
     let totalUang = 0;
     let piutang = 0;
     let globalOverhead = 0;
 
-    if (typeof bukuKeuangan !== 'undefined') {
-        for (let i = 0; i < bukuKeuangan.length; i++) {
-            const bk = bukuKeuangan[i];
-            const cbg = bk.cabang || "Pusat Tasikmalaya";
-            if (targetCabang !== "" && cbg !== targetCabang) continue;
+    for (let i = 0; i < srcKeuangan.length; i++) {
+        const bk = srcKeuangan[i];
+        const cbg = bk.cabang || "Pusat Tasikmalaya";
+        if (targetCabang !== "" && cbg !== targetCabang) continue;
 
-            const nom = parseFloat(bk.nominal) || 0;
-            const bkTgl = (bk.tanggal || bk.tgl || "").substring(0, 10);
-            if (bkTgl <= tglKey) {
-                if (bk.jenis_transaksi === 'Pemasukan') totalUang += nom;
-                else if (bk.jenis_transaksi === 'Pengeluaran') totalUang -= nom;
-                if (bk.kategori === 'Piutang Manual') piutang += nom;
-            }
-            if (bk.jenis_transaksi === 'Pengeluaran' && SET_OVERHEAD_HPP.has(bk.kategori || "")) {
-                globalOverhead += nom;
-            }
+        const nom = parseFloat(bk.nominal) || 0;
+        const bkTgl = (bk.tanggal || bk.tgl || "").substring(0, 10);
+        if (bkTgl <= tglKey) {
+            if (bk.jenis_transaksi === 'Pemasukan') totalUang += nom;
+            else if (bk.jenis_transaksi === 'Pengeluaran') totalUang -= nom;
+            if (bk.kategori === 'Piutang Manual') piutang += nom;
+        }
+        if (bk.jenis_transaksi === 'Pengeluaran' && SET_OVERHEAD_HPP.has(bk.kategori || "")) {
+            globalOverhead += nom;
         }
     }
 
-    if (typeof penjualan !== 'undefined') {
-        for (let i = 0; i < penjualan.length; i++) {
-            const j = penjualan[i];
-            const cbg = j.cabang || "Pusat Tasikmalaya";
-            if (targetCabang !== "" && cbg !== targetCabang) continue;
+    for (let i = 0; i < srcPenjualan.length; i++) {
+        const j = srcPenjualan[i];
+        const cbg = j.cabang || "Pusat Tasikmalaya";
+        if (targetCabang !== "" && cbg !== targetCabang) continue;
 
-            const jTgl = (j.tgl || j.tanggal || "").substring(0, 10);
-            if (jTgl <= tglKey) {
-                const sisa = parseFloat(j.sisaBayar) || 0;
-                if (sisa > 0) piutang += sisa;
-                const dibayar = parseFloat(j.dibayar) || 0;
-                if (dibayar > 0) totalUang += dibayar;
-            }
+        const jTgl = (j.tgl || j.tanggal || "").substring(0, 10);
+        if (jTgl <= tglKey) {
+            const sisa = parseFloat(j.sisaBayar) || 0;
+            if (sisa > 0) piutang += sisa;
+            const dibayar = parseFloat(j.dibayar) || 0;
+            if (dibayar > 0) totalUang += dibayar;
         }
     }
 
@@ -923,8 +1070,12 @@ let isDownloadingPDF = false;
 async function cetakPDFPiutang() {
     if (isDownloadingPDF) return;
 
+    await _muatSaldoKumulatifFirestore();
+    const srcPenjualan = _gabungById(_cacheKumulatifFin.penjualan, typeof penjualan !== 'undefined' ? penjualan : []);
+    const srcKeuangan = _gabungById(_cacheKumulatifFin.bukuKeuangan, typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []);
+
     const targetCabang = getFinCabang();
-    const piutangJual = (typeof penjualan !== 'undefined' ? penjualan : []).filter(j => {
+    const piutangJual = srcPenjualan.filter(j => {
         if (targetCabang !== "" && (j.cabang || "") !== targetCabang) return false;
         return (parseFloat(j.sisaBayar) || 0) > 0;
     }).map(j => ({
@@ -935,7 +1086,7 @@ async function cetakPDFPiutang() {
         nominal: parseFloat(j.sisaBayar) || 0
     }));
 
-    const piutangManual = (typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []).filter(bk => {
+    const piutangManual = srcKeuangan.filter(bk => {
         if (targetCabang !== "" && (bk.cabang || "") !== targetCabang) return false;
         return bk.kategori === 'Piutang Manual';
     }).map(bk => ({
@@ -1215,7 +1366,10 @@ window.cetakLaporanKeuanganHarian58mm = async function() {
     const targetDate = tglFilterInput && tglFilterInput.value ? tglFilterInput.value : (typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0, 10) : new Date().toISOString().slice(0, 10));
     const targetCabang = getFinCabang();
 
-    const dataHarian = (typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []).filter(bk => {
+    await _muatSaldoKumulatifFirestore();
+    const srcKeuangan = _gabungById(_cacheKumulatifFin.bukuKeuangan, typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []);
+
+    const dataHarian = srcKeuangan.filter(bk => {
         if (targetCabang !== "" && (bk.cabang || "") !== targetCabang) return false;
         const bkTgl = bk.tanggal || bk.tgl || "";
         return bkTgl.substring(0, 10) === targetDate;
@@ -1621,7 +1775,8 @@ function renderHistorySaldoAwal() {
     const tbody = document.getElementById('list-history-saldo');
     if (!tbody) return;
 
-    const history = bukuKeuangan.filter(bk => bk.kategori === 'Modal Awal Usaha').sort((a, b) => b.timestamp - a.timestamp);
+    const srcKeuangan = _gabungById(_cacheKumulatifFin.bukuKeuangan, typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []);
+    const history = srcKeuangan.filter(bk => bk.kategori === 'Modal Awal Usaha').sort((a, b) => b.timestamp - a.timestamp);
     if (history.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="color: var(--text-muted);">Belum ada penambahan modal.</td></tr>`;
         return;
@@ -1640,7 +1795,8 @@ function renderHistoryPiutang() {
     const tbody = document.getElementById('list-history-piutang');
     if (!tbody) return;
 
-    const history = bukuKeuangan.filter(bk => bk.kategori === 'Piutang Manual').sort((a, b) => b.timestamp - a.timestamp);
+    const srcKeuangan = _gabungById(_cacheKumulatifFin.bukuKeuangan, typeof bukuKeuangan !== 'undefined' ? bukuKeuangan : []);
+    const history = srcKeuangan.filter(bk => bk.kategori === 'Piutang Manual').sort((a, b) => b.timestamp - a.timestamp);
     if (history.length === 0) {
         tbody.innerHTML = `<tr><td colspan="4" class="text-center" style="color: var(--text-muted);">Tidak ada catatan piutang.</td></tr>`;
         return;
@@ -1665,6 +1821,7 @@ function hapusHistoryFin(idFin, tipeModal) {
 
     confirmDelete(pesan, () => {
         bukuKeuangan = bukuKeuangan.filter(bk => bk.id !== idFin);
+        _hapusDariCacheKeuangan(idFin);
         saveData();
         try {
             if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
