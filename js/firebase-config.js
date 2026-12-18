@@ -17,7 +17,7 @@ try {
             firebase.initializeApp(firebaseConfig);
         }
         db = firebase.firestore();
-        db.settings({ experimentalForceLongPolling: true });
+        db.settings({ experimentalForceLongPolling: true, merge: true });
         db.enablePersistence({ synchronizeTabs: true })
             .then(() => {
                 isPersistenceEnabled = true;
