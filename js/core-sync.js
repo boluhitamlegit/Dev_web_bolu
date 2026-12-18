@@ -2,6 +2,14 @@ let lastCloudSyncHash = {};
 let syncTimer = null;
 let _localSaveTimer = null;
 let _postLoginLoaded = false;
+let _labaLoaded = false;
+let _produksiLoaded = false;
+let _resepLoaded = false;
+let _bahanLoaded = false;
+let _pelangganLoaded = false;
+let _isSyncingCloud = false;
+let _syncQueuedAgain = false;
+let _activeSyncPromise = null;
 let _activeUnsubs = [];
 const _pendingWriteCollections = new Set();
 
@@ -39,6 +47,7 @@ function _updateSyncIndicator(key, hasPending) {
 function monitorSyncStatus() {
     _updateSyncIndicator('_init', false);
 }
+
 const _splashStartTime = Date.now();
 function tutupSplashScreen() {
     const splash = document.getElementById('app-splash-screen');
@@ -59,7 +68,7 @@ function loadData() {
     if (!isFirebaseReady || typeof db === 'undefined') {
         if (localStorage.getItem(key)) { isSafeToSave = true; fallbackLoadLocal(); }
         else { blockAppKritis(); }
-        tutupSplashScreen(); // <-- TAMBAHKAN BARIS INI
+        tutupSplashScreen();
         return;
     }
 
@@ -80,7 +89,7 @@ function loadData() {
 
         cekSesiLogin();
         hideLoading();
-        tutupSplashScreen(); // <-- TAMBAHKAN BARIS INI
+        tutupSplashScreen();
 
         if (typeof sesiAktif !== 'undefined' && sesiAktif) {
             muatDataPascaLogin();
@@ -95,7 +104,7 @@ function loadData() {
         } else {
             blockAppKritis();
         }
-        tutupSplashScreen(); // <-- TAMBAHKAN BARIS INI
+        tutupSplashScreen();
     });
 }
 
@@ -117,14 +126,14 @@ window.muatDataPascaLogin = async function(forceRefreshMaster = false) {
     try {
         // A. Tarik Master Data 1x saja (.get() - 0 Listener)
         const fetchTasks = [
-            db.collection('resep_bolu').get().catch(() => emptySnap),
-            db.collection('bahan_baku').get().catch(() => emptySnap),
-            db.collection('pelanggan').get().catch(() => emptySnap),
-            db.collection('bolu_sakinah').doc('produksi').get().catch(() => ({ exists: false })),
+            db.collection('resep_bolu').get().then(s => ({ ok: true, snap: s })).catch(() => ({ ok: false })),
+            db.collection('bahan_baku').get().then(s => ({ ok: true, snap: s })).catch(() => ({ ok: false })),
+            db.collection('pelanggan').get().then(s => ({ ok: true, snap: s })).catch(() => ({ ok: false })),
+            db.collection('bolu_sakinah').doc('produksi').get().then(d => ({ ok: true, doc: d })).catch(() => ({ ok: false })),
             // Khusus Owner: tarik laporan_bahan, buku_keuangan (30 hari), dan laba
             isOwner ? db.collection('laporan_bahan').where('timestamp', '>=', cutoff30Hari).get().catch(() => emptySnap) : Promise.resolve(emptySnap),
             isOwner ? db.collection('buku_keuangan').where('timestamp', '>=', cutoff30Hari).get().catch(() => emptySnap) : Promise.resolve(emptySnap),
-            isOwner ? db.collection('bolu_sakinah').doc('laba').get().catch(() => ({ exists: false })) : Promise.resolve({ exists: false })
+            isOwner ? db.collection('bolu_sakinah').doc('laba').get().then(d => ({ ok: true, doc: d })).catch(() => ({ ok: false })) : Promise.resolve({ ok: false })
         ];
 
         const [resepSnap, bahanSnap, pelangganSnap, prodDoc, laporanSnap, keuanganSnap, labDoc] = await Promise.all(fetchTasks);
@@ -139,24 +148,39 @@ window.muatDataPascaLogin = async function(forceRefreshMaster = false) {
             return arr;
         };
 
-        produkBolu = simpanKoleksi('resep_bolu', resepSnap);
-        bahanBaku = simpanKoleksi('bahan_baku', bahanSnap);
-        pelanggan = simpanKoleksi('pelanggan', pelangganSnap);
+        if (resepSnap && resepSnap.ok) {
+            produkBolu = simpanKoleksi('resep_bolu', resepSnap.snap);
+            _resepLoaded = true;
+        }
+        if (bahanSnap && bahanSnap.ok) {
+            bahanBaku = simpanKoleksi('bahan_baku', bahanSnap.snap);
+            _bahanLoaded = true;
+        }
+        if (pelangganSnap && pelangganSnap.ok) {
+            pelanggan = simpanKoleksi('pelanggan', pelangganSnap.snap);
+            _pelangganLoaded = true;
+        }
 
-        if (prodDoc.exists) {
-            const d = prodDoc.data();
-            if (d.daftarSupplier && Array.isArray(d.daftarSupplier)) {
-                window.daftarSupplier = d.daftarSupplier;
+        if (prodDoc && prodDoc.ok) {
+            _produksiLoaded = true;
+            if (prodDoc.doc.exists) {
+                const d = prodDoc.doc.data();
+                if (d.daftarSupplier && Array.isArray(d.daftarSupplier)) {
+                    window.daftarSupplier = d.daftarSupplier;
+                }
+                lastCloudSyncHash["_doc_produksi"] = JSON.stringify(_canonicalizeData({ daftarSupplier: window.daftarSupplier || [] }));
             }
-            lastCloudSyncHash["_doc_produksi"] = JSON.stringify(_canonicalizeData({ daftarSupplier: window.daftarSupplier || [] }));
         }
 
         if (isOwner) {
             laporanPenggunaan = simpanKoleksi('laporan_bahan', laporanSnap);
             bukuKeuangan = simpanKoleksi('buku_keuangan', keuanganSnap);
-            if (labDoc.exists && labDoc.data().ownerBeban) {
-                ownerBeban = labDoc.data().ownerBeban;
-                lastCloudSyncHash["_doc_laba"] = JSON.stringify(_canonicalizeData({ ownerBeban }));
+            if (labDoc && labDoc.ok) {
+                _labaLoaded = true;
+                if (labDoc.doc.exists && labDoc.doc.data().ownerBeban) {
+                    ownerBeban = labDoc.doc.data().ownerBeban;
+                    lastCloudSyncHash["_doc_laba"] = JSON.stringify(_canonicalizeData({ ownerBeban }));
+                }
             }
         }
 
@@ -258,13 +282,50 @@ window.muatDataPascaLogin = async function(forceRefreshMaster = false) {
     }
 };
 
+window.flushPendingSyncSebelumLogout = async function() {
+    const adaPendingLokal = !!_localSaveTimer;
+    const adaPendingCloud = !!syncTimer;
+
+    if (_localSaveTimer) { clearTimeout(_localSaveTimer); _localSaveTimer = null; }
+    if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+
+    if (isSafeToSave && (adaPendingLokal || adaPendingCloud || _activeSyncPromise)) {
+        if (adaPendingLokal || adaPendingCloud) saveToLocal();
+        if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && navigator.onLine) {
+            await Promise.race([
+                syncKeCloudSecaraAtomic(),
+                new Promise(r => setTimeout(r, 4000))
+            ]);
+        }
+    }
+};
+
 window.lepasSemuaListener = function() {
+    if (_localSaveTimer) { clearTimeout(_localSaveTimer); _localSaveTimer = null; }
+    if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+
     while (_activeUnsubs.length > 0) {
         const unsub = _activeUnsubs.pop();
         try { if (typeof unsub === 'function') unsub(); } catch (e) {}
     }
     _postLoginLoaded = false;
+    _labaLoaded = false;
+    _produksiLoaded = false;
+    _resepLoaded = false;
+    _bahanLoaded = false;
+    _pelangganLoaded = false;
     _pendingWriteCollections.clear();
+
+    // Pertahankan hash auth_data agar tidak ditulis ulang saat login kembali
+    const authHashLama = lastCloudSyncHash["_doc_auth_data"];
+    lastCloudSyncHash = {};
+    if (authHashLama) lastCloudSyncHash["_doc_auth_data"] = authHashLama;
+
+    if (typeof penjualan !== 'undefined') penjualan = [];
+    if (typeof pesanan !== 'undefined') pesanan = [];
+    if (typeof checklistHistory !== 'undefined') checklistHistory = [];
+    if (typeof bukuKeuangan !== 'undefined') bukuKeuangan = [];
+    if (typeof laporanPenggunaan !== 'undefined') laporanPenggunaan = [];
 };
 
 function initAtomicListeners() {
@@ -310,7 +371,7 @@ function logActivity(action, note) {
 
 const LIMIT_DATA = 20;
 
-// Pagination akurat berbasis timestamp terlama (tidak baca ulang 20 data terbaru)
+// Pagination akurat berbasis timestamp terlama (sekaligus catat hash agar tidak ditulis ulang)
 async function loadDataPaginated(collectionName, isInitial = true, oldestTimestamp = null) {
     if (!isFirebaseReady || typeof db === 'undefined') return [];
 
@@ -323,7 +384,13 @@ async function loadDataPaginated(collectionName, isInitial = true, oldestTimesta
     try {
         const snapshot = await query.get();
         if (snapshot.docs.length > 0) {
-            return snapshot.docs.map(doc => doc.data());
+            return snapshot.docs.map(doc => {
+                const d = doc.data();
+                if (d && d.id) {
+                    lastCloudSyncHash[collectionName + "_" + d.id] = JSON.stringify(_canonicalizeData(d));
+                }
+                return d;
+            });
         }
         return [];
     } catch (e) {
@@ -363,7 +430,10 @@ window.saveData = function() {
         return;
     }
     clearTimeout(_localSaveTimer);
-    _localSaveTimer = setTimeout(saveToLocal, 300);
+    _localSaveTimer = setTimeout(() => {
+        _localSaveTimer = null;
+        saveToLocal();
+    }, 300);
 
     if (!navigator.onLine) {
         const indicator = document.getElementById('sync-indicator');
@@ -375,86 +445,123 @@ window.saveData = function() {
 
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(() => {
+        syncTimer = null;
         if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady) {
             syncKeCloudSecaraAtomic();
         }
     }, 2000);
 };
 
-async function syncKeCloudSecaraAtomic() {
-    try {
-        const batch = db.batch();
-        let writeCount = 0;
+function syncKeCloudSecaraAtomic() {
+    if (_isSyncingCloud && _activeSyncPromise) {
+        _syncQueuedAgain = true;
+        return _activeSyncPromise;
+    }
+    _isSyncingCloud = true;
+    _activeSyncPromise = (async () => {
+        do {
+            _syncQueuedAgain = false;
+            try {
+                const batch = db.batch();
+                let writeCount = 0;
+                const pendingHashUpdates = {};
+                const pendingHashDeletes = [];
 
-        const syncMasterDoc = (hashKey, docRef, payload) => {
-            const str = JSON.stringify(_canonicalizeData(payload));
-            if (lastCloudSyncHash[hashKey] !== str && writeCount < 450) {
-                batch.set(docRef, payload, { merge: true });
-                lastCloudSyncHash[hashKey] = str;
-                writeCount++;
-            }
-        };
-
-        syncMasterDoc("_doc_produksi", db.collection('bolu_sakinah').doc('produksi'), { daftarSupplier: window.daftarSupplier || [] });
-        syncMasterDoc("_doc_laba", db.collection('bolu_sakinah').doc('laba'), { ownerBeban: ownerBeban });
-        syncMasterDoc("_doc_auth_data", db.collection('bolu_sakinah').doc('auth_data'), { daftarUser, daftarCabang, daftarToken });
-
-        const prosesBatch = (koleksi, dataArray) => {
-            if (!dataArray || !Array.isArray(dataArray)) return;
-
-            let cleanArr = typeof cleanData === 'function' ? cleanData({ [koleksi]: dataArray })[koleksi] : dataArray;
-            if (!cleanArr) cleanArr = dataArray;
-
-            const currentIds = new Set();
-            const prefix = koleksi + "_";
-
-            for (let i = 0; i < cleanArr.length; i++) {
-                const item = cleanArr[i];
-                if (!item.id) item.id = "doc_" + Date.now() + Math.random().toString(36).substring(2, 6);
-                if (!item.timestamp) item.timestamp = Date.now();
-
-                currentIds.add(item.id);
-                const strData = JSON.stringify(_canonicalizeData(item));
-                const trackerKey = prefix + item.id;
-
-                if (lastCloudSyncHash[trackerKey] !== strData && writeCount < 450) {
-                    batch.set(db.collection(koleksi).doc(item.id), item, { merge: true });
-                    lastCloudSyncHash[trackerKey] = strData;
-                    writeCount++;
-                }
-            }
-
-            const keys = Object.keys(lastCloudSyncHash);
-            for (let i = 0; i < keys.length; i++) {
-                const trackerKey = keys[i];
-                if (!trackerKey.startsWith(prefix)) continue;
-
-                const docId = trackerKey.substring(prefix.length);
-                if (!currentIds.has(docId)) {
-                    const hashVal = lastCloudSyncHash[trackerKey];
-                    if (hashVal && hashVal !== "__not_loaded__" && writeCount < 450) {
-                        batch.delete(db.collection(koleksi).doc(docId));
-                        delete lastCloudSyncHash[trackerKey];
+                const syncMasterDoc = (hashKey, docRef, payload) => {
+                    const str = JSON.stringify(_canonicalizeData(payload));
+                    if (lastCloudSyncHash[hashKey] !== str && writeCount < 450) {
+                        batch.set(docRef, payload, { merge: true });
+                        pendingHashUpdates[hashKey] = str;
                         writeCount++;
                     }
+                };
+
+                const isOwnerSync = (typeof sesiAktif !== 'undefined' && sesiAktif && sesiAktif.role === 'owner');
+
+                if (_produksiLoaded) {
+                    syncMasterDoc("_doc_produksi", db.collection('bolu_sakinah').doc('produksi'), { daftarSupplier: window.daftarSupplier || [] });
                 }
+                if (isOwnerSync && _labaLoaded) {
+                    syncMasterDoc("_doc_laba", db.collection('bolu_sakinah').doc('laba'), { ownerBeban: ownerBeban });
+                }
+                if (isOwnerSync) {
+                    syncMasterDoc("_doc_auth_data", db.collection('bolu_sakinah').doc('auth_data'), { daftarUser, daftarCabang, daftarToken });
+                }
+
+                const prosesBatch = (koleksi, dataArray, allowAutoDelete = false) => {
+                    if (!dataArray || !Array.isArray(dataArray)) return;
+
+                    let cleanArr = typeof cleanData === 'function' ? cleanData({ [koleksi]: dataArray })[koleksi] : dataArray;
+                    if (!cleanArr) cleanArr = dataArray;
+
+                    const currentIds = new Set();
+                    const prefix = koleksi + "_";
+
+                    for (let i = 0; i < cleanArr.length; i++) {
+                        const item = cleanArr[i];
+                        if (!item.id) item.id = "doc_" + Date.now() + Math.random().toString(36).substring(2, 6);
+                        if (!item.timestamp) item.timestamp = Date.now();
+
+                        currentIds.add(item.id);
+                        const strData = JSON.stringify(_canonicalizeData(item));
+                        const trackerKey = prefix + item.id;
+
+                        if (lastCloudSyncHash[trackerKey] !== strData && writeCount < 450) {
+                            batch.set(db.collection(koleksi).doc(item.id), item, { merge: true });
+                            pendingHashUpdates[trackerKey] = strData;
+                            writeCount++;
+                        }
+                    }
+
+                    if (allowAutoDelete) {
+                        const keys = Object.keys(lastCloudSyncHash);
+                        for (let i = 0; i < keys.length; i++) {
+                            const trackerKey = keys[i];
+                            if (!trackerKey.startsWith(prefix)) continue;
+
+                            const docId = trackerKey.substring(prefix.length);
+                            if (!currentIds.has(docId)) {
+                                const hashVal = lastCloudSyncHash[trackerKey];
+                                if (hashVal && hashVal !== "__not_loaded__" && writeCount < 450) {
+                                    batch.delete(db.collection(koleksi).doc(docId));
+                                    pendingHashDeletes.push(trackerKey);
+                                    writeCount++;
+                                }
+                            }
+                        }
+                    }
+                };
+
+                // Master data (memuat semua dokumen): boleh auto-delete hanya jika berhasil dimuat
+                if (_resepLoaded) prosesBatch('resep_bolu', produkBolu, true);
+                if (_bahanLoaded) prosesBatch('bahan_baku', bahanBaku, true);
+                if (_pelangganLoaded) prosesBatch('pelanggan', pelanggan, true);
+
+                // Koleksi transaksi (parsial 7/30 hari): DILARANG auto-delete
+                prosesBatch('checklist_produksi', checklistHistory, false);
+                prosesBatch('pesanan', pesanan, false);
+                prosesBatch('penjualan', penjualan, false);
+
+                // Koleksi keuangan khusus Owner
+                if (isOwnerSync) {
+                    prosesBatch('laporan_bahan', laporanPenggunaan, false);
+                    prosesBatch('buku_keuangan', bukuKeuangan, false);
+                }
+
+               if (writeCount > 0) {
+                    await batch.commit();
+                    // Hash baru diupdate setelah commit benar-benar sukses
+                    Object.assign(lastCloudSyncHash, pendingHashUpdates);
+                    pendingHashDeletes.forEach(k => delete lastCloudSyncHash[k]);
+                    console.log(`[Sync Pintar] ${writeCount} Operasi berhasil dieksekusi di Cloud.`);
+                    if (writeCount >= 450) _syncQueuedAgain = true;
+                }
+            } catch (error) {
+                console.error("Gagal Sinkronisasi Atomic (akan dicoba ulang pada save berikutnya):", error);
             }
-        };
-
-        prosesBatch('resep_bolu', produkBolu);
-        prosesBatch('checklist_produksi', checklistHistory);
-        prosesBatch('bahan_baku', bahanBaku);
-        prosesBatch('laporan_bahan', laporanPenggunaan);
-        prosesBatch('pelanggan', pelanggan);
-        prosesBatch('pesanan', pesanan);
-        prosesBatch('penjualan', penjualan);
-        prosesBatch('buku_keuangan', bukuKeuangan);
-
-        if (writeCount > 0) {
-            await batch.commit();
-            console.log(`[Sync Pintar] ${writeCount} Operasi berhasil dieksekusi di Cloud.`);
-        }
-    } catch (error) {
-        console.error("Gagal Sinkronisasi Atomic:", error);
-    }
+        } while (_syncQueuedAgain);
+        _isSyncingCloud = false;
+        _activeSyncPromise = null;
+    })();
+    return _activeSyncPromise;
 }
