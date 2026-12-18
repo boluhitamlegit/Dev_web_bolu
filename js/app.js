@@ -281,7 +281,8 @@ function showToast(msg, type = 'success') {
     container.style.zIndex = "999999";
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    toast.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : (type === 'accent' ? 'fa-bell' : 'fa-exclamation-circle')}"></i> ${msg}`;
+    const safeMsg = typeof escapeHTML === 'function' ? escapeHTML(msg) : msg;
+    toast.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : (type === 'accent' ? 'fa-bell' : 'fa-exclamation-circle')}"></i> ${safeMsg}`;
     container.appendChild(toast);
     requestAnimationFrame(() => toast.classList.add('show'));
     setTimeout(() => {
@@ -666,6 +667,9 @@ window.addEventListener('online', () => {
     setTimeout(() => { offlineBanner.style.display = 'none'; }, 300);
     document.body.classList.remove('is-offline');
     showToast("Internet kembali terhubung. Sinkronisasi berjalan...", "success");
+    if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof syncKeCloudSecaraAtomic === 'function' && typeof isSafeToSave !== 'undefined' && isSafeToSave) {
+        syncKeCloudSecaraAtomic();
+    }
 });
 
 window.addEventListener('offline', () => {
