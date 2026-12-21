@@ -3,9 +3,16 @@ let _tabAbsensiOwner = 'harian';
 let _cacheJamKerja = null;
 
 function _toMins(t) {
-    if (!t || !t.includes(':')) return 0;
-    const [h, m] = t.split(':');
-    return (parseInt(h) || 0) * 60 + (parseInt(m) || 0);
+    if (!t) return 0;
+    const norm = String(t).trim().replace(/\./g, ':');
+    if (!norm.includes(':')) return 0;
+    const [h, m] = norm.split(':');
+    return (parseInt(h, 10) || 0) * 60 + (parseInt(m, 10) || 0);
+}
+
+function _getNowMins() {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
 }
 
 async function _getJamKerjaConfig(forceRefresh = false) {
@@ -86,7 +93,7 @@ window.renderAbsensi = async function() {
 
     const hariIniStr = typeof getTanggalLokal === 'function' ? getTanggalLokal().slice(0, 10) : new Date().toISOString().slice(0, 10);
     const bulanIniStr = hariIniStr.slice(0, 7);
-    const nowMinsToday = _toMins(new Date().toLocaleTimeString('id-ID', { hour12: false }).slice(0, 5));
+    const nowMinsToday = _getNowMins();
 
     let absensiMap = _buildAbsensiMap();
 
@@ -599,7 +606,8 @@ window.cetakLaporanAbsensiPDF = async function() {
     if (_tabAbsensiOwner === 'rekap') {
         await _muatAbsensiBulanOwner(targetBulan);
     }
-
+    const configAbsPdf = await _getJamKerjaConfig(false);
+    const batasTelatPdfMins = _toMins(configAbsPdf.jam_masuk || '08:00') + (parseInt(configAbsPdf.toleransi, 10) || 15);
     if (typeof showLoading === 'function') showLoading('Menyiapkan Laporan PDF...');
 
     setTimeout(() => {
@@ -631,7 +639,7 @@ window.cetakLaporanAbsensiPDF = async function() {
                 const scans = recs.map(r => r.jam_masuk).filter(Boolean).sort();
                 const masuk = scans[0] || '-';
                 const pulang = scans.length > 1 ? scans[scans.length - 1] : '-';
-                const status = masuk === '-' ? 'Belum / Alpa' : (masuk > '08:15' ? 'Terlambat' : 'Hadir');
+                const status = masuk === '-' ? 'Belum / Alpa' : (_toMins(masuk) > batasTelatPdfMins ? 'Terlambat' : 'Hadir');
                 return [idx + 1, p.username, p.cabang, masuk, pulang, status, '-'];
             });
 
@@ -673,7 +681,7 @@ window.cetakLaporanAbsensiPDF = async function() {
                         else hadir++;
                     } else if (recs.length > 0) {
                         const scans = recs.map(r => r.jam_masuk).filter(Boolean).sort();
-                        if (scans[0] && scans[0] > '08:15') telat++;
+                        if (scans[0] && _toMins(scans[0]) > batasTelatPdfMins) telat++;
                         else hadir++;
                     } else {
                         alpa++;
@@ -1003,9 +1011,16 @@ window.hitungUpahBagiHasil = function() {
     const dataKerja = [];
     let totalJamAktual = 0;
     let jumlahPegawaiFull = 0;
+    let adaJamDipotong = false;
 
     listPegawaiDivs.forEach(inputJam => {
-        const jamAktual = parseFloat(inputJam.value) || 0;
+        let jamAktual = parseFloat(inputJam.value) || 0;
+        if (jamAktual < 0) jamAktual = 0;
+        if (jamAktual > jamStandar) {
+            jamAktual = jamStandar;
+            inputJam.value = jamStandar;
+            adaJamDipotong = true;
+        }
         const pNama = inputJam.getAttribute('data-nama');
         const pCabang = inputJam.getAttribute('data-cabang');
 
@@ -1015,19 +1030,28 @@ window.hitungUpahBagiHasil = function() {
         dataKerja.push({ nama: pNama, cabang: pCabang, jamAktual: jamAktual, upahDasar: 0, bonus: 0, total: 0 });
     });
 
+    if (totalJamAktual <= 0) {
+        return typeof showToast === 'function' ? showToast("Total jam kerja pegawai masih 0 jam!", "error") : alert("Jam kerja 0!");
+    }
+    if (adaJamDipotong && typeof showToast === 'function') {
+        showToast(`Jam kerja dibatasi maksimal ${jamStandar} jam standar.`, "accent");
+    }
+
     const totalJamIdeal = jamStandar * listPegawaiDivs.length;
     const totalUangHarian = totalLoyang * uangPerLoyang;
     const upahPerJam = totalUangHarian / totalJamIdeal;
 
-    const sisaJam = totalJamIdeal - totalJamAktual;
+    const sisaJam = Math.max(0, totalJamIdeal - totalJamAktual);
     const bonusPerOrang = (sisaJam > 0 && jumlahPegawaiFull > 0) ? (sisaJam * upahPerJam) / jumlahPegawaiFull : 0;
 
     const fmt = (v) => typeof rp === 'function' ? rp(v) : ("Rp " + Math.round(v));
+    let totalDibagikan = 0;
 
     const rincianHtml = dataKerja.map(dk => {
         dk.upahDasar = dk.jamAktual * upahPerJam;
         if (dk.jamAktual >= jamStandar) dk.bonus = bonusPerOrang;
-        dk.total = dk.upahDasar + dk.bonus;
+        dk.total = Math.round(dk.upahDasar + dk.bonus);
+        totalDibagikan += dk.total;
 
         const textBonus = dk.bonus > 0 ? `<span style="color:#d97706; font-size:9px; font-weight: 700; background: #fef3c7; padding: 2px 4px; border-radius: 4px;">+Subsidi ${Math.round(dk.bonus).toLocaleString('id-ID')}</span>` : '';
         return `
@@ -1045,17 +1069,22 @@ window.hitungUpahBagiHasil = function() {
     }).join('');
 
     window.tempDataUpahFin = {
-        total: totalUangHarian,
+        total: totalDibagikan,
         cabang: document.getElementById('upah-filter-cabang').value,
         tgl: document.getElementById('upah-tanggal').value
     };
+
+    const infoSelisih = totalDibagikan < Math.round(totalUangHarian)
+        ? `<div style="font-size:10.5px; color:#b45309; font-weight:700; margin-top:4px;">Anggaran ${fmt(totalUangHarian)} • Dibagikan sesuai jam kerja: ${fmt(totalDibagikan)}</div>`
+        : '';
 
     const hasilDiv = document.getElementById('upah-hasil-kalkulasi');
     hasilDiv.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px dashed #cbd5e1; padding-bottom: 12px; margin-bottom: 12px;">
             <div>
-                <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Total Upah Harian</div>
-                <div style="font-size: 18px; font-weight: 900; color: var(--primary);">${fmt(totalUangHarian)}</div>
+                <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Total Upah Dibagikan</div>
+                <div style="font-size: 18px; font-weight: 900; color: var(--primary);">${fmt(totalDibagikan)}</div>
+                ${infoSelisih}
             </div>
             <div style="text-align: right;">
                 <div style="font-size: 10px; font-weight: 800; color: var(--text-muted); text-transform: uppercase;">Upah / Jam</div>
@@ -1270,7 +1299,7 @@ window.prosesAbsenGpsHp = async function() {
     // Pengaman Pulang Cepat
     const config = await _getJamKerjaConfig(false);
     const jPulang = config.jam_pulang || "17:00";
-    const nowMins = _toMins(new Date().toLocaleTimeString('id-ID', { hour12: false }).slice(0, 5));
+    const nowMins = _getNowMins();
     if (sesiSekarang === 'pulang' && nowMins < _toMins(jPulang)) {
         if (!confirm(`Belum jam pulang (${jPulang}). Yakin ingin absen sekarang dan tercatat sebagai Pulang Cepat?`)) return;
     }
