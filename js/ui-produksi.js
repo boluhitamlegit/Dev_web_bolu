@@ -768,6 +768,8 @@ function simpanChecklistData(bypassOtorisasi = false) {
     isProcessingApp = true;
     const checkboxes = document.querySelectorAll('#preview-checklist-content input[type="checkbox"]');
     const bahanDigunakan = [];
+    const usedBahan = [];
+    let totalBiayaBahanSnapshot = 0;
     const finalCabang = currentChecklistData.cabang || "Pusat Tasikmalaya";
 
     currentChecklistData.items.forEach((item, index) => {
@@ -782,20 +784,36 @@ function simpanChecklistData(bypassOtorisasi = false) {
                 if ((item.unit.toLowerCase() === 'kg') && (unitGudang.toLowerCase() === 'gram')) nilaiButuh *= 1000;
                 else if ((item.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) nilaiButuh /= 1000;
             }
+            const hargaMaster = parseFloat(bObj.harga) || 0;
             bObj.stok = (parseFloat(bObj.stok) || 0) - nilaiButuh;
+            usedBahan.push({ nama: bObj.nama, qty: nilaiButuh, harga: hargaMaster });
+            totalBiayaBahanSnapshot += (nilaiButuh * hargaMaster);
             bahanDigunakan.push({ prod: `${bObj.nama} (${unitGudang})`, qty: nilaiButuh });
         }
     });
 
+    const pObjBolu = (typeof produkBolu !== 'undefined') ? produkBolu.find(x => x.nama === currentChecklistData.prod) : null;
+    const pcsPerLoyang = pObjBolu ? (pObjBolu.rPcs || 12) : 12;
+    const addedBoluPcs = (parseFloat(currentChecklistData.qty) || 0) * pcsPerLoyang;
+    const lapId = "lap_" + Date.now();
+
+    currentChecklistData.usedBahan = usedBahan;
+    currentChecklistData.addedBoluPcs = addedBoluPcs;
+    currentChecklistData.total_biaya_bahan = Math.round(totalBiayaBahanSnapshot);
+    currentChecklistData.laporanId = lapId;
+    currentChecklistData.timestamp = currentChecklistData.timestamp || Date.now();
+
     checklistHistory.push(currentChecklistData);
     laporanPenggunaan.push({
-        id: "lap_" + Date.now(),
+        id: lapId,
+        checklistId: currentChecklistData.id,
         no: currentChecklistData.no,
         tgl: currentChecklistData.tgl,
         cabang: finalCabang,
         prod: currentChecklistData.prod,
         qty: currentChecklistData.qty,
         petugas: currentChecklistData.petugas,
+        timestamp: Date.now(),
         items: bahanDigunakan.length > 0 ? bahanDigunakan : [{ prod: currentChecklistData.prod, qty: currentChecklistData.qty }]
     });
 
@@ -827,7 +845,7 @@ function selesaiProduksiTambahStok(namaBolu, targetLoyang, cabangDibuat = "Pusat
     if (!pObj) { saveData(); return; }
 
     const pcsPerLoyang = pObj.rPcs || 12;
-    pObj.stokPcs = (parseFloat(pObj.stokPcs) || 0) + (parseInt(targetLoyang) * pcsPerLoyang);
+    pObj.stokPcs = (parseFloat(pObj.stokPcs) || 0) + ((parseFloat(targetLoyang) || 0) * pcsPerLoyang);  
     saveData();
 
     const pagePenj = document.getElementById('page-penjualan');
@@ -881,7 +899,7 @@ function renderChecklistHistory() {
                 <td data-label="Jml Loyang" class="text-right" style="padding: 12px 10px; color: var(--primary);"><strong>${chk.qty}</strong> Lyg</td>
                 <td data-label="Aksi" class="text-center" style="padding: 12px 10px; display: flex; gap: 8px; justify-content: flex-end;">
                     <button class="btn" style="background: #e0f2fe; color: #0284c7; border: 1px solid #bae6fd; padding: 6px 12px; font-size: 11px; border-radius: 8px; cursor: pointer;" onclick="cetakChecklistStrukPDF(${realIdx}, 'download')" title="Cetak Ulang"><i class="fas fa-print"></i></button>
-                    <button class="btn-danger" style="background: #fee2e2; color: #ef4444; border: 1px solid #fca5a5; padding: 6px 12px; font-size: 11px; border-radius: 8px; cursor: pointer;" onclick="hapusChecklistHistory(${realIdx})" title="Hapus"><i class="fas fa-trash-alt"></i></button>
+                    <button class="btn-danger" style="background: #fee2e2; color: #ef4444; border: 1px solid #fca5a5; padding: 6px 12px; font-size: 11px; border-radius: 8px; cursor: pointer;" onclick="hapusChecklistHistory(${chk.id ? `'${escapeHTML(chk.id)}'` : realIdx})" title="Batalkan Produksi"><i class="fas fa-trash-alt"></i></button>
                 </td>
             </tr>`;
         }).join('');
@@ -893,17 +911,263 @@ function renderChecklistHistory() {
     }
 }
 
-function hapusChecklistHistory(idx) {
-    confirmDelete("Hapus data history checklist ini?", () => {
-        const item = checklistHistory[idx];
-        const deletedId = item ? item.id : null;
-        checklistHistory.splice(idx, 1);
-        saveData();
-        renderChecklistHistory();
+function hapusChecklistHistory(idxOrId) {
+    if (isProcessingApp) return;
+    const itemAwal = (typeof idxOrId === 'string')
+        ? checklistHistory.find(c => c && c.id === idxOrId)
+        : checklistHistory[idxOrId];
+    if (!itemAwal) return;
 
-        if (deletedId && typeof isFirebaseReady !== 'undefined' && isFirebaseReady && typeof db !== 'undefined') {
-            db.collection('checklist_produksi').doc(deletedId).delete().catch(e => console.warn("Gagal hapus checklist_produksi di Cloud:", e));
-            if (typeof lastCloudSyncHash !== 'undefined') delete lastCloudSyncHash["checklist_produksi_" + deletedId];
+    const targetId = itemAwal.id || null;
+    const targetNo = itemAwal.no || "";
+    const targetTgl = itemAwal.tgl || "";
+
+    confirmDelete("Batalkan produksi ini? Stok bahan baku akan dikembalikan, stok bolu jadi akan dikurangi, dan catatan penggunaan bahan terkait akan dihapus secara transaksional.", async () => {
+        if (isProcessingApp) return;
+
+        // 1. Cari ulang posisi checklist terbaru berdasarkan ID
+        const currentIdx = targetId
+            ? checklistHistory.findIndex(c => c && c.id === targetId)
+            : checklistHistory.findIndex(c => c && c.no === targetNo && c.tgl === targetTgl);
+
+        if (currentIdx === -1) {
+            return showToast("Data produksi sudah tidak ditemukan atau sudah dibatalkan.", "warning");
+        }
+        const item = checklistHistory[currentIdx];
+        const deletedId = item.id || null;
+
+        // 2. Deteksi Cloud mode akurat (db !== null) & wajib online jika Firebase aktif
+        const isCloudMode = (typeof db !== 'undefined' && db !== null);
+        if (isCloudMode && (typeof isFirebaseReady === 'undefined' || !isFirebaseReady || !navigator.onLine)) {
+            return showToast("Pembatalan produksi memerlukan koneksi internet aktif agar stok & Cloud tetap sinkron.", "error");
+        }
+        if (isCloudMode && !deletedId) {
+            return showToast("ID checklist tidak ditemukan. Pembatalan ditolak agar data Cloud tetap konsisten.", "error");
+        }
+
+        // 3. Validasi seluruh referensi master (produk & bahan baku) sebelum transaksi
+        const missingRefs = [];
+        const pObj = (typeof produkBolu !== 'undefined') ? produkBolu.find(x => x.nama === item.prod) : null;
+        if (!pObj) {
+            missingRefs.push(`Produk "${item.prod || '-'}"`);
+        } else if (isCloudMode && !pObj.id) {
+            missingRefs.push(`ID Produk "${pObj.nama}"`);
+        }
+
+        const bahanMap = _buildBahanMapProd();
+        const bahanDeltaMap = new Map();
+        const tambahDelta = (nama, qty) => {
+            if (!nama || !(qty > 0)) return;
+            bahanDeltaMap.set(nama, (bahanDeltaMap.get(nama) || 0) + qty);
+        };
+
+        if (Array.isArray(item.usedBahan) && item.usedBahan.length > 0) {
+            item.usedBahan.forEach(ub => {
+                const qty = parseFloat(ub.qty) || 0;
+                if (qty <= 0) return;
+                const bObj = bahanMap.get(ub.nama);
+                if (!bObj) missingRefs.push(`Bahan "${ub.nama}"`);
+                else if (isCloudMode && !bObj.id) missingRefs.push(`ID Bahan "${bObj.nama}"`);
+                else tambahDelta(bObj.nama, qty);
+            });
+        } else if (Array.isArray(item.items)) {
+            item.items.forEach(it => {
+                if (!it || !it.nama) return;
+                const bObj = bahanMap.get(it.nama);
+                if (!bObj) {
+                    missingRefs.push(`Bahan "${it.nama}"`);
+                    return;
+                }
+                if (isCloudMode && !bObj.id) {
+                    missingRefs.push(`ID Bahan "${bObj.nama}"`);
+                    return;
+                }
+                let nilaiButuh = parseFloat(String(it.rawButuh || it.butuh).replace(',', '.')) || 0;
+                const unitGudang = typeof unt === 'function' ? unt(bObj) : (bObj.unit || "Gram");
+                if (!it.rawButuh && it.unit) {
+                    if ((it.unit.toLowerCase() === 'kg') && (unitGudang.toLowerCase() === 'gram')) nilaiButuh *= 1000;
+                    else if ((it.unit.toLowerCase() === 'gram') && (unitGudang.toLowerCase() === 'kg')) nilaiButuh /= 1000;
+                }
+                tambahDelta(bObj.nama, nilaiButuh);
+            });
+        }
+
+        if (missingRefs.length > 0) {
+            const unikMissing = Array.from(new Set(missingRefs));
+            return showToast(`Pembatalan ditolak! Master tidak ditemukan: ${unikMissing.join(', ')}. Periksa data master terlebih dahulu.`, "error");
+        }
+
+        // 4. Cek awal stok bolu lokal (akan divalidasi ulang terhadap stok Cloud terbaru di dalam transaksi)
+        const pcsPerLoyang = pObj.rPcs || 12;
+        const pcsKurang = (typeof item.addedBoluPcs === 'number')
+            ? item.addedBoluPcs
+            : (parseFloat(item.qty) || 0) * pcsPerLoyang;
+        const stokBoluLokal = parseFloat(pObj.stokPcs) || 0;
+        if (!isCloudMode && stokBoluLokal < pcsKurang) {
+            return showToast(`Pembatalan ditolak! Stok ${pObj.nama} saat ini (${stokBoluLokal} Pcs) lebih kecil dari hasil produksi (${pcsKurang} Pcs).`, "error");
+        }
+
+        const rencanaBahan = [];
+        bahanDeltaMap.forEach((deltaQty, nama) => {
+            const bObj = bahanMap.get(nama);
+            if (bObj) {
+                rencanaBahan.push({ bObj, deltaQty, newStok: (parseFloat(bObj.stok) || 0) + deltaQty });
+            }
+        });
+
+        // 5. Cari ID catatan laporanPenggunaan terkait
+        let lapDeletedId = item.laporanId || null;
+        if (!lapDeletedId && typeof laporanPenggunaan !== 'undefined' && Array.isArray(laporanPenggunaan)) {
+            const lapMatch = laporanPenggunaan.find(l =>
+                (deletedId && l.checklistId === deletedId) ||
+                (l.prod !== "RESTOCK BAHAN" && l.no === item.no && l.tgl === item.tgl && l.prod === item.prod)
+            );
+            if (lapMatch && lapMatch.id) lapDeletedId = lapMatch.id;
+        }
+
+        isProcessingApp = true;
+        if (typeof showLoading === 'function') showLoading("Membatalkan produksi secara transaksional...");
+
+        try {
+            let finalStokBolu = stokBoluLokal - pcsKurang;
+            const finalBahanStokMap = new Map();
+            rencanaBahan.forEach(({ bObj, newStok }) => finalBahanStokMap.set(bObj.id || bObj.nama, newStok));
+
+            // 6. Jalankan Firestore Transaction (baca ulang dokumen checklist & stok terbaru sebelum menulis)
+            if (isCloudMode && typeof isFirebaseReady !== 'undefined' && isFirebaseReady) {
+                const hasilTx = await db.runTransaction(async (tx) => {
+                    const chkRef = db.collection('checklist_produksi').doc(deletedId);
+                    const prodRef = db.collection('resep_bolu').doc(pObj.id);
+
+                    const [chkSnap, prodSnap, ...bahanSnaps] = await Promise.all([
+                        tx.get(chkRef),
+                        tx.get(prodRef),
+                        ...rencanaBahan.map(({ bObj }) => tx.get(db.collection('bahan_baku').doc(bObj.id)))
+                    ]);
+
+                    if (!chkSnap.exists) {
+                        const err = new Error("Produksi ini sudah dibatalkan oleh perangkat lain.");
+                        err.code = "ALREADY_CANCELLED";
+                        throw err;
+                    }
+                    if (!prodSnap.exists) {
+                        const err = new Error(`Pembatalan ditolak! Dokumen master produk "${pObj.nama}" tidak ditemukan di Cloud.`);
+                        err.code = "MASTER_MISSING";
+                        throw err;
+                    }
+
+                    const stokBoluCloud = parseFloat(prodSnap.data().stokPcs) || 0;
+                    if (stokBoluCloud < pcsKurang) {
+                        const err = new Error(`Pembatalan ditolak! Stok Cloud ${pObj.nama} (${stokBoluCloud} Pcs) lebih kecil dari hasil produksi (${pcsKurang} Pcs) karena sebagian sudah terjual.`);
+                        err.code = "STOK_KURANG";
+                        throw err;
+                    }
+
+                    const missingCloudBahan = [];
+                    const bahanUpdates = [];
+                    for (let i = 0; i < rencanaBahan.length; i++) {
+                        const { bObj, deltaQty } = rencanaBahan[i];
+                        const bSnap = bahanSnaps[i];
+                        if (!bSnap.exists) {
+                            missingCloudBahan.push(bObj.nama);
+                            continue;
+                        }
+                        const stokBahanCloud = parseFloat(bSnap.data().stok) || 0;
+                        bahanUpdates.push({
+                            id: bObj.id,
+                            ref: db.collection('bahan_baku').doc(bObj.id),
+                            stokBaru: stokBahanCloud + deltaQty
+                        });
+                    }
+
+                    if (missingCloudBahan.length > 0) {
+                        const err = new Error(`Pembatalan ditolak! Bahan tidak ditemukan di Cloud: ${missingCloudBahan.join(', ')}.`);
+                        err.code = "MASTER_MISSING";
+                        throw err;
+                    }
+
+                    const stokBoluBaru = stokBoluCloud - pcsKurang;
+
+                    // Semua operasi tulis dijalankan atomik setelah semua validasi baca lolos
+                    tx.delete(chkRef);
+                    if (lapDeletedId) tx.delete(db.collection('laporan_bahan').doc(lapDeletedId));
+                    tx.set(prodRef, { stokPcs: stokBoluBaru }, { merge: true });
+                    bahanUpdates.forEach(bu => {
+                        tx.set(bu.ref, { stok: bu.stokBaru }, { merge: true });
+                    });
+
+                    return { stokBoluBaru, bahanUpdates };
+                });
+
+                finalStokBolu = hasilTx.stokBoluBaru;
+                hasilTx.bahanUpdates.forEach(bu => finalBahanStokMap.set(bu.id, bu.stokBaru));
+            }
+
+            // 7. Perbarui state lokal memakai nilai stok otoritatif hasil transaksi Cloud
+            const canon = typeof _canonicalizeData === 'function' ? _canonicalizeData : (x => x);
+
+            rencanaBahan.forEach(({ bObj }) => {
+                const key = bObj.id || bObj.nama;
+                if (finalBahanStokMap.has(key)) bObj.stok = finalBahanStokMap.get(key);
+                if (bObj.id && typeof lastCloudSyncHash !== 'undefined') {
+                    lastCloudSyncHash["bahan_baku_" + bObj.id] = JSON.stringify(canon(bObj));
+                }
+            });
+
+            pObj.stokPcs = finalStokBolu;
+            if (pObj.id && typeof lastCloudSyncHash !== 'undefined') {
+                lastCloudSyncHash["resep_bolu_" + pObj.id] = JSON.stringify(canon(pObj));
+            }
+
+            if (typeof laporanPenggunaan !== 'undefined' && Array.isArray(laporanPenggunaan)) {
+                const lapIdxAfter = laporanPenggunaan.findIndex(l =>
+                    (lapDeletedId && l.id === lapDeletedId) ||
+                    (deletedId && l.checklistId === deletedId) ||
+                    (l.prod !== "RESTOCK BAHAN" && l.no === item.no && l.tgl === item.tgl && l.prod === item.prod)
+                );
+                if (lapIdxAfter !== -1) laporanPenggunaan.splice(lapIdxAfter, 1);
+            }
+            if (lapDeletedId && typeof lastCloudSyncHash !== 'undefined') {
+                delete lastCloudSyncHash["laporan_bahan_" + lapDeletedId];
+            }
+
+            const idxAfter = deletedId
+                ? checklistHistory.findIndex(c => c && c.id === deletedId)
+                : checklistHistory.findIndex(c => c && c.no === targetNo && c.tgl === targetTgl);
+            if (idxAfter !== -1) checklistHistory.splice(idxAfter, 1);
+            if (deletedId && typeof lastCloudSyncHash !== 'undefined') {
+                delete lastCloudSyncHash["checklist_produksi_" + deletedId];
+            }
+
+            if (typeof hapusChecklistDariCache === 'function') hapusChecklistDariCache(deletedId);
+            if (typeof saveToLocal === 'function') saveToLocal();
+            else if (typeof saveData === 'function') saveData();
+
+            renderChecklistHistory();
+            if (typeof initTabelHPP === 'function') initTabelHPP();
+            const pagePenj = document.getElementById('page-penjualan');
+            if (pagePenj && pagePenj.classList.contains('active') && typeof renderPenjualan === 'function') {
+                renderPenjualan();
+            }
+
+            showToast("Produksi dibatalkan! Stok bahan baku & bolu tersinkron dengan Cloud.", "success");
+        } catch (err) {
+            if (err && err.code === "ALREADY_CANCELLED") {
+                const idxGone = deletedId ? checklistHistory.findIndex(c => c && c.id === deletedId) : -1;
+                if (idxGone !== -1) checklistHistory.splice(idxGone, 1);
+                if (deletedId && typeof lastCloudSyncHash !== 'undefined') delete lastCloudSyncHash["checklist_produksi_" + deletedId];
+                if (typeof hapusChecklistDariCache === 'function') hapusChecklistDariCache(deletedId);
+                renderChecklistHistory();
+                showToast(err.message, "warning");
+            } else if (err && (err.code === "STOK_KURANG" || err.code === "MASTER_MISSING")) {
+                showToast(err.message, "error");
+            } else {
+                console.error("Gagal membatalkan produksi secara transaksional:", err);
+                showToast("Gagal membatalkan produksi di Cloud. Stok tidak berubah, silakan coba lagi.", "error");
+            }
+        } finally {
+            isProcessingApp = false;
+            if (typeof hideLoading === 'function') hideLoading();
         }
     });
 }
