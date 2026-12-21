@@ -292,12 +292,24 @@ window.flushPendingSyncSebelumLogout = async function() {
     if (isSafeToSave && (adaPendingLokal || adaPendingCloud || _activeSyncPromise)) {
         if (adaPendingLokal || adaPendingCloud) saveToLocal();
         if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady && navigator.onLine) {
-            await Promise.race([
+            const hasil = await Promise.race([
                 syncKeCloudSecaraAtomic(),
-                new Promise(r => setTimeout(r, 4000))
+                new Promise(r => setTimeout(() => r('timeout'), 4000))
             ]);
+            if (hasil === false) {
+                if (typeof showToast === 'function') showToast("Sinkronisasi ke Cloud gagal. Data terakhir aman tersimpan di perangkat ini.", "error");
+                return false;
+            }
+            if (hasil === 'timeout') {
+                if (typeof showToast === 'function') showToast("Sinkronisasi lambat (timeout). Data terakhir aman tersimpan di perangkat ini.", "warning");
+                return false;
+            }
+        } else {
+            if (typeof showToast === 'function') showToast("Sedang offline. Perubahan terakhir tersimpan di perangkat ini.", "warning");
+            return false;
         }
     }
+    return true;
 };
 
 window.lepasSemuaListener = function() {
@@ -447,7 +459,12 @@ window.saveData = function() {
     syncTimer = setTimeout(() => {
         syncTimer = null;
         if (typeof isFirebaseReady !== 'undefined' && isFirebaseReady) {
-            syncKeCloudSecaraAtomic();
+            syncKeCloudSecaraAtomic().then((ok) => {
+                _updateSyncIndicator('_sync_failed', ok === false);
+                if (ok === false && typeof showToast === 'function') {
+                    showToast("Sinkronisasi Cloud tertunda, data tersimpan lokal.", "warning");
+                }
+            });
         }
     }, 2000);
 };
@@ -459,6 +476,7 @@ function syncKeCloudSecaraAtomic() {
     }
     _isSyncingCloud = true;
     _activeSyncPromise = (async () => {
+        let syncOk = true;
         do {
             _syncQueuedAgain = false;
             try {
@@ -475,7 +493,6 @@ function syncKeCloudSecaraAtomic() {
                         writeCount++;
                     }
                 };
-
                 const isOwnerSync = (typeof sesiAktif !== 'undefined' && sesiAktif && sesiAktif.role === 'owner');
 
                 if (_produksiLoaded) {
@@ -490,6 +507,13 @@ function syncKeCloudSecaraAtomic() {
 
                 const prosesBatch = (koleksi, dataArray, allowAutoDelete = false) => {
                     if (!dataArray || !Array.isArray(dataArray)) return;
+
+                    for (let i = 0; i < dataArray.length; i++) {
+                        if (dataArray[i] && typeof dataArray[i] === 'object') {
+                            if (!dataArray[i].id) dataArray[i].id = "doc_" + Date.now() + Math.random().toString(36).substring(2, 6);
+                            if (!dataArray[i].timestamp) dataArray[i].timestamp = Date.now();
+                        }
+                    }
 
                     let cleanArr = typeof cleanData === 'function' ? cleanData({ [koleksi]: dataArray })[koleksi] : dataArray;
                     if (!cleanArr) cleanArr = dataArray;
@@ -557,11 +581,13 @@ function syncKeCloudSecaraAtomic() {
                     if (writeCount >= 450) _syncQueuedAgain = true;
                 }
             } catch (error) {
+                syncOk = false;
                 console.error("Gagal Sinkronisasi Atomic (akan dicoba ulang pada save berikutnya):", error);
             }
         } while (_syncQueuedAgain);
         _isSyncingCloud = false;
         _activeSyncPromise = null;
+        return syncOk;
     })();
     return _activeSyncPromise;
 }
