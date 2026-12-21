@@ -1066,8 +1066,18 @@ window.renderDashboardAnalitik = function() {
     let piutangTotal = 0, piutangBaru = 0, piutangLewat = 0, notaBelumLunas = 0, totalTagihanAll = 0;
     let totalBsBulan = 0, omsetBulan = 0;
 
-    if (isOwner && typeof penjualan !== 'undefined') {
-        penjualan.forEach(j => {
+   if (isOwner) {
+        if (typeof _cacheKumulatifFin !== 'undefined' && !_cacheKumulatifFin.loaded &&
+            typeof _muatSaldoKumulatifFirestore === 'function' &&
+            typeof isFirebaseReady !== 'undefined' && isFirebaseReady && navigator.onLine) {
+            _muatSaldoKumulatifFirestore().then(() => {
+                if (_cacheKumulatifFin.loaded && _tabBerandaAktif === 'dashboard') renderDashboardAnalitik();
+            });
+        }
+        const srcPenjualanDash = (typeof getPenjualanDashboardGabungan === 'function')
+            ? getPenjualanDashboardGabungan()
+            : (typeof penjualan !== 'undefined' ? penjualan : []);
+        srcPenjualanDash.forEach(j => {
             if (!matchCabang(j.cabang)) return;
             const t = j.tgl || '';
             const ym = t.slice(0, 7);
@@ -1104,7 +1114,7 @@ window.renderDashboardAnalitik = function() {
                     const rPcs = (pObj && pObj.rPcs) ? pObj.rPcs : 12;
                     const mult = (typeof getPcsMultiplier === 'function') ? getPcsMultiplier(it.unitJual || 'Pak', rPcs) : 6;
                     rekapTop[it.prodNama].qtyPcs += (parseFloat(it.qtyJual) || 0) * mult;
-                    rekapTop[it.prodNama].omset += (parseFloat(it.subTotalItem) || parseFloat(it.total) || 0);
+                    rekapTop[it.prodNama].omset += (parseFloat(it.totalItem) || parseFloat(it.subTotalItem) || parseFloat(it.total) || 0);
                 });
             }
 
@@ -1131,9 +1141,6 @@ window.renderDashboardAnalitik = function() {
     if (isOwner) {
         let saldoKasTxt = 'Rp 0', saldoBankTxt = 'Rp 0';
         if (typeof hitungSaldoPerCabang === 'function') {
-            if (typeof _cacheKumulatifFin !== 'undefined' && !_cacheKumulatifFin.loaded && typeof _muatSaldoKumulatifFirestore === 'function') {
-                _muatSaldoKumulatifFirestore().then(() => { if (_tabBerandaAktif === 'dashboard') renderDashboardAnalitik(); });
-            }
             const { saldoKas, saldoBank } = hitungSaldoPerCabang(targetCabang);
             saldoKasTxt = fmtRp(saldoKas);
             saldoBankTxt = fmtRp(saldoBank);
