@@ -1,10 +1,11 @@
 {
-  "versi": "Patch V 3.2.1",
-  "tanggal": "16 Desember 2026",
+  "versi": "Patch V 3.2.2",
+  "tanggal": "21 Desember 2026",
   "fitur": [
     "Perombakan tampilan dashboard dan seluruh menu web.",
-    "Otomatisasi pencatatan Barang Sisa (BS) berdasarkan struk pembayaran.",
-    "Optimasi performa dan sinkronisasi sistem.",
-    "Penambahan absensi GPS dengan verifikasi sidik jari/Face ID."
+    "Otomatisasi pencatatan Barang Sisa (BS).",
+    "Optimasi performa dan sinkronisasi data.",
+    "Absensi GPS dengan verifikasi biometrik.",
+    "Perbaikan perhitungan keuangan dan stok produksi."
   ]
 }
