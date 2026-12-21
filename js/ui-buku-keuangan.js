@@ -12,7 +12,7 @@ const KAT_PENGELUARAN_OPEX = [
     "Biaya Gaji Pegawai", "Biaya Penyusutan", "Biaya Operasional Lainnya", "Prive Owner (Tarik Laba)"
 ];
 const KAT_PENGELUARAN = [...KAT_PENGELUARAN_HPP, ...KAT_PENGELUARAN_OPEX];
-const SET_OVERHEAD_HPP = new Set(KAT_PENGELUARAN_HPP);
+const SET_OVERHEAD_HPP = new Set([...KAT_PENGELUARAN_HPP, "Beban Upah Gaji"]);
 
 let _ctJenisAktif = 'Pengeluaran';
 let _ctAkunAktif = 'Kas';
@@ -56,9 +56,21 @@ window.hapusPenjualanDariCache = function(idPenjualan) {
         }
     });
 };
+window.hapusChecklistDariCache = function(idChecklist) {
+    if (!idChecklist) return;
+    Object.keys(_cacheLaporanBulan).forEach(k => {
+        if (_cacheLaporanBulan[k] && Array.isArray(_cacheLaporanBulan[k].checklist)) {
+            _cacheLaporanBulan[k].checklist = _cacheLaporanBulan[k].checklist.filter(c => c.id !== idChecklist);
+        }
+    });
+};
+
+window.getPenjualanDashboardGabungan = function() {
+    return _gabungById(_cacheKumulatifFin.penjualan, typeof penjualan !== 'undefined' ? penjualan : []);
+};
 
 async function _ambilDataBulanFirestore(bulanKey) {
-    if (!bulanKey || typeof db === 'undefined' || typeof isFirebaseReady === 'undefined' || !isFirebaseReady) {
+    if (!bulanKey || typeof db === 'undefined' || !db || typeof isFirebaseReady === 'undefined' || !isFirebaseReady) {
         return {
             penjualan: typeof penjualan !== 'undefined' ? penjualan : [],
             checklist: typeof checklistHistory !== 'undefined' ? checklistHistory : [],
@@ -70,18 +82,29 @@ async function _ambilDataBulanFirestore(bulanKey) {
         const startStr = `${bulanKey}-01`;
         const endStr = `${bulanKey}-31`;
         try {
-            const [pSnap, cSnap, kSnap] = await Promise.all([
-                db.collection('penjualan').where('tgl', '>=', startStr).where('tgl', '<=', endStr).get(),
-                db.collection('checklist_produksi').where('tgl', '>=', startStr).where('tgl', '<=', endStr).get(),
-                db.collection('buku_keuangan').where('tanggal', '>=', startStr).where('tanggal', '<=', endStr).get()
-            ]);
-
             const toArr = (snap) => { const a = []; snap.forEach(d => a.push(d.data())); return a; };
-            _cacheLaporanBulan[bulanKey] = {
-                penjualan: toArr(pSnap),
-                checklist: toArr(cSnap),
-                keuangan: toArr(kSnap)
-            };
+
+            if (_cacheKumulatifFin.loaded) {
+                // Hemat read: penjualan & buku_keuangan sudah ada penuh di memori, cukup tarik checklist bulan terkait
+                const cSnap = await db.collection('checklist_produksi')
+                    .where('tgl', '>=', startStr).where('tgl', '<=', endStr).get();
+                _cacheLaporanBulan[bulanKey] = {
+                    penjualan: _cacheKumulatifFin.penjualan.filter(j => ((j.tgl || j.tanggal || '').substring(0, 7)) === bulanKey),
+                    checklist: toArr(cSnap),
+                    keuangan: _cacheKumulatifFin.bukuKeuangan.filter(bk => ((bk.tanggal || bk.tgl || '').substring(0, 7)) === bulanKey)
+                };
+            } else {
+                const [pSnap, cSnap, kSnap] = await Promise.all([
+                    db.collection('penjualan').where('tgl', '>=', startStr).where('tgl', '<=', endStr).get(),
+                    db.collection('checklist_produksi').where('tgl', '>=', startStr).where('tgl', '<=', endStr).get(),
+                    db.collection('buku_keuangan').where('tanggal', '>=', startStr).where('tanggal', '<=', endStr).get()
+                ]);
+                _cacheLaporanBulan[bulanKey] = {
+                    penjualan: toArr(pSnap),
+                    checklist: toArr(cSnap),
+                    keuangan: toArr(kSnap)
+                };
+            }
         } catch (err) {
             console.warn("Gagal memuat laporan bulan " + bulanKey + ":", err);
             if (typeof showToast === 'function') showToast("Gagal memuat sebagian data bulan ini, coba lagi.", "error");
@@ -183,6 +206,90 @@ function _hitungBiayaBahanChecklist(chk, bahanMap) {
     return total;
 }
 
+function _ekstrakArusKasPenjualan(j) {
+    const entries = [];
+    const tagihan = Math.max(0, parseFloat(j.total) || 0);
+    const dibayarField = Math.max(0, parseFloat(j.dibayar) || 0);
+    let totalNetRiwayat = 0;
+
+    if (Array.isArray(j.riwayat_bayar) && j.riwayat_bayar.length > 0) {
+        const rawList = j.riwayat_bayar.map((r, rIdx) => ({
+            rIdx,
+            tgl: r.tgl || j.tgl || "-",
+            metode: (r.metode === 'Tunai' || r.metode === 'Kas' || !r.metode) ? 'Kas' : 'Bank',
+            bayar: Math.max(0, parseFloat(r.bayar) || 0),
+            refund: Math.max(0, parseFloat(r.refund) || 0),
+            isLegacyEntry: (typeof r.kembalian === 'undefined'),
+            timestamp: r.timestamp || j.timestamp || 0
+        }));
+
+        const sumNet = rawList.reduce((acc, it) => acc + it.bayar - it.refund, 0);
+        let kelebihan = Math.max(0, sumNet - tagihan);
+
+        // Potong kembalian tersirat dari entri riwayat pembayaran versi lama agar tidak menggelembungkan saldo
+        if (kelebihan > 0) {
+            for (let k = rawList.length - 1; k >= 0 && kelebihan > 0; k--) {
+                if (rawList[k].isLegacyEntry && rawList[k].bayar > 0) {
+                    const potong = Math.min(rawList[k].bayar, kelebihan);
+                    rawList[k].bayar -= potong;
+                    kelebihan -= potong;
+                }
+            }
+        }
+
+        for (let k = 0; k < rawList.length; k++) {
+            const it = rawList[k];
+            if (it.bayar > 0) {
+                totalNetRiwayat += it.bayar;
+                entries.push({
+                    id: `${j.id}_b${it.rIdx + 1}`,
+                    tanggal: it.tgl,
+                    jenis_transaksi: 'Pemasukan',
+                    kategori: 'Penjualan Kasir',
+                    akun: it.metode,
+                    nominal: it.bayar,
+                    keterangan: `Nota: ${j.id} (${j.n || 'Umum'})`,
+                    timestamp: it.timestamp,
+                    is_auto: true
+                });
+            }
+            if (it.refund > 0) {
+                totalNetRiwayat -= it.refund;
+                entries.push({
+                    id: `${j.id}_ref${it.rIdx + 1}`,
+                    tanggal: it.tgl,
+                    jenis_transaksi: 'Pengeluaran',
+                    kategori: 'Refund Retur Penjualan',
+                    akun: it.metode,
+                    nominal: it.refund,
+                    keterangan: `Refund Retur Nota: ${j.id} (${j.n || 'Umum'})`,
+                    timestamp: it.timestamp + 1,
+                    is_auto: true
+                });
+            }
+        }
+    }
+
+    const dibayarAman = Math.min(dibayarField, tagihan);
+    const sisaHistoris = dibayarAman - totalNetRiwayat;
+    if (sisaHistoris > 0) {
+        const metode = (j.metode_bayar === 'Tunai' || j.metode_bayar === 'Kas' || !j.metode_bayar) ? 'Kas' : 'Bank';
+        entries.push({
+            id: j.id,
+            tanggal: j.tgl || j.tanggal || "-",
+            jenis_transaksi: 'Pemasukan',
+            kategori: 'Penjualan Kasir',
+            akun: metode,
+            nominal: sisaHistoris,
+            keterangan: `Nota: ${j.id} (${j.n || 'Umum'})`,
+            timestamp: j.timestamp || 0,
+            is_auto: true
+        });
+    }
+
+    return entries;
+}
+
 function hitungSaldoPerCabang(targetCabang) {
     let saldoKas = 0;
     let saldoBank = 0;
@@ -216,28 +323,18 @@ function hitungSaldoPerCabang(targetCabang) {
         const cbg = j.cabang || "Pusat Tasikmalaya";
         if (filterAktif && cbg !== targetCabang) continue;
 
-        let totalDariRiwayat = 0;
-        if (j.riwayat_bayar && Array.isArray(j.riwayat_bayar) && j.riwayat_bayar.length > 0) {
-            for (let rIdx = 0; rIdx < j.riwayat_bayar.length; rIdx++) {
-                const r = j.riwayat_bayar[rIdx];
-                const bayar = parseFloat(r.bayar) || 0;
-                if (bayar > 0) {
-                    totalDariRiwayat += bayar;
-                    const m = (r.metode === 'Tunai' || r.metode === 'Kas' || !r.metode) ? 'Kas' : 'Bank';
-                    if (m === 'Kas') saldoKas += bayar;
-                    else saldoBank += bayar;
-                }
+        const arusList = _ekstrakArusKasPenjualan(j);
+        for (let k = 0; k < arusList.length; k++) {
+            const e = arusList[k];
+            if (e.jenis_transaksi === 'Pemasukan') {
+                if (e.akun === 'Kas') saldoKas += e.nominal;
+                else saldoBank += e.nominal;
+            } else if (e.jenis_transaksi === 'Pengeluaran') {
+                if (e.akun === 'Kas') saldoKas -= e.nominal;
+                else saldoBank -= e.nominal;
             }
         }
-
-        const sisaHistoris = (parseFloat(j.dibayar) || 0) - totalDariRiwayat;
-        if (sisaHistoris > 0) {
-            const metode = (j.metode_bayar === 'Tunai' || j.metode_bayar === 'Kas' || !j.metode_bayar) ? 'Kas' : 'Bank';
-            if (metode === 'Kas') saldoKas += sisaHistoris;
-            else saldoBank += sisaHistoris;
-        }
     }
-
     return { saldoKas, saldoBank };
 }
 
@@ -580,37 +677,17 @@ async function _executeRenderBukuKeuangan() {
         const sisa = parseFloat(j.sisaBayar) || 0;
         if (sisa > 0) totalPiutang += sisa;
 
-        let totalDariRiwayat = 0;
-        if (j.riwayat_bayar && Array.isArray(j.riwayat_bayar) && j.riwayat_bayar.length > 0) {
-            for (let rIdx = 0; rIdx < j.riwayat_bayar.length; rIdx++) {
-                const r = j.riwayat_bayar[rIdx];
-                const bayar = parseFloat(r.bayar) || 0;
-                if (bayar > 0) {
-                    totalDariRiwayat += bayar;
-                    const m = (r.metode === 'Tunai' || r.metode === 'Kas' || !r.metode) ? 'Kas' : 'Bank';
-                    if (m === 'Kas') saldoKas += bayar;
-                    else saldoBank += bayar;
-
-                    gabunganRiwayat.push({
-                        id: `${j.id}_b${rIdx + 1}`, tanggal: r.tgl || j.tgl || "-", jenis_transaksi: 'Pemasukan', kategori: 'Penjualan Kasir',
-                        akun: m, nominal: bayar, keterangan: `Nota: ${j.id} (${j.n || 'Umum'})`,
-                        timestamp: r.timestamp || j.timestamp || 0, is_auto: true
-                    });
-                }
+        const arusList = _ekstrakArusKasPenjualan(j);
+        for (let k = 0; k < arusList.length; k++) {
+            const e = arusList[k];
+            if (e.jenis_transaksi === 'Pemasukan') {
+                if (e.akun === 'Kas') saldoKas += e.nominal;
+                else saldoBank += e.nominal;
+            } else if (e.jenis_transaksi === 'Pengeluaran') {
+                if (e.akun === 'Kas') saldoKas -= e.nominal;
+                else saldoBank -= e.nominal;
             }
-        }
-
-        const sisaHistoris = (parseFloat(j.dibayar) || 0) - totalDariRiwayat;
-        if (sisaHistoris > 0) {
-            const metode = (j.metode_bayar === 'Tunai' || j.metode_bayar === 'Kas' || !j.metode_bayar) ? 'Kas' : 'Bank';
-            if (metode === 'Kas') saldoKas += sisaHistoris;
-            else saldoBank += sisaHistoris;
-
-            gabunganRiwayat.push({
-                id: j.id, tanggal: j.tgl || j.tanggal || "-", jenis_transaksi: 'Pemasukan', kategori: 'Penjualan Kasir',
-                akun: metode, nominal: sisaHistoris, keterangan: `Nota: ${j.id} (${j.n || 'Umum'})`,
-                timestamp: j.timestamp || 0, is_auto: true
-            });
+            gabunganRiwayat.push(e);
         }
     }
 
@@ -862,8 +939,11 @@ async function renderLaporanLabaRugi() {
         const bkTgl = bk.tanggal || bk.tgl || "";
         if (bkTgl.substring(0, 7) !== filterBulan) continue;
 
-        if (bk.jenis_transaksi === 'Pengeluaran' && mapPengeluaran[bk.kategori] !== undefined) {
-            mapPengeluaran[bk.kategori] += parseFloat(bk.nominal) || 0;
+        if (bk.jenis_transaksi === 'Pengeluaran') {
+            const kat = bk.kategori === 'Beban Upah Gaji' ? 'Upah Produksi' : bk.kategori;
+            if (mapPengeluaran[kat] !== undefined) {
+                mapPengeluaran[kat] += parseFloat(bk.nominal) || 0;
+            }
         } else if (bk.jenis_transaksi === 'Pemasukan' && bk.kategori !== 'Penjualan Tunai' && bk.kategori !== 'Pelunasan Piutang') {
             pemasukanLain += parseFloat(bk.nominal) || 0;
         }
@@ -997,9 +1077,9 @@ async function renderNeraca() {
             if (bk.jenis_transaksi === 'Pemasukan') totalUang += nom;
             else if (bk.jenis_transaksi === 'Pengeluaran') totalUang -= nom;
             if (bk.kategori === 'Piutang Manual') piutang += nom;
-        }
-        if (bk.jenis_transaksi === 'Pengeluaran' && SET_OVERHEAD_HPP.has(bk.kategori || "")) {
-            globalOverhead += nom;
+            if (bk.jenis_transaksi === 'Pengeluaran' && SET_OVERHEAD_HPP.has(bk.kategori || "")) {
+                globalOverhead += nom;
+            }
         }
     }
 
@@ -1012,8 +1092,9 @@ async function renderNeraca() {
         if (jTgl <= tglKey) {
             const sisa = parseFloat(j.sisaBayar) || 0;
             if (sisa > 0) piutang += sisa;
-            const dibayar = parseFloat(j.dibayar) || 0;
-            if (dibayar > 0) totalUang += dibayar;
+            const tagihanAman = Math.max(0, parseFloat(j.total) || 0);
+            const dibayarAman = Math.min(Math.max(0, parseFloat(j.dibayar) || 0), tagihanAman);
+            if (dibayarAman > 0) totalUang += dibayarAman;
         }
     }
 
